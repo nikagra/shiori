@@ -150,9 +150,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   and a learned page say "Review first"; after a review with misses, and on
   Practise, "Practise today's misses" (`#/practise/missed`, words graded
   Again in review today, from `GET /api/practise/missed`) drills just those.
-  The dictionary's search box is focused with its text selected when it opens
-  (also coming Back from an entry), and Enter selects the word, as on jisho,
-  so the next one types over it. A part's entry has "← 夜明け" back to the
+  The dictionary searches on Enter (or Search), as on jisho, not as you
+  type, then selects the word so the next one types over it; the box opens
+  focused with its text selected (also coming Back from an entry). A part's entry has "← 夜明け" back to the
   entry you came from (`?from=` keeps the trail), with the results a tap
   away. No migration.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill

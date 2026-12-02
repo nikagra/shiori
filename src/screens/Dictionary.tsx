@@ -17,8 +17,8 @@ import { STATE_LABELS } from '../../shared/wordSearch';
 /** The search. `list` is the list you came from, kept for adding. */
 export function Dictionary({ q, list }: { q: string; list: number | null }) {
   const search = useDictSearch(q);
-  // The query stays in the address, so Back from an entry comes back to it.
-  useEffect(() => replaceHash(dictHref({ q: search.query.trim(), list })), [search.query, list]);
+  // What you searched for stays in the address, so Back from an entry comes back to it.
+  useEffect(() => replaceHash(dictHref({ q: search.searched, list })), [search.searched, list]);
   const ctx: DictContext = { q: search.results?.query, list };
 
   return (
@@ -26,7 +26,7 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
       {list !== null && <BackToList list={list} />}
       <h1>Dictionary</h1>
       <DictSearchBox search={search} autoFocus />
-      {!search.query.trim() && (
+      {!search.searched && (
         <p className="muted small">
           Type a word as you met it: <span lang="ja">食べた</span> finds <span lang="ja">食べる</span>. Open a result to read the whole entry and add it to a list.
         </p>

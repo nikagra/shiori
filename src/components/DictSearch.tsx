@@ -64,66 +64,60 @@ export function lookUpInBackground() {
   });
 }
 
-/** Waits this long after the last key before searching, so typing stays quick. */
-const DEBOUNCE_MS = 250;
-
 type SearchResults = DictSearchResult & { query: string };
 
 /**
  * The last results, so coming Back to a search shows them at once. They are
- * fetched again all the same (without waiting for typing to stop), since
- * which words are yours may have changed meanwhile.
+ * fetched again all the same, since which words are yours may have changed
+ * meanwhile.
  */
 let lastResults: SearchResults | null = null;
 
+/**
+ * A dictionary search that runs when you ask (Enter, or Search), as on jisho
+ * (Mikita, 2 Dec): typing only changes the box, and the results stay those
+ * of the last search until the next one. `initial` is searched at once.
+ */
 export function useDictSearch(initial = '') {
   const [query, setQuery] = useState(initial);
-  /** Enter searches at once, without waiting for typing to stop. */
-  const [submitted, setSubmitted] = useState(0);
-  const immediate = useRef(false);
+  /** What was last searched for, and how many times: the same word searched again is fetched again. */
+  const [searched, setSearched] = useState({ q: initial.trim(), n: 0 });
   const [results, setResults] = useState<SearchResults | null>(() => (lastResults && lastResults.query === initial.trim() ? lastResults : null));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    const q = query.trim();
+    const { q } = searched;
     if (!q) {
-      immediate.current = false;
       setResults(null);
       return;
     }
-    const remembered = lastResults?.query === q;
-    if (remembered) setResults(lastResults);
-    const now = remembered || immediate.current;
-    immediate.current = false;
+    if (lastResults?.query === q) setResults(lastResults);
     let live = true;
-    const timer = setTimeout(() => {
-      api.dictSearch(q).then(
-        (r) => {
-          if (!live) return;
-          setError(null);
-          lastResults = { query: q, ...r };
-          setResults(lastResults);
-        },
-        (e: Error) => live && setError(e.message),
-      );
-    }, now ? 0 : DEBOUNCE_MS);
+    api.dictSearch(q).then(
+      (r) => {
+        if (!live) return;
+        setError(null);
+        lastResults = { query: q, ...r };
+        setResults(lastResults);
+      },
+      (e: Error) => live && setError(e.message),
+    );
     return () => {
       live = false;
-      clearTimeout(timer);
     };
-  }, [query, submitted]);
-  const submit = () => {
-    immediate.current = true;
-    setSubmitted((n) => n + 1);
+  }, [searched]);
+  /** Searches for `text`, or for what's in the box. */
+  const search = (text = query) => {
+    setQuery(text);
+    setSearched((s) => ({ q: text.trim(), n: s.n + 1 }));
   };
-  return { query, setQuery, submit, results, error };
+  return { query, setQuery, search, searched: searched.q, results, error };
 }
 
 /**
  * The search box, with a note while the dictionary is empty or still loading.
- * With `autoFocus`, the box takes the focus as it opens, its text selected,
- * so the next word types over the last one (Mikita, 16 Nov and 2 Dec: quick
- * searches one after another, also coming Back from an entry). Results come
- * as you type; Enter searches at once and selects the word, as on jisho.
+ * Enter (or Search) searches and selects the word, as on jisho, so the next
+ * one types over it; with `autoFocus` the box also opens focused with its
+ * text selected, coming Back from an entry too (Mikita, 16 Nov and 2 Dec).
  */
 export function DictSearchBox({ search, label = 'Search the dictionary', autoFocus = false }: { search: ReturnType<typeof useDictSearch>; label?: string; autoFocus?: boolean }) {
   const status = useDictStatus();
@@ -132,30 +126,36 @@ export function DictSearchBox({ search, label = 'Search the dictionary', autoFoc
     if (!autoFocus) return;
     input.current?.focus();
     input.current?.select();
-    // Only as it opens: typing keeps the focus anyway.
   }, []);
   return (
     <div className="stack stack--tight">
-      <input
-        ref={input}
-        type="search"
-        aria-label={label}
-        placeholder="Kana, romaji, kanji or English"
-        value={search.query}
-        onChange={(e) => search.setQuery(e.target.value)}
-        onKeyDown={(e) => {
-          // Like jisho: Enter searches and selects the word, so the next one types over it.
-          // (Not the Enter that confirms a kana-to-kanji conversion: Safari reports it as keyCode 229.)
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+      {/* A form: Enter submits it (not the Enter that confirms a kanji conversion), and phones show a Search key. */}
+      <form
+        role="search"
+        className="search-form"
+        onSubmit={(e) => {
           e.preventDefault();
-          search.submit();
-          e.currentTarget.select();
+          search.search();
+          input.current?.select();
         }}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-      />
+      >
+        <input
+          ref={input}
+          type="search"
+          enterKeyHint="search"
+          aria-label={label}
+          placeholder="Kana, romaji, kanji or English"
+          value={search.query}
+          onChange={(e) => search.setQuery(e.target.value)}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="button">
+          Search
+        </button>
+      </form>
       {status && status.loaded === 0 && <Notice kind="error">The dictionary isn't loaded yet. Settings › Dictionary says how to load it.</Notice>}
       {status && status.loaded > 0 && !status.complete && (
         <p className="muted small">The dictionary is still loading ({status.loaded} of {status.chunks} parts): common words are in, rarer ones may be missing.</p>

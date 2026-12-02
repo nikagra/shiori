@@ -180,9 +180,9 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
   stays in the address (`?q=`), so Back from an entry returns to the
-  results. The search box opens focused with its text selected, and Enter
-  searches at once and selects the word (as on jisho), so the next word
-  types over the last (Mikita, 16 Nov and 2 Dec). A part's entry keeps the
+  results. As on jisho, a search runs on Enter (or Search), not as you
+  type, and then selects the word, so the next one types over it; the box
+  also opens focused with its text selected (Mikita, 16 Nov and 2 Dec). A part's entry keeps the
   entries you came through in `?from=`, so its back link goes one step,
   "← 夜明け", with the results a tap away (16 Nov). Results open the
   entry page, `#/dict/<seq>`, laid out like jisho's: the word with readings over every kanji, audio, common badge,
