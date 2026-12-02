@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, shortPos, writtenForm, type ListWord, type PageDetail } from '../api';
+import { ReviewFirst } from '../components/ReviewFirst';
 import { PageGrid } from '../components/PageGrid';
 import { StudyPage } from '../components/StudyPage';
 import { HookEditor } from '../components/HookEditor';
@@ -119,6 +120,7 @@ export function PageView({ id }: { id: number }) {
           <Notice kind="success">
             <p data-testid="page-learned">Learned. These words are now in spaced review; the first check comes tomorrow.</p>
           </Notice>
+          <ReviewFirst />
           <a className="button button--wide" href={`#/practise/${page.id}`}>
             Practise this page
           </a>
@@ -386,10 +388,13 @@ export function Drill({
   onChange,
   onDone,
   onQuit,
+  note,
 }: {
   pages: PageDetail[];
   title: string;
   practice?: boolean;
+  /** Shown under the progress bar, on every card (Practise: leeches left out). */
+  note?: ReactNode;
   stage: 'ordered' | 'shuffled';
   state: DrillState;
   onChange: (s: DrillState) => void;
@@ -498,6 +503,7 @@ export function Drill({
         </button>
       </div>
       <Progress done={state.completed} total={state.total} />
+      {note}
 
       {practice && showGrid && <p className="muted small">Page {page.number}, position {word.position + 1}</p>}
       {showGrid && (

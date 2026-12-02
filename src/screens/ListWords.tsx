@@ -464,7 +464,7 @@ function DictPanel({
           type="button"
           className="link-button"
           onClick={() => {
-            search.setQuery(w.kanji ?? w.kana);
+            search.search(w.kanji ?? w.kana);
             setPicking(true);
           }}
         >

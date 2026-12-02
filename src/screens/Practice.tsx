@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { api, type PageDetail, type PageSummary } from '../api';
+import { api, type MissedWord, type PageDetail, type PageSummary } from '../api';
+import { inReview } from '../../shared/study';
+import { LeechLinks } from '../components/Leeches';
+import { ReviewFirst } from '../components/ReviewFirst';
 import { Notice, plural } from '../components/ui';
 import { navigate } from '../nav';
 import { startDrill, type DrillState } from '../../shared/pageSession';
@@ -8,10 +11,15 @@ import { Drill } from './PageView';
 // Practice that doesn't count (Mikita, 27 and 30 Oct): pick one or more
 // learned pages and drill their words, shuffled, both directions mixed.
 // Nothing is sent: no grades, no misses, no change to when words come back
-// (only a furigana peek's kanji hint, as everywhere).
-// #/practise picks the pages; #/practise/3,5 practises pages 3 and 5 (by id).
+// (only a furigana peek's kanji hint, as everywhere). What review leaves out
+// is left out here too, and leeches are named (Mikita, 23 Nov). Practice is best after review, not before
+// (15 Nov), so a nudge shows while reviews are due, and today's review
+// misses can be practised on their own.
+// #/practise picks the pages; #/practise/3,5 practises pages 3 and 5 (by id);
+// #/practise/missed practises the words missed in review today.
 
-export function Practice({ ids }: { ids: number[] }) {
+export function Practice({ ids, missed = false }: { ids: number[]; missed?: boolean }) {
+  if (missed) return <MissedPractice />;
   return ids.length === 0 ? <PracticePicker /> : <PracticeDrill ids={ids} />;
 }
 
@@ -20,8 +28,14 @@ function PracticePicker() {
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
+  const [missed, setMissed] = useState(0);
+
   useEffect(() => {
     api.pages().then((p) => setPages(p.filter((x) => x.stage === 'graduated').sort((a, b) => a.number - b.number)), (e: Error) => setError(e.message));
+    api.missedToday().then(
+      (m) => setMissed(m.length),
+      () => undefined,
+    );
   }, []);
 
   if (error) return <Notice kind="error">{error}</Notice>;
@@ -40,6 +54,18 @@ function PracticePicker() {
       <p className="muted">
         Pick learned pages to go through again, shuffled, both directions mixed. It isn't counted: review and its schedule stay as they are.
       </p>
+      <ReviewFirst />
+      {missed > 0 && (
+        <section className="card stack stack--tight" aria-label="Today's misses">
+          <p data-testid="missed-today">
+            You missed {plural(missed, 'word')} in review today. Another go now, while {missed === 1 ? 'it is' : 'they are'} fresh, helps {missed === 1 ? 'it' : 'them'}{' '}
+            stick.
+          </p>
+          <a className="button button--primary button--wide" href="#/practise/missed">
+            Practise today’s misses
+          </a>
+        </section>
+      )}
       {pages.length === 0 ? (
         <Notice>
           No learned pages yet. Finish both steps of a page in <a href="#/pages">Pages</a> first.
@@ -87,7 +113,32 @@ function PracticePicker() {
   );
 }
 
-function PracticeDrill({ ids }: { ids: number[] }) {
+/** Today's review misses, on their pages: the pages are there for "Where is it on the page?". */
+function MissedPractice() {
+  const [missed, setMissed] = useState<MissedWord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.missedToday().then(setMissed, (e: Error) => setError(e.message));
+  }, []);
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (!missed) return <p className="muted">Loading…</p>;
+  if (missed.length === 0)
+    return (
+      <div className="stack">
+        <h1>Practise · Today’s misses</h1>
+        <Notice>
+          <p data-testid="missed-none">Nothing missed in review today.</p>
+        </Notice>
+        <a className="button button--wide" href="#/practise">
+          Pick pages to practise
+        </a>
+      </div>
+    );
+  return <PracticeDrill ids={[...new Set(missed.map((m) => m.pageId))]} only={missed.map((m) => m.wordId)} />;
+}
+
+/** Practises the words on pages `ids`, or only words `only` of them, leaving out what review leaves out. */
+function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
   const [pages, setPages] = useState<PageDetail[] | null>(null);
   const [drill, setDrill] = useState<DrillState | null>(null);
   const [finished, setFinished] = useState(false);
@@ -95,7 +146,7 @@ function PracticeDrill({ ids }: { ids: number[] }) {
   const [error, setError] = useState<string | null>(null);
 
   const start = (from: PageDetail[]) => {
-    setDrill(startDrill([...new Set(from.flatMap((p) => p.words.map((w) => w.id)))], 'shuffled'));
+    setDrill(startDrill(practised(from, only).map((w) => w.id), 'shuffled'));
     setFinished(false);
     setRound((r) => r + 1);
   };
@@ -107,10 +158,12 @@ function PracticeDrill({ ids }: { ids: number[] }) {
         .flatMap((r) => (r.status === 'fulfilled' && r.value.stage === 'graduated' ? [r.value] : []))
         .sort((a, b) => a.number - b.number);
       if (p.length === 0) return setError('None of these pages is learned (or they were deleted). Pick learned pages to practise.');
+      if (practised(p, only).length === 0)
+        return setError(`No word ${only ? 'missed today' : 'on these pages'} is in review now (leeches and words set aside are left out). Give a leech a new approach in its list first.`);
       setPages(p);
       start(p);
     });
-  }, [ids.join(',')]);
+  }, [ids.join(','), only?.join(',')]);
 
   if (error)
     return (
@@ -123,8 +176,15 @@ function PracticeDrill({ ids }: { ids: number[] }) {
     );
   if (!pages || !drill) return <p className="muted">Loading…</p>;
 
-  const which = pages.length === 1 ? `Page ${pages[0].number}` : `Pages ${pages.map((p) => p.number).join(', ')}`;
-  const back = pages.length === 1 ? `#/pages/${pages[0].id}` : '#/practise';
+  const which = only ? 'Today’s misses' : pages.length === 1 ? `Page ${pages[0].number}` : `Pages ${pages.map((p) => p.number).join(', ')}`;
+  const back = !only && pages.length === 1 ? `#/pages/${pages[0].id}` : '#/practise';
+  const leeches = words(pages, only).filter((w) => w.leechAt !== null);
+  const leechNote = leeches.length > 0 && (
+    <p className="muted small" data-testid="practice-leeches">
+      Left out {leeches.length === 1 ? 'a leech' : `${leeches.length} leeches`}, as in review: <LeechLinks words={leeches} />. Tap to give{' '}
+      {leeches.length === 1 ? 'it' : 'them'} a new approach.
+    </p>
+  );
 
   if (finished) {
     const missed = Object.keys(drill.misses).length;
@@ -137,11 +197,12 @@ function PracticeDrill({ ids }: { ids: number[] }) {
             {missed > 0 ? `, ${plural(missed, 'card')} needed another go` : ', all right first time'}. Nothing was counted.
           </p>
         </Notice>
+        {leechNote}
         <button className="button button--primary button--wide" onClick={() => start(pages)}>
           Practise again
         </button>
         <a className="button button--wide" href="#/practise">
-          Pick other pages
+          Pick {only ? 'pages' : 'other pages'}
         </a>
       </div>
     );
@@ -158,6 +219,16 @@ function PracticeDrill({ ids }: { ids: number[] }) {
       onChange={setDrill}
       onDone={() => setFinished(true)}
       onQuit={() => navigate(back.slice(1))}
+      note={leechNote}
     />
   );
 }
+
+/** The words of `pages` (only those in `only`, when given), each once. */
+function words(pages: PageDetail[], only?: number[]) {
+  const byId = new Map(pages.flatMap((p) => p.words).map((w) => [w.id, w]));
+  return [...byId.values()].filter((w) => !only || only.includes(w.id));
+}
+
+/** What gets practised: the words review asks. */
+const practised = (pages: PageDetail[], only?: number[]) => words(pages, only).filter(inReview);

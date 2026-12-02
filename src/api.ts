@@ -105,6 +105,12 @@ export interface PageDetail extends PageSummary {
   words: (Word & { position: number; misses: { step1: Record<Direction, number>; step2: Record<Direction, number> } })[];
 }
 
+/** A word missed in review today, on its learned page (worker/db.ts MissedWord). */
+export interface MissedWord {
+  wordId: number;
+  pageId: number;
+}
+
 export interface QueueItem {
   cardId: number;
   direction: Direction;
@@ -234,6 +240,8 @@ export const api = {
   deleteWord: (id: number) => call<{ ok: true }>('DELETE', `/words/${id}`),
   pages: () => call<PageSummary[]>('GET', '/pages'),
   page: (id: number) => call<PageDetail>('GET', `/pages/${id}`),
+  /** Words missed in review today, on learned pages, for "Practise today's misses" (worker/db.ts missedToday). */
+  missedToday: () => call<MissedWord[]>('GET', `/practise/missed?${dayQuery()}`),
   /** listId null lets the server pick the list furthest behind its pace. */
   createPage: (size: number, listId: number | null) => call<PageDetail>('POST', '/pages', { size, listId }),
   /** A page of the words you picked, in that order. */

@@ -398,9 +398,15 @@ input[type='checkbox'] {
   align-items: flex-start;
 }
 
-.kana-input {
+.kana-input,
+.search-form {
   display: flex;
   gap: 8px;
+}
+
+.search-form input {
+  flex: 1;
+  min-width: 0;
 }
 
 .kana-input input {

@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-11-15)
+## Status (2026-12-02)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -144,6 +144,17 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   query stays in the address, so Back returns to the results. "Add a
   word" (Home, a list) opens it; old `#/add` links still work. No
   migration, no new data.
+- **Open feedback fixed** (2 Dec): Practise leaves leeches out, as review
+  does, and names them with a link to give them a new approach. Practice is
+  nudged to come after review, never blocked: while reviews are due, Practise
+  and a learned page say "Review first"; after a review with misses, and on
+  Practise, "Practise today's misses" (`#/practise/missed`, words graded
+  Again in review today, from `GET /api/practise/missed`) drills just those.
+  The dictionary searches on Enter (or Search), as on jisho, not as you
+  type, then selects the word so the next one types over it; the box opens
+  focused with its text selected (also coming Back from an entry). A part's entry has "← 夜明け" back to the
+  entry you came from (`?from=` keeps the trail), with the results a tap
+  away. No migration.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
