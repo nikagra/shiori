@@ -234,6 +234,8 @@ export const api = {
   deleteWord: (id: number) => call<{ ok: true }>('DELETE', `/words/${id}`),
   pages: () => call<PageSummary[]>('GET', '/pages'),
   page: (id: number) => call<PageDetail>('GET', `/pages/${id}`),
+  /** Words missed in review today, on learned pages, for "Practise today's misses" (worker/db.ts missedToday). */
+  missedToday: () => call<{ wordId: number; pageId: number }[]>('GET', `/practise/missed?${dayQuery()}`),
   /** listId null lets the server pick the list furthest behind its pace. */
   createPage: (size: number, listId: number | null) => call<PageDetail>('POST', '/pages', { size, listId }),
   /** A page of the words you picked, in that order. */

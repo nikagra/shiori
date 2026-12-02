@@ -25,7 +25,7 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
     <div className="stack">
       {list !== null && <BackToList list={list} />}
       <h1>Dictionary</h1>
-      <DictSearchBox search={search} autoFocus={!q} />
+      <DictSearchBox search={search} autoFocus />
       {!search.query.trim() && (
         <p className="muted small">
           Type a word as you met it: <span lang="ja">食べた</span> finds <span lang="ja">食べる</span>. Open a result to read the whole entry and add it to a list.
@@ -52,6 +52,48 @@ function BackToList({ list }: { list: number }) {
   ) : null;
 }
 
+/**
+ * Back one step: to the entry you came from (家庭菜園 from its part 菜園),
+ * or from the first entry to the results. The results stay a tap away.
+ */
+function EntryBack({ ctx }: { ctx: DictContext }) {
+  const from = ctx.from ?? [];
+  const previous = from.at(-1);
+  const [word, setWord] = useState<string | null>(null);
+  useEffect(() => {
+    setWord(null);
+    if (previous === undefined) return;
+    let live = true;
+    api.dictEntry(previous).then(
+      (r) => {
+        const [kanji, kana] = headPair(r.entry);
+        if (live) setWord(kanji ?? kana);
+      },
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [previous]);
+  const results = ctx.q ? <>Results for “{ctx.q}”</> : 'Dictionary';
+  if (previous === undefined)
+    return (
+      <a href={dictHref(ctx)} className="link-button link-button--back">
+        ← {results}
+      </a>
+    );
+  return (
+    <div className="row row--between">
+      <a href={entryHref(previous, { ...ctx, from: from.slice(0, -1) })} className="link-button link-button--back" data-testid="entry-back">
+        ← {word ? <span lang="ja">{word}</span> : 'Previous entry'}
+      </a>
+      <a href={dictHref(ctx)} className="link-button">
+        {results}
+      </a>
+    </div>
+  );
+}
+
 /** One entry, laid out like jisho's word page, with where you have it or a way to add it. */
 export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
   const [entry, setEntry] = useState<DictEntry | null>(null);
@@ -75,11 +117,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
     };
   }, [seq]);
 
-  const back = (
-    <a href={dictHref(ctx)} className="link-button link-button--back">
-      ← {ctx.q ? <>Results for “{ctx.q}”</> : 'Dictionary'}
-    </a>
-  );
+  const back = <EntryBack ctx={ctx} />;
   if (!entry) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 
   const [kanji, kana] = headPair(entry);
@@ -106,7 +144,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
             {kanji && usuallyKana(entry, kanji, kana) && 'usually written in kana'}
           </p>
         )}
-        {kanji && <WordParts word={{ kanji }} linkTo={(part) => entryHref(part, ctx)} />}
+        {kanji && <WordParts word={{ kanji }} linkTo={(part) => entryHref(part, { ...ctx, from: [...(ctx.from ?? []), seq] })} />}
       </section>
 
       <section className="stack stack--tight" aria-label="Meanings">

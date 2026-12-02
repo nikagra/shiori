@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, shortPos, type PageDetail, type QueueItem } from '../api';
 import { PageGrid } from '../components/PageGrid';
 import { HookEditor } from '../components/HookEditor';
+import { LeechLinks } from '../components/Leeches';
 import { Hook, JapaneseWord, KanaInput, Meaning, Notice, Progress, SaveStatus, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { checkReading } from '../../shared/kana';
 import { MISS_GAP } from '../../shared/pageSession';
@@ -46,6 +47,9 @@ export function Review() {
   }, []);
   /** Words that became leeches this session: they've left review. */
   const [leeches, setLeeches] = useState<QueueItem['word'][]>([]);
+  /** Words missed this session, for "Practise today's misses" at the end (leeches are left out there, as in review). */
+  const [missed, setMissed] = useState<Set<number>>(new Set());
+  const toPractise = [...missed].filter((id) => !leeches.some((w) => w.id === id)).length;
 
   const load = useCallback(() => {
     setItems(null);
@@ -67,14 +71,7 @@ export function Review() {
   const leechNotice = leeches.length > 0 && (
     <Notice>
       <p data-testid="leech-notice">
-        {leeches.map((w, i) => (
-          <span key={w.id}>
-            {i > 0 && '、'}
-            <a href={`#/lists/${w.listId}/leeches`} lang="ja">
-              {w.kanji ?? w.kana}
-            </a>
-          </span>
-        ))}{' '}
+        <LeechLinks words={leeches} />{' '}
         {leeches.length === 1 ? 'keeps slipping, so it leaves' : 'keep slipping, so they leave'} review for now. Tap to give{' '}
         {leeches.length === 1 ? 'it' : 'them'} a new approach: a fresh page, a memory hook or a clearer meaning.
       </p>
@@ -100,6 +97,14 @@ export function Review() {
             Go to pages
           </a>
         )}
+        {toPractise > 0 && (
+          <>
+            <p className="muted small">Missed words stick better with another go while they are fresh. It isn't counted: their schedule stays as it is.</p>
+            <a className="button" href="#/practise/missed">
+              Practise today’s misses
+            </a>
+          </>
+        )}
       </div>
     );
   }
@@ -120,6 +125,7 @@ export function Review() {
           // Missed: back in this session after a few other cards (Mikita, 30 Oct:
           // a word missed today and only seen again tomorrow is missed again).
           if (again) {
+            setMissed((m) => new Set(m).add(item.word.id));
             const at = retryAt(index, items.length);
             // With the word as it is now: a meaning edited on the card stays edited.
             setItems([...items.slice(0, at), { ...item, word, retry: (item.retry ?? 0) + 1 }, ...items.slice(at)]);

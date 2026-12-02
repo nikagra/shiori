@@ -179,6 +179,10 @@ test('a missed card comes back today until it is right once, without more grades
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByTestId('review-done')).toHaveText('Done: 1 reviewed.');
   expect(posts).toBe(1);
+  // After review, the misses can be practised once more while they are fresh (Mikita, 15 Nov).
+  await page.getByRole('link', { name: 'Practise today’s misses' }).click();
+  await expect(page.getByRole('heading', { name: 'Practise · Today’s misses' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '2');
   const words = (await (await request.get(`/api/lists/${await listId(request, 'Manga')}/words`)).json()) as { hook: string | null }[];
   expect(words.map((w) => w.hook)).toContain('a story that sounds like it');
 });

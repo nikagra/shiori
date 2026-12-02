@@ -34,17 +34,29 @@ export function hashFor(path: string, params: Record<string, string | number | n
   return `#/${path}${query ? `?${query}` : ''}`;
 }
 
-/** Where the dictionary was opened from: what you searched for, and the list to add words to. */
+/**
+ * Where the dictionary was opened from: what you searched for, the list to
+ * add words to, and the entries you came through to this one, oldest first
+ * (家庭菜園 › 菜園: Back goes one step, Mikita, 16 Nov).
+ */
 export interface DictContext {
   q?: string;
   list?: number | null;
+  from?: number[];
 }
 
 /** The dictionary's search, with your query in the address so Back returns to it. */
 export const dictHref = (ctx: DictContext = {}) => hashFor('dict', { q: ctx.q, list: ctx.list });
 
 /** A dictionary entry's page. */
-export const entryHref = (seq: number, ctx: DictContext = {}) => hashFor(`dict/${seq}`, { q: ctx.q, list: ctx.list });
+export const entryHref = (seq: number, ctx: DictContext = {}) => hashFor(`dict/${seq}`, { q: ctx.q, list: ctx.list, from: ctx.from?.join(',') });
+
+/** The entries in `?from=` ("12,34"), leaving out anything that isn't one. */
+export const fromParam = (params: URLSearchParams): number[] =>
+  (params.get('from') ?? '')
+    .split(',')
+    .map((v) => idParam(v))
+    .filter((n) => n !== null);
 
 /** The list number in `?list=`, when it's one. */
 export const listParam = (params: URLSearchParams) => idParam(params.get('list'));

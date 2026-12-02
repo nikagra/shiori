@@ -16,6 +16,7 @@ test('look a word up first, read its entry, then add it to a list', async ({ pag
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
 
   const search = page.getByLabel('Search the dictionary');
+  await expect(search).toBeFocused();
   const rows = page.getByTestId('dict-row');
   await search.fill('taberu');
   await expect(rows.first()).toContainText('食べる');
@@ -130,11 +131,35 @@ test('a compound’s parts open their own entries', async ({ page }, testInfo) =
   await parts.getByRole('link', { name: '明け' }).click();
   await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '明け');
   await expect(page.getByTestId('word-parts')).toHaveCount(0);
-  // Back to the compound, and to the results.
+  // Back one step goes to the compound (Mikita, 16 Nov), with the results a tap away too.
+  await expect(page.getByTestId('entry-back')).toHaveText('← 夜明け');
+  await expect(page.getByRole('link', { name: 'Results for “yoake”' })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '88-dict-part-back');
+  await page.getByTestId('entry-back').click();
+  await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '夜明け');
+  await expect(page.getByTestId('entry-back')).toHaveCount(0);
+  // The browser's Back still works too.
+  await page.goBack();
+  await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '明け');
   await page.goBack();
   await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '夜明け');
   await page.getByRole('link', { name: '← Results for “yoake”' }).click();
-  await expect(page.getByLabel('Search the dictionary')).toHaveValue('yoake');
+  const search = page.getByLabel('Search the dictionary');
+  await expect(search).toHaveValue('yoake');
+  // Focused with the old word selected, so the next one types over it (Mikita, 16 Nov and 2 Dec).
+  await expect(search).toBeFocused();
+  expect(await search.evaluate((i: HTMLInputElement) => [i.selectionStart, i.selectionEnd])).toEqual([0, 5]);
+  await page.keyboard.type('taberu');
+  await expect(search).toHaveValue('taberu');
+  await expect(page.getByTestId('dict-row').first()).toContainText('食べる');
+  await expect(search).toBeFocused();
+  // Enter selects the word, as on jisho, and the next one types over it.
+  await page.keyboard.press('Enter');
+  expect(await search.evaluate((i: HTMLInputElement) => [i.selectionStart, i.selectionEnd])).toEqual([0, 6]);
+  await page.keyboard.type('yoake');
+  await expect(search).toHaveValue('yoake');
+  await expect(page.getByTestId('dict-row').filter({ hasText: '夜明け' })).toHaveCount(1);
   // A mistyped link says so, rather than leaving a blank page.
   await page.goto('/#/dict/%E3');
   await expect(page.getByRole('link', { name: '← Dictionary' })).toBeVisible();

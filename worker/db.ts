@@ -1292,6 +1292,33 @@ export async function stats(db: D1Database, dayStart: Date, dayEnd: Date): Promi
   };
 }
 
+/** A word missed in review today, on its learned page: what "Practise today's misses" drills. */
+export interface MissedWord {
+  wordId: number;
+  pageId: number;
+}
+
+/**
+ * Words graded Again in review since the study day began, still in review
+ * (not leeches, not set aside) and on a learned page, in page order.
+ * Practising them after review keeps review's grades honest (Mikita, 15 Nov):
+ * practice before review would make words look better remembered than they are.
+ */
+export async function missedToday(db: D1Database, dayStart: Date): Promise<MissedWord[]> {
+  const rows = await db
+    .prepare(
+      `SELECT DISTINCT rl.word_id AS wordId, pw.page_id AS pageId, p.number, pw.position
+       FROM review_log rl JOIN words w ON w.id = rl.word_id
+       JOIN page_words pw ON pw.word_id = w.id JOIN pages p ON p.id = pw.page_id
+       WHERE rl.kind = 'review' AND rl.rating = ? AND rl.reviewed_at >= ?
+         AND w.status = 'graduated' AND w.leech_at IS NULL AND p.stage = 'graduated'
+       ORDER BY p.number, pw.position`,
+    )
+    .bind(Rating.Again, iso(dayStart))
+    .all<MissedWord>();
+  return rows.results.map(({ wordId, pageId }) => ({ wordId, pageId }));
+}
+
 /** Words on pages started since the study day began (pages you shape count what they hold now). */
 export async function newWordsToday(db: D1Database, dayStart: Date): Promise<number> {
   const row = await db

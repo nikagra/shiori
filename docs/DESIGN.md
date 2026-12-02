@@ -180,7 +180,11 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
   stays in the address (`?q=`), so Back from an entry returns to the
-  results. Results open the entry page, `#/dict/<seq>`, laid out like
+  results. The search box opens focused with its text selected, and Enter
+  searches at once and selects the word (as on jisho), so the next word
+  types over the last (Mikita, 16 Nov and 2 Dec). A part's entry keeps the
+  entries you came through in `?from=`, so its back link goes one step,
+  "← 夜明け", with the results a tap away (16 Nov). Results open the entry page, `#/dict/<seq>`, laid out like
   jisho's: the word with readings over every kanji, audio, common badge,
   other spellings, "usually written in kana", a compound's parts (each a
   link to its entry), and every meaning. If you have the word, it says
@@ -273,7 +277,14 @@ touching misses, grades or the schedule.
   that aren't learned (or are gone) leaves them out. It sends no grades,
   no misses and no change to when words come back; the only thing sent is
   a furigana peek's kanji hint, which moves a kanji to Still learning as
-  everywhere.
+  everywhere. Leeches are left out, as in review, and named with a link to
+  their list (Mikita, 23 Nov). Practice belongs after review, since
+  practising first makes review grade minutes-old recall and FSRS then
+  brings words back too late (15 Nov): while reviews are due, Practise and
+  a learned page show a "Review first" nudge (never a block), and the end
+  of a review with misses, and Practise, offer **Practise today's misses**
+  (`#/practise/missed`: words graded Again in review since the study day
+  began, still in review, on their learned pages).
 - **Memory hooks where a word is hard**: tap a word on a page (with nothing
   covered) to write its hook, and a missed review card offers "Write a
   memory hook" while you type it once (a hook not saved yet is saved when

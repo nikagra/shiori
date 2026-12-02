@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, type PageWord } from './helpers';
+import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, studyDay, type PageWord } from './helpers';
 
 // Practice that doesn't count: testing yourself on a page before step 1,
 // practising learned pages, and memory hooks with a word's parts.
@@ -166,4 +166,84 @@ test('practise one or more learned pages: shuffled, with the page one tap away, 
   // A link with a page that's gone (or repeated) practises the rest.
   await page.goto(`/#/practise/${second.id},99999,${second.id}`);
   await expect(page.getByRole('heading', { name: 'Practise · Page 2' })).toBeVisible();
+});
+
+test('practise after review: a nudge while reviews are due, today’s misses on their own, and leeches left out', async ({ page, request }, testInfo) => {
+  await seedWords(request, { unknown: 3 });
+  const learned = await graduatePage(request, 3);
+  const [leech, missed, passed] = learned.words;
+  // The leech has three lapses already; its fourth comes from review below.
+  expect((await request.post(`/api/test/lapses/${leech.id}?n=3`)).ok()).toBeTruthy();
+  expect((await request.post('/api/test/make-due')).ok()).toBeTruthy();
+
+  // Reviews are due: practising first is allowed, with a nudge to review first.
+  await page.goto('/#/practise');
+  await expect(page.getByTestId('review-first')).toContainText('You have 3 reviews due. Review first, then practise');
+  await expect(page.getByTestId('missed-today')).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '100-practise-review-first');
+  await page.goto(`/#/pages/${learned.id}`);
+  await expect(page.getByTestId('review-first')).toBeVisible();
+
+  // Review: the leech and another word missed, the third right.
+  const { start, end } = studyDay();
+  const queue = await (await request.get(`/api/review?dayStart=${start.toISOString()}&dayEnd=${end.toISOString()}`)).json();
+  for (const item of queue.items as { cardId: number; word: { id: number } }[]) {
+    const rating = item.word.id === passed.id ? 3 : 1;
+    expect((await request.post(`/api/review/${item.cardId}`, { data: { rating } })).ok()).toBeTruthy();
+  }
+
+  // Now Practise offers today's misses, without the leech.
+  await page.goto('/#/practise');
+  await expect(page.getByTestId('review-first')).toHaveCount(0);
+  await expect(page.getByTestId('missed-today')).toContainText('You missed 1 word in review today.');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '101-practise-missed-offer');
+  await page.getByRole('link', { name: 'Practise today’s misses' }).click();
+  await expect(page.getByRole('heading', { name: 'Practise · Today’s misses' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '2');
+  const card = page.getByTestId('drill-card');
+  for (let i = 0; i < 2; i++) {
+    // The next card is up once the progress moves on.
+    await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(i));
+    if ((await card.getAttribute('data-direction')) === 'jp_en') {
+      await expect(card.locator('.jp-word__written')).toHaveAttribute('data-written', missed.kanji ?? missed.kana);
+      await page.getByRole('button', { name: 'Show answer' }).click();
+      await page.getByRole('button', { name: 'Got it' }).click();
+    } else {
+      await expect(card.locator('.prompt-meaning')).toHaveText(missed.coreMeaning);
+      await page.getByLabel('Answer in kana').fill(missed.kana);
+      await page.getByRole('button', { name: 'Check' }).click();
+      await page.getByRole('button', { name: 'Continue' }).click();
+    }
+  }
+  await expect(page.getByTestId('practice-done')).toHaveText('Done: 2 cards, all right first time. Nothing was counted.');
+
+  // The whole page: the leech is left out and named, with a link to give it a new approach.
+  await page.goto(`/#/practise/${learned.id}`);
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '4');
+  const note = page.getByTestId('practice-leeches');
+  await expect(note).toHaveText(`Left out a leech, as in review: ${leech.kanji ?? leech.kana}. Tap to give it a new approach.`);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '102-practise-leech-left-out');
+  await note.getByRole('link').click();
+  await expect(page).toHaveURL(/#\/lists\/\d+\/leeches$/);
+
+  // The review's end offers the misses too: here, a review of the last word missed.
+  expect((await request.post('/api/test/make-due')).ok()).toBeTruthy();
+  await page.goto('/#/review');
+  for (let i = 0; i < 2 && !(await page.getByTestId('review-done').isVisible()); i++) {
+    const c = page.getByTestId('review-card');
+    await expect(c.or(page.getByTestId('review-done'))).toBeVisible();
+    if (await page.getByTestId('review-done').isVisible()) break;
+    if ((await c.getAttribute('data-direction')) === 'jp_en') await page.getByRole('button', { name: 'Show answer' }).click();
+    else {
+      await page.getByLabel('Answer in kana').fill(missed.kana);
+      await page.getByRole('button', { name: 'Check' }).click();
+    }
+    await page.getByRole('button', { name: 'Good' }).click();
+  }
+  await expect(page.getByTestId('review-done')).toBeVisible();
+  // All right this time: nothing missed in this session, so no offer here.
+  await expect(page.getByRole('link', { name: 'Practise today’s misses' })).toHaveCount(0);
 });

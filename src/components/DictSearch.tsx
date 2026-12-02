@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type DictSearchResult, type DictStatus, type MyEntryWord } from '../api';
 import { headPair, miscLabels, posLabel, rubyFor, shownForms, type DictEntry, type DictSense } from '../../shared/dictionary';
 import { inflectionLine } from '../../shared/deinflect';
@@ -78,6 +78,9 @@ let lastResults: SearchResults | null = null;
 
 export function useDictSearch(initial = '') {
   const [query, setQuery] = useState(initial);
+  /** Enter searches at once, without waiting for typing to stop. */
+  const [submitted, setSubmitted] = useState(0);
+  const immediate = useRef(false);
   const [results, setResults] = useState<SearchResults | null>(() => (lastResults && lastResults.query === initial.trim() ? lastResults : null));
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -88,6 +91,8 @@ export function useDictSearch(initial = '') {
     }
     const remembered = lastResults?.query === q;
     if (remembered) setResults(lastResults);
+    const now = remembered || immediate.current;
+    immediate.current = false;
     let live = true;
     const timer = setTimeout(() => {
       api.dictSearch(q).then(
@@ -99,27 +104,51 @@ export function useDictSearch(initial = '') {
         },
         (e: Error) => live && setError(e.message),
       );
-    }, remembered ? 0 : DEBOUNCE_MS);
+    }, now ? 0 : DEBOUNCE_MS);
     return () => {
       live = false;
       clearTimeout(timer);
     };
-  }, [query]);
-  return { query, setQuery, results, error };
+  }, [query, submitted]);
+  const submit = () => {
+    immediate.current = true;
+    setSubmitted((n) => n + 1);
+  };
+  return { query, setQuery, submit, results, error };
 }
 
 /** The search box, with a note while the dictionary is empty or still loading. */
+/**
+ * With `autoFocus`, the box takes the focus as it opens, its text selected,
+ * so the next word types over the last one (Mikita, 16 Nov and 2 Dec: quick
+ * searches one after another, also coming Back from an entry). Results come
+ * as you type; Enter searches at once and selects the word, as on jisho.
+ */
 export function DictSearchBox({ search, label = 'Search the dictionary', autoFocus = false }: { search: ReturnType<typeof useDictSearch>; label?: string; autoFocus?: boolean }) {
   const status = useDictStatus();
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!autoFocus) return;
+    input.current?.focus();
+    input.current?.select();
+    // Only as it opens: typing keeps the focus anyway.
+  }, []);
   return (
     <div className="stack stack--tight">
       <input
+        ref={input}
         type="search"
         aria-label={label}
         placeholder="Kana, romaji, kanji or English"
         value={search.query}
         onChange={(e) => search.setQuery(e.target.value)}
-        autoFocus={autoFocus}
+        onKeyDown={(e) => {
+          // Like jisho: Enter searches and selects the word, so the next one types over it.
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          search.submit();
+          e.currentTarget.select();
+        }}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"

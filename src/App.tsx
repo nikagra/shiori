@@ -10,11 +10,11 @@ import { Lists } from './screens/Lists';
 import { ListWords } from './screens/ListWords';
 import { Settings } from './screens/Settings';
 import { Dictionary, DictEntryPage } from './screens/Dictionary';
-import { idParam, listParam, readHash } from './nav';
+import { fromParam, idParam, listParam, readHash } from './nav';
 import { Practice } from './screens/Practice';
 
 // Hash routes: #/, #/review, #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
-// #/practise (pick learned pages to practise; #/practise/3,5 practises those pages),
+// #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
@@ -63,6 +63,7 @@ export function App() {
       screen = (
         <Practice
           key={id ?? ''}
+          missed={id === 'missed'}
           ids={(id ?? '')
             .split(',')
             .map(Number)
@@ -79,7 +80,7 @@ export function App() {
       break;
     case 'dict': {
       const q = params.get('q') ?? '';
-      screen = id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list }} /> : <Dictionary key={visit} q={q} list={list} />;
+      screen = id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
       break;
     }
     case 'check':
