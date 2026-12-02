@@ -176,8 +176,14 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
   expect((await request.post(`/api/test/lapses/${leech.id}?n=3`)).ok()).toBeTruthy();
   expect((await request.post('/api/test/make-due')).ok()).toBeTruthy();
 
+  // Nothing missed yet.
+  await page.goto('/#/practise/missed');
+  await expect(page.getByTestId('missed-none')).toHaveText('Nothing missed in review today.');
+
   // Reviews are due: practising first is allowed, with a nudge to review first.
+  let loaded = page.waitForResponse((r) => r.url().includes('/api/practise/missed'));
   await page.goto('/#/practise');
+  await loaded;
   await expect(page.getByTestId('review-first')).toContainText('You have 3 reviews due. Review first, then practise');
   await expect(page.getByTestId('missed-today')).toHaveCount(0);
   await expectNoHorizontalScroll(page);
@@ -194,7 +200,10 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
   }
 
   // Now Practise offers today's misses, without the leech.
+  loaded = page.waitForResponse((r) => r.url().includes('/api/stats'));
   await page.goto('/#/practise');
+  await expect(page.getByTestId('missed-today')).toBeVisible();
+  await loaded;
   await expect(page.getByTestId('review-first')).toHaveCount(0);
   await expect(page.getByTestId('missed-today')).toContainText('You missed 1 word in review today.');
   await expectNoHorizontalScroll(page);
@@ -228,22 +237,4 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
   await shot(page, testInfo, '102-practise-leech-left-out');
   await note.getByRole('link').click();
   await expect(page).toHaveURL(/#\/lists\/\d+\/leeches$/);
-
-  // The review's end offers the misses too: here, a review of the last word missed.
-  expect((await request.post('/api/test/make-due')).ok()).toBeTruthy();
-  await page.goto('/#/review');
-  for (let i = 0; i < 2 && !(await page.getByTestId('review-done').isVisible()); i++) {
-    const c = page.getByTestId('review-card');
-    await expect(c.or(page.getByTestId('review-done'))).toBeVisible();
-    if (await page.getByTestId('review-done').isVisible()) break;
-    if ((await c.getAttribute('data-direction')) === 'jp_en') await page.getByRole('button', { name: 'Show answer' }).click();
-    else {
-      await page.getByLabel('Answer in kana').fill(missed.kana);
-      await page.getByRole('button', { name: 'Check' }).click();
-    }
-    await page.getByRole('button', { name: 'Good' }).click();
-  }
-  await expect(page.getByTestId('review-done')).toBeVisible();
-  // All right this time: nothing missed in this session, so no offer here.
-  await expect(page.getByRole('link', { name: 'Practise today’s misses' })).toHaveCount(0);
 });

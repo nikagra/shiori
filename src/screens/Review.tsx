@@ -47,7 +47,7 @@ export function Review() {
   }, []);
   /** Words that became leeches this session: they've left review. */
   const [leeches, setLeeches] = useState<QueueItem['word'][]>([]);
-  /** Words missed this session, for "Practise today's misses" at the end (leeches are left out there, as in review). */
+  /** Words on a page missed this session, for "Practise today's misses" at the end (it drills words on their pages, leeches left out). */
   const [missed, setMissed] = useState<Set<number>>(new Set());
   const toPractise = [...missed].filter((id) => !leeches.some((w) => w.id === id)).length;
 
@@ -97,7 +97,8 @@ export function Review() {
             Go to pages
           </a>
         )}
-        {toPractise > 0 && (
+        {/* Only once review is done: practice belongs after it. */}
+        {toPractise > 0 && !more && (
           <>
             <p className="muted small">Missed words stick better with another go while they are fresh. It isn't counted: their schedule stays as it is.</p>
             <a className="button" href="#/practise/missed">
@@ -125,7 +126,7 @@ export function Review() {
           // Missed: back in this session after a few other cards (Mikita, 30 Oct:
           // a word missed today and only seen again tomorrow is missed again).
           if (again) {
-            setMissed((m) => new Set(m).add(item.word.id));
+            if (item.page) setMissed((m) => new Set(m).add(item.word.id));
             const at = retryAt(index, items.length);
             // With the word as it is now: a meaning edited on the card stays edited.
             setItems([...items.slice(0, at), { ...item, word, retry: (item.retry ?? 0) + 1 }, ...items.slice(at)]);

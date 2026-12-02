@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api, type PageDetail, type PageSummary } from '../api';
+import { api, type MissedWord, type PageDetail, type PageSummary } from '../api';
+import { inReview } from '../../shared/study';
 import { LeechLinks } from '../components/Leeches';
 import { ReviewFirst } from '../components/ReviewFirst';
 import { Notice, plural } from '../components/ui';
@@ -10,8 +11,8 @@ import { Drill } from './PageView';
 // Practice that doesn't count (Mikita, 27 and 30 Oct): pick one or more
 // learned pages and drill their words, shuffled, both directions mixed.
 // Nothing is sent: no grades, no misses, no change to when words come back
-// (only a furigana peek's kanji hint, as everywhere). Leeches are left out,
-// as in review (Mikita, 23 Nov). Practice is best after review, not before
+// (only a furigana peek's kanji hint, as everywhere). What review leaves out
+// is left out here too, and leeches are named (Mikita, 23 Nov). Practice is best after review, not before
 // (15 Nov), so a nudge shows while reviews are due, and today's review
 // misses can be practised on their own.
 // #/practise picks the pages; #/practise/3,5 practises pages 3 and 5 (by id);
@@ -114,7 +115,7 @@ function PracticePicker() {
 
 /** Today's review misses, on their pages: the pages are there for "Where is it on the page?". */
 function MissedPractice() {
-  const [missed, setMissed] = useState<{ wordId: number; pageId: number }[] | null>(null);
+  const [missed, setMissed] = useState<MissedWord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     api.missedToday().then(setMissed, (e: Error) => setError(e.message));
@@ -136,7 +137,7 @@ function MissedPractice() {
   return <PracticeDrill ids={[...new Set(missed.map((m) => m.pageId))]} only={missed.map((m) => m.wordId)} />;
 }
 
-/** Practises the words on pages `ids`, or only words `only` of them, leaving leeches out. */
+/** Practises the words on pages `ids`, or only words `only` of them, leaving out what review leaves out. */
 function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
   const [pages, setPages] = useState<PageDetail[] | null>(null);
   const [drill, setDrill] = useState<DrillState | null>(null);
@@ -158,7 +159,7 @@ function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
         .sort((a, b) => a.number - b.number);
       if (p.length === 0) return setError('None of these pages is learned (or they were deleted). Pick learned pages to practise.');
       if (practised(p, only).length === 0)
-        return setError(`Every word ${only ? 'missed today' : 'on these pages'} is a leech, so it's out of practice as it is out of review. Give it a new approach in its list first.`);
+        return setError(`No word ${only ? 'missed today' : 'on these pages'} is in review now (leeches and words set aside are left out). Give a leech a new approach in its list first.`);
       setPages(p);
       start(p);
     });
@@ -229,5 +230,5 @@ function words(pages: PageDetail[], only?: number[]) {
   return [...byId.values()].filter((w) => !only || only.includes(w.id));
 }
 
-/** What gets practised: the words, without leeches. */
-const practised = (pages: PageDetail[], only?: number[]) => words(pages, only).filter((w) => w.leechAt === null);
+/** What gets practised: the words review asks. */
+const practised = (pages: PageDetail[], only?: number[]) => words(pages, only).filter(inReview);

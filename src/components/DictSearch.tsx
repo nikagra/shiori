@@ -86,6 +86,7 @@ export function useDictSearch(initial = '') {
   useEffect(() => {
     const q = query.trim();
     if (!q) {
+      immediate.current = false;
       setResults(null);
       return;
     }
@@ -117,8 +118,8 @@ export function useDictSearch(initial = '') {
   return { query, setQuery, submit, results, error };
 }
 
-/** The search box, with a note while the dictionary is empty or still loading. */
 /**
+ * The search box, with a note while the dictionary is empty or still loading.
  * With `autoFocus`, the box takes the focus as it opens, its text selected,
  * so the next word types over the last one (Mikita, 16 Nov and 2 Dec: quick
  * searches one after another, also coming Back from an entry). Results come
@@ -144,7 +145,8 @@ export function DictSearchBox({ search, label = 'Search the dictionary', autoFoc
         onChange={(e) => search.setQuery(e.target.value)}
         onKeyDown={(e) => {
           // Like jisho: Enter searches and selects the word, so the next one types over it.
-          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          // (Not the Enter that confirms a kana-to-kanji conversion: Safari reports it as keyCode 229.)
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
           e.preventDefault();
           search.submit();
           e.currentTarget.select();

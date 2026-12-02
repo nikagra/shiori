@@ -290,25 +290,31 @@ describe('leeches', () => {
 
 describe("today's misses", () => {
   it('lists words missed in review since the day began, in page order, without leeches or older misses', async () => {
-    await importAndSort(0, 3);
-    const page = await repo.createPage(db, 3, null, now);
+    await importAndSort(0, 4);
+    const page = await repo.createPage(db, 4, null, now);
     await repo.completeStage(db, page.id, 'ordered', dayEnd, now);
     await repo.completeStage(db, page.id, 'shuffled', dayEnd, now);
     const cardOf = async (wordId: number) =>
       (await db.prepare(`SELECT id FROM cards WHERE word_id = ? AND direction = 'jp_en'`).bind(wordId).first<{ id: number }>())!.id;
     const grade = async (wordId: number, rating: number, at: Date) =>
       repo.submitReview(db, { cardId: await cardOf(wordId), rating: rating as never, hintUsed: false, answer: null, correct: null, durationMs: null }, at);
-    const [a, b, c] = page.words.map((w) => w.id);
+    const [a, b, c, d] = page.words.map((w) => w.id);
     const today = nextDay(dayStart, 5);
-    // c was missed yesterday, b today (twice), a passed today.
-    await grade(c, Rating.Again, nextDay(today, -0.5));
-    await grade(b, Rating.Again, nextDay(today, 0.1));
+    // d was missed yesterday; c then b today (b twice); a passed today.
+    await grade(d, Rating.Again, nextDay(today, -0.5));
+    await grade(c, Rating.Again, nextDay(today, 0.1));
     await grade(b, Rating.Again, nextDay(today, 0.2));
+    await grade(b, Rating.Again, nextDay(today, 0.25));
     await grade(a, Rating.Good, nextDay(today, 0.3));
-    expect(await repo.missedToday(db, today)).toEqual([{ wordId: b, pageId: page.id }]);
-    // A word missed today that became a leech is left out, like in review.
+    // In page order, not the order they were missed in.
+    expect(await repo.missedToday(db, today)).toEqual([
+      { wordId: b, pageId: page.id },
+      { wordId: c, pageId: page.id },
+    ]);
+    // A word missed today that became a leech, or was set aside, is left out, as in review.
     for (let i = 1; i <= 4; i++) await grade(a, Rating.Again, nextDay(today, 0.3 + i / 100));
     expect((await repo.getListWord(db, a)).leechAt).not.toBeNull();
+    await repo.setAside(db, c, now);
     expect(await repo.missedToday(db, today)).toEqual([{ wordId: b, pageId: page.id }]);
   });
 });
