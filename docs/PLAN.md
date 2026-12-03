@@ -285,6 +285,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      still to come.
    - ~~Stroke order~~ (Mikita, 3 Dec): done (3 Dec) from KanjiVG, on the
      kanji page and after a Writing question, folded away until opened.
+   - ~~Box every kanji you should know~~ (Mikita, 3 Dec): done (3 Dec),
+     Writing boxes the test's Now kanji and other kanji you know, not
+     only the ones asked.
    - ~~Drawing pad~~ (Mikita, 3 Dec): done (3 Dec), squares to write a
      Writing question's kanji in with a finger.
    - Phase 3 (after the test): the same questions as FSRS cards.
