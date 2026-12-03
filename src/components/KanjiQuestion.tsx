@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
 import { readingTraps, TRAP_LABELS, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
+import { StrokeOrder } from './StrokeOrder';
+import { kanjiCharacters } from '../../shared/furigana';
 import { KanaInput, SpeakButton } from './ui';
 
 // One kanji test question (shared/kanjiTest.ts), as the N4 test asks it:
@@ -35,7 +37,9 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
       Show answer
     </button>
   );
-  const kanjiAfter = (result || shown) && <KanjiStrip text={question.kanji.join('')} linked={false} label="Kanji in the answer" />;
+  // Every kanji in the word, not only the ones asked about: the others are anchors (and often on the test too).
+  const answerKanji = question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji;
+  const kanjiAfter = (result || shown) && <KanjiStrip text={answerKanji} linked={false} label="Kanji in the answer" />;
 
   if (question.kind === 'meaning') {
     return (
@@ -109,6 +113,11 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
         {shown ? (
           <>
             {written}
+            <div className="stroke-order-row" role="group" aria-label="Stroke order">
+              {kanjiCharacters(word.kanji).map((c) => (
+                <StrokeOrder key={c} literal={c} size="small" />
+              ))}
+            </div>
             {selfCheck}
           </>
         ) : (
@@ -145,7 +154,7 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
             {result.right ? 'Correct' : `It’s ${word.kanji}`}
           </p>
           {!result.right && picked && (
-            <KanjiStrip text={question.target + [...picked].filter((c) => !word.kanji.includes(c)).join('')} linked={false} label="The two kanji" />
+            <KanjiStrip text={word.kanji + [...picked].filter((c) => !word.kanji.includes(c)).join('')} linked={false} label="The kanji, and the look-alike you picked" />
           )}
           {result.right && kanjiAfter}
           {next}

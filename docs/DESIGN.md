@@ -266,6 +266,13 @@ word is written with, so nothing has to be kept in sync.
   okurigana: かま for かま.える), most used first (`readsAs`,
   `kanjiByReading`, which scans the kanji table narrowed by `LIKE`).
 
+- **Stroke order** (Mikita, 3 Dec, for writing practice; `shared/strokes.ts`,
+  StrokeOrder): KanjiVG's file for the kanji (Ulrich Apel, CC BY-SA 3.0,
+  credited in Settings), read from the jsDelivr CDN when shown, so nothing
+  is loaded into a database. Its strokes are drawn one after another with
+  their numbers, on the kanji page and (small, without numbers) after a
+  Writing question's Show answer. Without a connection it says so.
+
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
 Practice for the class's N4 kanji test (about 16 Dec 2026), the way it

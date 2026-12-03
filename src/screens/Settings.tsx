@@ -9,12 +9,13 @@ import { canSpeak, hasJapaneseVoice } from '../speech';
 import { lookUpAll } from '../components/DictSearch';
 import { DICT_CREDITS } from '../../shared/dictionary';
 import { KANJI_CREDITS } from '../../shared/kanjiEntry';
+import { KANJIVG_CREDIT } from '../../shared/strokes';
 import type { DictStatus } from '../api';
 import { NEW_WORDS_CHOICES, NEW_WORDS_DEFAULT, type StudyPrefs } from '../../shared/study';
 import { TYPING_CARDS_PER_DAY } from '../../shared/lists';
 
 /** The dictionary's sources, words and kanji, credited as their licence asks. */
-const CREDITS = [...DICT_CREDITS, ...KANJI_CREDITS];
+const CREDITS = [...DICT_CREDITS, ...KANJI_CREDITS, KANJIVG_CREDIT];
 
 /** `scrollTo` names a section to bring into view, e.g. "backup" from Home's warning. */
 export function Settings({ scrollTo }: { scrollTo?: string }) {

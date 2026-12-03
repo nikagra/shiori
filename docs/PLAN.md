@@ -281,6 +281,8 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
    - ~~Kanji by reading~~ (Mikita, 3 Dec): done (3 Dec), kou #kanji or
      こう #kanji in the Dictionary. Searching kanji by English meaning is
      still to come.
+   - ~~Stroke order~~ (Mikita, 3 Dec): done (3 Dec) from KanjiVG, on the
+     kanji page and after a Writing question.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 ### v0.3: deeper word knowledge

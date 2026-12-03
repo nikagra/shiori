@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type KanjiPageData } from '../api';
 import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
+import { StrokeOrder } from '../components/StrokeOrder';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, kanjiHref, wordHref } from '../nav';
 import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
@@ -55,6 +56,11 @@ export function KanjiPage({ literal }: { literal: string }) {
       </section>
 
       {kanji && <KanjiFacts kanji={kanji} partPages={data.partPages} />}
+
+      <section className="stack stack--tight" aria-label="Stroke order">
+        <h2>Stroke order</h2>
+        <StrokeOrder literal={literal} />
+      </section>
 
       <section className="card stack stack--tight" aria-label="Memory hook">
         <HookField

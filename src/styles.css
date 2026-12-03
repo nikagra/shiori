@@ -1426,3 +1426,70 @@ a.kanji-strip__item:hover {
   color: var(--again);
   border-width: 2px;
 }
+
+/* Stroke order (StrokeOrder, KanjiVG) */
+.stroke-order {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stroke-order svg {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.stroke-order--large {
+  width: min(240px, 100%);
+}
+
+.stroke-order--small {
+  width: 104px;
+}
+
+.stroke-order path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stroke-order__ghost path {
+  stroke: var(--line);
+}
+
+.stroke-order__ink path {
+  stroke: var(--ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: stroke-draw 0.5s ease-out forwards;
+}
+
+.stroke-order__numbers text {
+  font-size: 8px;
+  fill: var(--accent);
+  font-family: var(--font-ui, sans-serif);
+}
+
+.stroke-order-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@keyframes stroke-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stroke-order__ink path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

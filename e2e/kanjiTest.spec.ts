@@ -109,7 +109,7 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
   await expect(choices).toHaveCount(2);
   await choices.filter({ hasText: '校' }).click();
   await expect(page.getByTestId('kanji-result')).toHaveText('It’s 夜');
-  await expect(question.getByRole('region', { name: 'The two kanji' })).toContainText('night');
+  await expect(question.getByRole('region', { name: 'The kanji, and the look-alike you picked' })).toContainText('night');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '123-kanji-lookalike-miss');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -142,4 +142,16 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
     await page.getByRole('button', { name: 'Knew it' }).click();
   }
   await expect(page.getByText('Done, all 10 questions right the first time.')).toBeVisible();
+});
+
+test("the answer shows every kanji in the word, not only the ones asked about", async ({ page, request }) => {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/import', { data: { text: '夜明け/よあけ - dawn', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  // Only lesson 2 (明): 夜 is from lesson 10, but it's in the word.
+  await pickLessons(page, [2]);
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByTestId('kanji-question').getByTestId('kanji-strip').locator('.kanji-strip__char')).toHaveText(['夜', '明']);
 });
