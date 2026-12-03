@@ -139,8 +139,12 @@ export const kunReading = (kun: string) => kun.replace(/[.-]/g, '');
  */
 export function readingsIn(k: Pick<KanjiEntry, 'on' | 'kun'>, wordReading?: string): { reading: string; used: boolean }[] {
   const over = wordReading ? toHiragana(wordReading) : '';
-  const all = [...k.kun, ...k.on].map((reading) => ({ reading, used: over !== '' && over.includes(toHiragana(reading.replace(/-/g, '').split('.')[0])) }));
-  return [...all.filter((r) => r.used), ...all.filter((r) => !r.used)];
+  const mark = (reading: string) => ({ reading, used: over !== '' && over.includes(toHiragana(reading.replace(/-/g, '').split('.')[0])) });
+  const kun = k.kun.map(mark);
+  const on = k.on.map(mark);
+  const unused = (rs: typeof kun) => rs.filter((r) => !r.used);
+  // After the used ones, two kun and two on, so a kanji with many kun readings still shows its on reading (閉: ヘイ).
+  return [...kun, ...on].filter((r) => r.used).concat(unused(kun).slice(0, 2), unused(on).slice(0, 2), unused(kun).slice(2), unused(on).slice(2));
 }
 
 // ---------------------------------------------------------------- loading

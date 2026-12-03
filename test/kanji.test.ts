@@ -285,6 +285,7 @@ describe('a kanji’s readings beside a word', () => {
     ]);
     // Over a run of kanji the reading can't split (閉館, へいかん), it's still found.
     expect(readingsIn(shut, 'へいかん')[0]).toEqual({ reading: 'ヘイ', used: true });
-    expect(readingsIn(shut).map((r) => r.reading)).toEqual(['と.じる', 'と.ざす', 'し.める', 'し.まる', 'ヘイ']);
+    // With no word, two kun then the on reading come first.
+    expect(readingsIn(shut).map((r) => r.reading)).toEqual(['と.じる', 'と.ざす', 'ヘイ', 'し.める', 'し.まる']);
   });
 });
