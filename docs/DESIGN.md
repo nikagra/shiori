@@ -290,7 +290,9 @@ FSRS (kanji cards come after the test).
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,
   small ゃゅょ, a long vowel, `readingTraps`), a **Writing** question (the
-  reading and meaning; write on paper, Show answer, mark yourself) and a
+  word with the kanji asked about as boxes under their reading and its
+  other kanji written out with theirs, `writingPrompt`, so you know which
+  to write (Mikita, 3 Dec); write on paper, Show answer, mark yourself) and a
   **Look-alikes** question (four spellings: the word, and the word with one
   of its test kanji swapped for a kanji sharing the most parts with it,
   `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a

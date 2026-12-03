@@ -80,7 +80,7 @@ export function HookEditor({
   return (
     <div className="stack stack--tight" data-testid="hook-editor">
       <WordParts word={word} linkTo={linked ? (seq) => entryHref(seq) : undefined} />
-      <KanjiStrip text={word.kanji} linked={linked} />
+      <KanjiStrip text={word.kanji} reading={word} linked={linked} />
       <HookField
         label={
           <>

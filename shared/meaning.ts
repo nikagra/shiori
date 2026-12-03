@@ -10,15 +10,15 @@ export function stripTags(s: string): string {
   return s.replace(TAG, '').replace(/\s+/g, ' ').trim();
 }
 
-/** Splits a sense on top-level commas, keeping "(e.g. a, b)" together. */
-export function splitGlosses(sense: string): string[] {
+/** Splits on `separator` outside brackets, keeping "(e.g. a, b)" together. */
+export function splitTopLevel(text: string, separator: string): string[] {
   const out: string[] = [];
   let depth = 0;
   let current = '';
-  for (const ch of sense) {
+  for (const ch of text) {
     if (ch === '(') depth++;
     if (ch === ')') depth = Math.max(0, depth - 1);
-    if (ch === ',' && depth === 0) {
+    if (ch === separator && depth === 0) {
       out.push(current.trim());
       current = '';
       continue;
@@ -28,6 +28,9 @@ export function splitGlosses(sense: string): string[] {
   if (current.trim()) out.push(current.trim());
   return out.filter((g) => g.length > 0);
 }
+
+/** Splits a sense on top-level commas, keeping "(e.g. a, b)" together. */
+export const splitGlosses = (sense: string) => splitTopLevel(sense, ',');
 
 export function coreMeaning(senses: string[], maxGlosses = 3): string {
   for (const sense of senses) {

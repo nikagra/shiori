@@ -8,6 +8,8 @@
 //         placeholder the export writes for some words (the app shows a real
 //         percentage for them), so we treat it as unknown.
 
+import { splitTopLevel } from './meaning';
+
 export interface ImportedWord {
   kana: string;
   kanji: string | null;
@@ -63,12 +65,8 @@ const POS_AT_END = new RegExp(` ((?:${POS_ATOM})(?:/(?:${POS_ATOM}))*)$`);
 const MASTERY_AT_END = / (--|\d{1,3})$/;
 const KANA_ONLY = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・〜～]+$/u;
 
-export function splitSenses(definitions: string): string[] {
-  return definitions
-    .split(';')
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-}
+/** The senses of a definition, split on ";" outside brackets: "closing (for the day; of a museum)" stays whole. */
+export const splitSenses = (definitions: string): string[] => splitTopLevel(definitions, ';');
 
 export function parseMastery(token: string): number | null {
   if (token === '--') return null;

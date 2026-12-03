@@ -1511,3 +1511,34 @@ a.kanji-strip__item:hover {
     stroke-dashoffset: 0;
   }
 }
+
+/* A Writing question's word: the kanji to write as boxes under their reading. */
+.kanji-question__prompt {
+  font-family: var(--font-jp);
+  font-size: 2.4rem;
+  line-height: 1.6;
+  margin: 0;
+  text-align: center;
+}
+
+.kanji-question__prompt rt {
+  font-size: 0.45em;
+  color: var(--ink-soft);
+  padding-bottom: 0.3em;
+}
+
+.kanji-blank {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.05em;
+  vertical-align: -0.1em;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+}
+
+/* The reading a word uses, among a kanji's readings. */
+.kanji-strip__used {
+  font-weight: 600;
+  color: var(--ink);
+}

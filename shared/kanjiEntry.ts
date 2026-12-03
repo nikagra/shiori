@@ -4,6 +4,7 @@
 // words; words and kanji are linked through the characters a word is written
 // with. The loader scripts run it in Node directly, so imports name the .ts file.
 
+import { toHiragana } from 'wanakana';
 import { sqlInserts, sqlText } from './dictEntry.ts';
 
 export interface KanjiEntry {
@@ -130,6 +131,17 @@ export function kunWord(literal: string, kun: string): string {
 
 /** The reading of a kun reading's word: かま.える → かまえる. */
 export const kunReading = (kun: string) => kun.replace(/[.-]/g, '');
+
+/**
+ * The kanji's readings, kun then on, with the ones a word reads it with
+ * first and marked `used` (閉 in 閉館, read へいかん: ヘイ). `wordReading` is
+ * the reading over the kanji, or over the run of kanji it's in.
+ */
+export function readingsIn(k: Pick<KanjiEntry, 'on' | 'kun'>, wordReading?: string): { reading: string; used: boolean }[] {
+  const over = wordReading ? toHiragana(wordReading) : '';
+  const all = [...k.kun, ...k.on].map((reading) => ({ reading, used: over !== '' && over.includes(toHiragana(reading.replace(/-/g, '').split('.')[0])) }));
+  return [...all.filter((r) => r.used), ...all.filter((r) => !r.used)];
+}
 
 // ---------------------------------------------------------------- loading
 

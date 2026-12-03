@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
-import { readingTraps, TRAP_LABELS, type Question } from '../../shared/kanjiTest';
+import { readingTraps, TRAP_LABELS, writingPrompt, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
 import { StrokeOrder } from './StrokeOrder';
 import { kanjiCharacters } from '../../shared/furigana';
@@ -46,7 +46,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   const strip = (text: string, label = 'Kanji in the answer', extra: Record<string, string> = {}) => {
     const notes: Record<string, string> = {};
     for (const [literal, place] of test) notes[literal] = `Test L${place.lesson}${place.later ? ', later' : ''}`;
-    return <KanjiStrip text={text} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
+    return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
   };
   const kanjiAfter = (result || shown) && strip(question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji);
 
@@ -115,10 +115,24 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   }
 
   if (question.kind !== 'lookalike') {
+    // The kanji to write are boxes under their reading; the word's other kanji are written out, so you know which to write.
+    const prompt = writingPrompt(word, question.kanji);
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="writing">
-        <p className="muted small">Write it in kanji on paper.</p>
-        {kanaPrompt}
+        <p className="muted small">Write the boxed kanji on paper.</p>
+        <p className="kanji-question__prompt" lang="ja" data-testid="writing-prompt" aria-label={prompt.map((p) => (p.blank ? `[${p.reading}]` : p.text)).join('')}>
+          {prompt.map((p, i) =>
+            p.reading === undefined ? (
+              <span key={i}>{p.text}</span>
+            ) : (
+              <ruby key={i}>
+                {p.blank ? [...p.text].map((_, j) => <span key={j} className="kanji-blank" />) : p.text}
+                <rt>{p.reading}</rt>
+              </ruby>
+            ),
+          )}
+        </p>
+        <p className="prompt-meaning">{word.coreMeaning}</p>
         {shown ? (
           <>
             {written}

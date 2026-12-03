@@ -1,4 +1,5 @@
 import { normalizeKana } from './kana';
+import { readingParts, type Ruby } from './furigana';
 import { shuffle, type Random } from './pageSession';
 
 // Kanji test practice (Mikita, 2–3 Dec 2026): the N4 kanji test asks about
@@ -25,6 +26,8 @@ export interface TestWord {
   kanji: string;
   kana: string;
   coreMeaning: string;
+  /** The dictionary's reading per kanji, when it spells this word. */
+  furigana: Ruby[] | null;
 }
 
 /** A test kanji with what its questions need. */
@@ -188,4 +191,26 @@ export function readingTraps(expected: string, given: string): ReadingTrap[] {
 function combinations<T>(items: T[], size: number): T[][] {
   if (size === 0) return [[]];
   return items.flatMap((item, i) => combinations(items.slice(i + 1), size - 1).map((rest) => [item, ...rest]));
+}
+
+/** A piece of a Writing prompt: kana as is, a kanji you're not asked about with its reading, or a blank to write. */
+export interface PromptPart {
+  text: string;
+  reading?: string;
+  blank: boolean;
+}
+
+/**
+ * The word as a Writing question shows it (Mikita, 3 Dec): the kanji asked
+ * about are blanks under their reading, the word's other kanji are written
+ * out with theirs, so you know which ones to write (過去 asking 去: 過 with
+ * か over it, then a blank under こ). Where the reading can't be split per
+ * kanji, the whole run is a blank.
+ */
+export function writingPrompt(word: Pick<TestWord, 'kanji' | 'kana' | 'furigana'>, asked: readonly string[]): PromptPart[] {
+  return readingParts(word.kanji, word.kana, word.furigana).map(({ text, reading }) => ({
+    text,
+    ...(reading !== undefined && { reading }),
+    blank: reading !== undefined && [...text].some((c) => asked.includes(c)),
+  }));
 }
