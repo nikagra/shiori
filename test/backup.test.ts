@@ -59,6 +59,8 @@ async function studySomething() {
   await repo.updateWord(db, withKanji.id, { hook: 'a picture: the nut falls out' }, now);
   // A kanji's memory hook, with a quote in it.
   await repo.setKanjiHook(db, '構', "it's a tree's frame", now);
+  await repo.setKanjiLater(db, ['遠'], true, now);
+  await repo.recordKanjiAnswer(db, 'reading:1', false, now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),

@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { checkReading } from '../../shared/kana';
+import { readingTraps, TRAP_LABELS, type Question } from '../../shared/kanjiTest';
+import { KanjiStrip } from './KanjiStrip';
+import { KanaInput, SpeakButton } from './ui';
+
+// One kanji test question (shared/kanjiTest.ts), as the N4 test asks it:
+// read a word in kanji (typed and checked, naming the detail you missed),
+// write it on paper from its reading, pick its spelling among look-alikes,
+// or recall a kanji's meaning. After the answer, the kanji with their
+// meanings and readings, without links: leaving would end the practice.
+
+export function KanjiQuestion({ question, onAnswer }: { question: Question; onAnswer: (right: boolean) => void }) {
+  const [result, setResult] = useState<{ right: boolean; note?: string } | null>(null);
+  const [shown, setShown] = useState(false);
+  const answer = (right: boolean, note?: string) => setResult({ right, note });
+
+  const next = result && (
+    <button type="button" className={`button button--wide ${result.right ? 'button--good' : 'button--again'}`} onClick={() => onAnswer(result.right)} autoFocus>
+      Next
+    </button>
+  );
+  const selfCheck = (
+    <div className="grade-row grade-row--two">
+      <button type="button" className="button button--again" onClick={() => onAnswer(false)}>
+        Missed
+      </button>
+      <button type="button" className="button button--good" onClick={() => onAnswer(true)}>
+        Knew it
+      </button>
+    </div>
+  );
+  const showAnswer = (
+    <button type="button" className="button button--primary button--wide" onClick={() => setShown(true)}>
+      Show answer
+    </button>
+  );
+  const kanjiAfter = (result || shown) && <KanjiStrip text={question.kanji.join('')} linked={false} label="Kanji in the answer" />;
+
+  if (question.kind === 'meaning') {
+    return (
+      <article className="card flash stack" data-testid="kanji-question" data-kind="meaning">
+        <p className="muted small">What does it mean?</p>
+        <p className="kanji-question__kanji" lang="ja">
+          {question.kanji[0]}
+        </p>
+        {shown ? selfCheck : showAnswer}
+        {kanjiAfter}
+      </article>
+    );
+  }
+
+  const { word } = question;
+  const kanaPrompt = (
+    <>
+      <p className="kanji-question__kana" lang="ja">
+        {word.kana}
+      </p>
+      <p className="prompt-meaning">{word.coreMeaning}</p>
+    </>
+  );
+  const written = (
+    <p className="kanji-question__word" lang="ja">
+      {word.kanji}
+    </p>
+  );
+
+  if (question.kind === 'reading') {
+    return (
+      <article className="card flash stack" data-testid="kanji-question" data-kind="reading">
+        <p className="muted small">How is it read?</p>
+        {written}
+        <p className="muted">{word.coreMeaning}</p>
+        {!result ? (
+          <KanaInput
+            onSubmit={(value) => {
+              const { correct, normalized } = checkReading(value, { kana: word.kana, kanji: null });
+              if (correct) return answer(true);
+              const traps = readingTraps(word.kana, normalized);
+              answer(false, `You typed “${normalized || '—'}”.${traps.length ? ` Look at ${traps.map((t) => TRAP_LABELS[t]).join(', and ')}.` : ''}`);
+            }}
+          />
+        ) : (
+          <>
+            <p className={`result ${result.right ? 'result--right' : 'result--wrong'}`} data-testid="kanji-result">
+              {result.right ? 'Correct' : result.note}
+            </p>
+            <p className="kanji-question__kana" lang="ja">
+              {word.kana} <SpeakButton text={word.kana} />
+            </p>
+            {!result.right && (
+              <button type="button" className="link-button" onClick={() => answer(true)}>
+                It was a typo — count it as correct
+              </button>
+            )}
+            {next}
+          </>
+        )}
+        {kanjiAfter}
+      </article>
+    );
+  }
+
+  if (question.kind !== 'lookalike') {
+    return (
+      <article className="card flash stack" data-testid="kanji-question" data-kind="writing">
+        <p className="muted small">Write it in kanji on paper.</p>
+        {kanaPrompt}
+        {shown ? (
+          <>
+            {written}
+            {selfCheck}
+          </>
+        ) : (
+          showAnswer
+        )}
+        {kanjiAfter}
+      </article>
+    );
+  }
+
+  // Look-alikes: one spelling is the word, the others swap a kanji for one drawn with the same parts.
+  const picked = result?.note;
+  return (
+    <article className="card flash stack" data-testid="kanji-question" data-kind="lookalike">
+      <p className="muted small">Which is the right kanji?</p>
+      {kanaPrompt}
+      <div className="kanji-choices" role="group" aria-label="Spellings">
+        {question.choices.map((c) => (
+          <button
+            key={c}
+            type="button"
+            lang="ja"
+            className={`kanji-choice${result && c === word.kanji ? ' is-right' : ''}${result && c === picked && !result.right ? ' is-wrong' : ''}`}
+            disabled={result !== null}
+            onClick={() => answer(c === word.kanji, c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+      {result && (
+        <>
+          <p className={`result ${result.right ? 'result--right' : 'result--wrong'}`} data-testid="kanji-result">
+            {result.right ? 'Correct' : `It’s ${word.kanji}`}
+          </p>
+          {!result.right && picked && (
+            <KanjiStrip text={question.target + [...picked].filter((c) => !word.kanji.includes(c)).join('')} linked={false} label="The two kanji" />
+          )}
+          {result.right && kanjiAfter}
+          {next}
+        </>
+      )}
+    </article>
+  );
+}

@@ -3,7 +3,7 @@
 // load into a fresh database. No imports, so Node can run that script directly.
 
 /** Tables in an order that satisfies the foreign keys when loading. */
-export const BACKUP_TABLES = ['lists', 'words', 'pages', 'page_words', 'cards', 'review_log', 'settings', 'kanji_hints', 'kanji'] as const;
+export const BACKUP_TABLES = ['lists', 'words', 'pages', 'page_words', 'cards', 'review_log', 'settings', 'kanji_hints', 'kanji', 'kanji_practice'] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** The migration that added each table: a backup from before it has no rows for it. */
@@ -17,10 +17,11 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   settings: '0002_furigana',
   kanji_hints: '0002_furigana',
   kanji: '0007_kanji',
+  kanji_practice: '0008_kanji_test',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0007_kanji';
+export const BACKUP_SCHEMA = '0008_kanji_test';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes

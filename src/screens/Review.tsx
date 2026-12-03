@@ -6,7 +6,7 @@ import { KanjiStrip } from '../components/KanjiStrip';
 import { LeechLinks } from '../components/Leeches';
 import { Hook, JapaneseWord, KanaInput, Meaning, Notice, Progress, SaveStatus, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { checkReading } from '../../shared/kana';
-import { MISS_GAP } from '../../shared/pageSession';
+import { retryAt } from '../../shared/pageSession';
 import { formatInterval } from '../../shared/study';
 import { useSettings } from '../settings';
 import { speak } from '../speech';
@@ -23,12 +23,6 @@ const EASY = 4;
  */
 type SessionItem = QueueItem & { retry?: number };
 
-/**
- * Where a card missed at `index` comes back: after MISS_GAP other cards, or
- * at the end if fewer are left. Unlike the page drill (at least MISS_GAP away,
- * among a fixed set), review keeps it soon: the session may end any time.
- */
-const retryAt = (index: number, length: number) => Math.min(index + 1 + MISS_GAP, length);
 
 export function Review() {
   const [items, setItems] = useState<SessionItem[] | null>(null);
