@@ -173,7 +173,6 @@ export function KanjiTest() {
                         className={`kanji-chip${k.later ? ' is-later' : ''}`}
                         aria-pressed={!k.later}
                         aria-label={`${k.literal}${k.meanings.length ? `: ${k.meanings.slice(0, 2).join(', ')}` : ''}, ${k.later ? 'later' : 'now'}`}
-                        title={k.meanings.join(', ')}
                         onClick={() => setLater([k.literal], !k.later)}
                       >
                         {k.literal}
