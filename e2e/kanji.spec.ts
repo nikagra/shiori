@@ -105,6 +105,20 @@ test('#kanji searches only the kanji', async ({ page }, testInfo) => {
   await expect(page.getByTestId('dict-row')).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '113-dict-kanji-only');
+
+  // Without kanji, #kanji finds kanji by reading, typed in romaji or kana.
+  await search.fill('kou #kanji');
+  await search.press('Enter');
+  await expect(page.getByTestId('kanji-by-reading')).toHaveText('2 kanji read こう, most used first.');
+  await expect(page.getByRole('region', { name: 'Kanji read こう' }).getByRole('link')).toHaveText([/^校/, /^構/]);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '114-dict-kanji-by-reading');
+  await search.fill('かまえる #kanji');
+  await search.press('Enter');
+  await expect(page.getByRole('region', { name: 'Kanji read かまえる' }).getByRole('link')).toHaveText([/^構/]);
+  await search.fill('nue #kanji');
+  await search.press('Enter');
+  await expect(page.getByText('No kanji is read ぬえ (or the kanji aren’t loaded yet).')).toBeVisible();
 });
 
 test('a review answer shows the kanji, without leaving the review', async ({ page, request }) => {

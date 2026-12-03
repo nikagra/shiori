@@ -278,6 +278,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      questions from the words in Sakura Kanji Vocab. Nothing goes to FSRS.
      Next: Mikita uses it until the test, and imports the rest of the
      class kanji vocab into that list.
+   - ~~Kanji by reading~~ (Mikita, 3 Dec): done (3 Dec), kou #kanji or
+     こう #kanji in the Dictionary. Searching kanji by English meaning is
+     still to come.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 ### v0.3: deeper word knowledge

@@ -260,7 +260,11 @@ word is written with, so nothing has to be kept in sync.
   panel (on a page, or after a review miss). On a review answer it shows
   without links, since a tap would leave the review. A search with kanji in
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
-  the kanji.
+  the kanji. With no kanji, `#kanji` finds kanji by reading (Mikita, 3 Dec):
+  kou #kanji, こう #kanji or コウ #kanji lists the kanji read こう (an on
+  reading, a whole kun reading, or a kun reading's part before the
+  okurigana: かま for かま.える), most used first (`readsAs`,
+  `kanjiByReading`, which scans the kanji table narrowed by `LIKE`).
 
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 

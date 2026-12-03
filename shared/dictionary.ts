@@ -21,9 +21,33 @@ const LATIN = /[a-z]/i;
 const HAN = /\p{Script=Han}/u;
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]/u;
 
-/** `#kanji` in a search asks for the kanji in it only (構 #kanji, #kanji 構える), as on jisho. `kanji`: each kanji in the search, once. */
-export function kanjiQuery(query: string): { kanji: string; only: boolean } {
-  return { kanji: kanjiCharacters(query.replace(/#kanji\b/gi, '')).join(''), only: /#kanji\b/i.test(query) };
+/**
+ * `#kanji` in a search asks for the kanji in it only (構 #kanji, #kanji 構える),
+ * as on jisho. `kanji`: each kanji in the search, once. `reading`: with
+ * #kanji and no kanji, the reading to find kanji by, in hiragana (kou #kanji,
+ * こう #kanji, コウ #kanji → こう), or null when the rest isn't a reading.
+ */
+export function kanjiQuery(query: string): { kanji: string; only: boolean; reading: string | null } {
+  const rest = query.replace(/#kanji\b/gi, '');
+  const kanji = kanjiCharacters(rest).join('');
+  const only = /#kanji\b/i.test(query);
+  const kana = only && !kanji ? normalizeKana(rest.toLowerCase()) : '';
+  return { kanji, only, reading: /^[\p{Script=Hiragana}ー]+$/u.test(kana) ? kana : null };
+}
+
+/**
+ * Whether a kanji is read `reading` (in hiragana): an on reading (コウ), a
+ * kun reading whole (かま.える → かまえる) or its part before the okurigana
+ * (かま). The kanji page lists the readings the same way.
+ */
+export function readsAs(k: { on: string[]; kun: string[] }, reading: string): boolean {
+  return (
+    k.on.some((r) => toHiragana(r) === reading) ||
+    k.kun.some((r) => {
+      const bare = r.replace(/-/g, '');
+      return toHiragana(bare.replace('.', '')) === reading || toHiragana(bare.split('.')[0]) === reading;
+    })
+  );
 }
 
 /** Shortest English word searched as a prefix: "ca" would match most of the dictionary. */
