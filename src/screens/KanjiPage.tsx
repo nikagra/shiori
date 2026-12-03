@@ -4,7 +4,7 @@ import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, kanjiHref, wordHref } from '../nav';
-import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
+import { gradeLabel, KRAD_STAND_INS, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
 import { isKanji, N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -13,6 +13,9 @@ import { STATE_LABELS } from '../../shared/wordSearch';
 // then dictionary words starting with it. Kanji are their own kind of entry,
 // linked to words through the characters a word is written with (Mikita,
 // 2 Dec).
+
+/** Parts that are only parts (亻, 氵): no page to open. */
+const PART_FORMS = new Set(Object.values(KRAD_STAND_INS));
 
 /** "N4" when the kanji is on Shiori's N5 or N4 list (the lists furigana use). */
 const levelOf = (literal: string) => (N5_KANJI.includes(literal) ? 'N5' : N4_KANJI.includes(literal) ? 'N4' : null);
@@ -139,7 +142,7 @@ function KanjiFacts({ kanji }: { kanji: KanjiEntry }) {
   const radical = radicalChar(kanji.radical);
   const grade = gradeLabel(kanji.grade);
   const char = (c: string) =>
-    isKanji(c) && c !== kanji.literal ? (
+    isKanji(c) && c !== kanji.literal && !PART_FORMS.has(c) ? (
       <a key={c} href={kanjiHref(c)} lang="ja">
         {c}
       </a>

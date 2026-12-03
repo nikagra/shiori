@@ -586,11 +586,19 @@
        },
        {
         "lang": "en",
+        "value": "stance"
+       },
+       {
+        "lang": "en",
+        "value": "appearance"
+       },
+       {
+        "lang": "en",
         "value": "build"
        },
        {
         "lang": "en",
-        "value": "pretend"
+        "value": "set up"
        },
        {
         "lang": "fr",

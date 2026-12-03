@@ -19,7 +19,7 @@ export interface KanjiEntry {
   grade?: number;
   /** Rank among the 2,500 kanji most used in newspapers. */
   freq?: number;
-  /** The parts it's drawn with (KRADFILE), fewest strokes first. */
+  /** The parts it's drawn with (KRADFILE, as they look: 亻 rather than KRADFILE's 化), fewest strokes first. */
   parts?: string[];
 }
 
@@ -46,8 +46,40 @@ export interface Kradfile {
   kanji: Record<string, string[]>;
 }
 
+/**
+ * KRADFILE writes some parts as a kanji that contains them, since the part
+ * alone had no character of its own in JIS X 0208: 化 stands for 亻, 汁 for
+ * 氵. These are the parts as they look.
+ */
+export const KRAD_STAND_INS: Record<string, string> = {
+  化: '亻',
+  个: '𠆢',
+  并: '丷',
+  刈: '刂',
+  込: '辶',
+  尚: '⺌',
+  忙: '忄',
+  扎: '扌',
+  汁: '氵',
+  犯: '犭',
+  艾: '艹',
+  邦: '阝',
+  阡: '阝',
+  老: '耂',
+  杰: '灬',
+  礼: '礻',
+  疔: '疒',
+  初: '衤',
+  買: '罒',
+};
+
+/** A part as it looks, rather than KRADFILE's stand-in. */
+export const partForm = (part: string) => KRAD_STAND_INS[part] ?? part;
+
 /** The compact entry stored in the dictionary database. */
-export function toKanjiEntry(c: Kanjidic2Character, parts?: string[]): KanjiEntry {
+export function toKanjiEntry(c: Kanjidic2Character, krad?: string[]): KanjiEntry {
+  // A kanji that is a part itself lists only itself (食: 食): no parts to show.
+  const parts = [...new Set((krad ?? []).filter((p) => p !== c.literal).map(partForm))];
   const groups = c.readingMeaning?.groups ?? [];
   const readings = (type: string) => [...new Set(groups.flatMap((g) => g.readings.filter((r) => r.type === type).map((r) => r.value)))];
   const entry: KanjiEntry = {
@@ -60,7 +92,7 @@ export function toKanjiEntry(c: Kanjidic2Character, parts?: string[]): KanjiEntr
   };
   if (c.misc.grade !== null) entry.grade = c.misc.grade;
   if (c.misc.frequency !== null) entry.freq = c.misc.frequency;
-  if (parts?.length) entry.parts = parts;
+  if (parts.length) entry.parts = parts;
   return entry;
 }
 

@@ -36,7 +36,7 @@ test('a kanji page shows its readings and parts, your words with it, and words s
   await expect(page.getByTestId('kanji-kun')).toContainText('よよる');
   await expect(page.getByTestId('kanji-on')).toContainText('ヤ');
   await expect(page.getByText('8 strokes · radical 夕 (no. 36)')).toBeVisible();
-  await expect(page.getByTestId('kanji-parts')).toHaveText('Parts: 亠化夂');
+  await expect(page.getByTestId('kanji-parts')).toHaveText('Parts: 亻夕亠');
   await expect(page.getByText('Jōyō kanji, taught in grade 2 · 487 of the 2,500 kanji most used in newspapers')).toBeVisible();
   await expect(page.locator('.kanji-head .badge')).toHaveText('N4');
 
@@ -81,11 +81,14 @@ test("a word's kanji open their pages from its dictionary entry", async ({ page 
   await expect(page.getByRole('list', { name: 'Words starting with it' })).toContainText('食べ物');
   await expect(page.getByText('None of your words is written with it yet.')).toBeVisible();
   // A part that's a kanji opens its page; Back returns.
-  await page.getByTestId('kanji-parts').getByRole('link', { name: '良' }).click();
-  await expect(page.getByRole('heading', { name: '良', level: 1 })).toBeVisible();
-  await expect(page.getByText("This kanji isn't in the dictionary (or the kanji aren't loaded yet).")).toBeVisible();
+  await page.goto('/#/kanji/明');
+  await page.getByTestId('kanji-parts').getByRole('link', { name: '日' }).click();
+  await expect(page.getByRole('heading', { name: '日', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: '← Back' }).click();
-  await expect(page.getByRole('heading', { name: '食', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '明', level: 1 })).toBeVisible();
+  // A kanji the dictionary doesn't have still has a page, for your words.
+  await page.goto('/#/kanji/良');
+  await expect(page.getByText("This kanji isn't in the dictionary (or the kanji aren't loaded yet).")).toBeVisible();
 });
 
 test('#kanji searches only the kanji', async ({ page }, testInfo) => {
@@ -93,7 +96,7 @@ test('#kanji searches only the kanji', async ({ page }, testInfo) => {
   const search = page.getByLabel('Search the dictionary');
   await search.fill('構わない #kanji');
   await search.press('Enter');
-  await expect(page.getByTestId('kanji-strip').getByRole('link')).toHaveText([/^構posture, build, pretend/]);
+  await expect(page.getByTestId('kanji-strip').getByRole('link')).toHaveText([/^構posture, stance, appearance/]);
   await expect(page.getByTestId('dict-row')).toHaveCount(0);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '113-dict-kanji-only');

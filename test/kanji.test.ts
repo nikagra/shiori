@@ -30,15 +30,20 @@ describe('building kanji entries', () => {
   it('keeps the English meanings, the readings, strokes, radical, grade, frequency and parts', () => {
     expect(toKanjiEntry(raw('構'), kradfile.kanji['構'])).toEqual({
       literal: '構',
-      meanings: ['posture', 'build', 'pretend'],
+      meanings: ['posture', 'stance', 'appearance', 'build', 'set up'],
       on: ['コウ'],
       kun: ['かま.える', 'かま.う'],
       strokes: 14,
       radical: 75,
       grade: 5,
       freq: 316,
-      parts: ['一', '冂', '土', '木'],
+      parts: ['木', '冂', '一', '十'],
     } satisfies KanjiEntry);
+  });
+
+  it("shows KRADFILE's stand-in parts as they look, and no parts for a kanji that is its own part", () => {
+    expect(toKanjiEntry(raw('夜'), kradfile.kanji['夜']).parts).toEqual(['亻', '夕', '亠']);
+    expect(toKanjiEntry(raw('食'), kradfile.kanji['食'])).not.toHaveProperty('parts');
   });
 
   it('leaves out what a kanji has none of', () => {

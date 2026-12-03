@@ -5650,10 +5650,7 @@
    "strokes": 4,
    "radical": 72,
    "grade": 1,
-   "freq": 1,
-   "parts": [
-    "日"
-   ]
+   "freq": 1
   },
   {
    "literal": "本",
@@ -5701,7 +5698,7 @@
    "parts": [
     "冖",
     "子",
-    "尚"
+    "⺌"
    ]
   },
   {
@@ -5789,8 +5786,10 @@
    "literal": "構",
    "meanings": [
     "posture",
+    "stance",
+    "appearance",
     "build",
-    "pretend"
+    "set up"
    ],
    "on": [
     "コウ"
@@ -5804,10 +5803,10 @@
    "grade": 5,
    "freq": 316,
    "parts": [
-    "一",
+    "木",
     "冂",
-    "土",
-    "木"
+    "一",
+    "十"
    ]
   },
   {
@@ -5829,11 +5828,7 @@
    "strokes": 9,
    "radical": 184,
    "grade": 2,
-   "freq": 328,
-   "parts": [
-    "人",
-    "良"
-   ]
+   "freq": 328
   },
   {
    "literal": "夜",
@@ -5853,9 +5848,9 @@
    "grade": 2,
    "freq": 487,
    "parts": [
-    "亠",
-    "化",
-    "夂"
+    "亻",
+    "夕",
+    "亠"
    ]
   }
  ]

@@ -155,6 +155,19 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   focused with its text selected (also coming Back from an entry). A part's entry has "← 夜明け" back to the
   entry you came from (`?from=` keeps the trail), with the results a tap
   away. No migration.
+- **Kanji pages** (3 Dec; the
+  [kanji plan](https://claude.ai/artifact/TMYgh5UJDi79NaRoWZq7oS), phase 1
+  of 3, for the N4 kanji test on about 16 Dec): every kanji has a page
+  (`#/kanji/構`) with meanings, readings, strokes, radical and parts, your
+  own memory hook, your words written with it, and dictionary words
+  starting with it. A word's kanji open their pages from its dictionary
+  entry, its editor and the hook panel (in review they show without links),
+  and `#kanji` in the Dictionary box shows only kanji. Data: KANJIDIC2 and
+  KRADFILE in `shiori-dict` (`dict-migrations/0002_kanji`), loaded by the
+  Dictionary workflow (run it by hand once after the merge, or wait for
+  the night); on the laptop `npm run dict:download && npm run dict:build
+  && npm run dict:load`. Migration `0007_kanji` (hooks): run
+  `npm run db:migrate:local` after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
@@ -251,12 +264,21 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
    - ~~Stage 1: a Dictionary screen for words.~~ Done (15 Nov): search,
      entry page, add from the entry, compounds in parts, inflected forms.
      Links from the page grid and review cards come next to it.
-   - Stage 2: kanji entries. KANJIDIC2 and KRADFILE in a new `kanji`
-     table (about 13,000 rows, one night), a jisho-like kanji page
-     (`#/dict/kanji/構`), `#kanji` in the one search box, and any kanji
-     you tap opens its page.
+   - ~~Stage 2: kanji entries.~~ Done (3 Dec) as phase 1 of the kanji
+     plan (step 8).
    - Stage 3 (with v0.3 sentences): one JMdict reload for "words
      containing 構" anywhere, "See also" links and example sentences.
+
+8. **Kanji for the N4 test** (Mikita, 2 Dec; test on about 16 Dec;
+   [kanji plan](https://claude.ai/artifact/TMYgh5UJDi79NaRoWZq7oS)):
+   - ~~Phase 1: kanji pages and links.~~ Done (3 Dec).
+   - Phase 2 (by 8 Dec): test practice from your words, as the test asks
+     (the class's N4 L1–20 matome sheets): type a word's reading, write its
+     kanji on paper, pick the right kanji among look-alikes, recall a
+     kanji's meaning. A test set of about 200 kanji by lesson (Mikita
+     prepares the list), each Now or Later; questions come from the words
+     in Sakura Kanji Vocab that use a Now kanji. Nothing goes to FSRS.
+   - Phase 3 (after the test): the same questions as FSRS cards.
 
 ### v0.3: deeper word knowledge
 

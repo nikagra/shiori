@@ -218,6 +218,44 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   its spelling") once the whole dictionary is in, and in the word's editor
   ("not found yet" while it loads).
 
+### Kanji (`shared/kanjiEntry.ts`, `worker/dict.ts`, KanjiPage, KanjiStrip)
+
+A kanji is its own kind of entry, beside the dictionary's words (Mikita,
+2 Dec, for the N4 kanji test), linked to words through the characters a
+word is written with, so nothing has to be kept in sync.
+
+- **Data.** KANJIDIC2 (English meanings, on and kun readings, strokes,
+  classical radical, school grade, newspaper frequency) and KRADFILE (the
+  parts a kanji is drawn with), both from jmdict-simplified's release
+  pinned in `dict-sources.json`, EDRDG licence (CC BY-SA 4.0), credited in
+  Settings › Dictionary. About 13,000 kanji, one JSON row each
+  (`KanjiEntry`) in `shiori-dict`'s `kanji` table (`dict-migrations/0002_kanji.sql`).
+  The radical shows as the kanji it stands for (75 → 木, from the Kangxi
+  radicals block); there's no radical name table.
+- **Loading.** `dict:download` fetches both, `dict:build` writes kanji
+  chunks `k001`, `k002`, … (most used first) after the word chunks, and
+  `dict:load` loads them like the others: one row write per kanji. A
+  dictionary loaded before kanji counts as incomplete (`--status`) until
+  they're in, so the nightly workflow loads them by itself. `meta`'s
+  `kanji_version` names the KANJIDIC2 loaded; a new one loads the kanji
+  chunks again without the words.
+- **The kanji page** (`#/kanji/構`): the kanji large with its meanings,
+  N5 or N4 from Shiori's own lists; kun readings (each a search for its word,
+  かま.える → 構える) and on readings, each with audio; strokes, radical and
+  parts (each a link when it's a kanji); grade and frequency. Then your own
+  memory hook for the kanji (study table `kanji`, migration `0007_kanji`,
+  in backups), **your words written with it** (learned first, with list and
+  state; a tap opens the word in its list), and **dictionary words starting
+  with it** (common first, a prefix search on the index; "contains" needs
+  the dictionary reload planned as stage 3). Back goes back.
+- **Ways in.** A dictionary entry's head links each kanji, and "Kanji in
+  this word" lists them with their first meanings and readings
+  (`KanjiStrip`). The same strip is in a word's editor and the memory hook
+  panel (on a page, or after a review miss). On a review answer it shows
+  without links, since a tap would leave the review. A search with kanji in
+  it shows the strip above the words; `#kanji` (構わない #kanji) shows only
+  the kanji.
+
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
 - A new page takes 10, 12 or 15 words (`PAGE_SIZES`), all from one list
@@ -571,12 +609,12 @@ again (its deletes come first), or rewind with Time Travel.
 
 | Part | Where | Notes |
 |---|---|---|
-| UI | `src/` (React 19, Vite) | Screens: Home, Triage (Check), Pages, PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
+| UI | `src/` (React 19, Vite) | Screens: Home, Triage (Check), Pages, PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
 | Shared logic | `shared/` | Pure TypeScript used by both UI and worker; unit tested |
 | API | `worker/index.ts` (Hono on Cloudflare Workers) | Under `/api/*`; the rest is the single-page app. Also the nightly cron (`scheduled`) |
 | Data access | `worker/db.ts` | Multi-row changes run as one D1 batch, so a failed or repeated request can't leave half-done state |
-| Database | D1 (SQLite), `migrations/` | `0001_init.sql`, `0002_furigana.sql`, `0003_lists.sql`, `0004_dictionary.sql`, `0005_drill_misses.sql`, `0006_leeches.sql` |
-| Dictionary | D1 `shiori-dict`, `dict-migrations/` | JMdict with an FTS5 index; no study data (`worker/dict.ts`) |
+| Database | D1 (SQLite), `migrations/` | `0001_init.sql`, `0002_furigana.sql`, `0003_lists.sql`, `0004_dictionary.sql`, `0005_drill_misses.sql`, `0006_leeches.sql`, `0007_kanji.sql` |
+| Dictionary | D1 `shiori-dict`, `dict-migrations/` | JMdict with an FTS5 index, and KANJIDIC2 kanji; no study data (`worker/dict.ts`) |
 | Backups | R2 bucket `shiori-backups` | Nightly JSON copies, 30 days (`worker/backup.ts`) |
 
 ### Data model
@@ -600,6 +638,7 @@ again (its deletes come first), or rewind with Time Travel.
 - `settings`: key-value pairs for settings that describe the learner
   (`furigana`, and `study` for new words a day).
 - `kanji_hints`: one row per furigana peek, per kanji.
+- `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji above).
 
 ## Development and testing
 

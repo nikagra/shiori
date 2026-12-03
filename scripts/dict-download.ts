@@ -23,8 +23,8 @@ async function download(repo: string, tag: string, asset: string, to: string) {
 async function unzipped(source: { repo: string; tag: string; asset: string }, name: string) {
   const zip = join(dir, `${name}.json.zip`);
   const json = join(dir, `${name}.json`);
+  if (existsSync(json)) return console.error(`${json} is there already`);
   await download(source.repo, source.tag, source.asset, zip);
-  if (existsSync(json)) return;
   const unpacked = join(dir, 'unzip');
   rmSync(unpacked, { recursive: true, force: true });
   execFileSync('unzip', ['-q', '-o', zip, '-d', unpacked], { stdio: 'inherit' });
