@@ -250,7 +250,7 @@ function DeviceSettings() {
       <section className="card stack" aria-label="Audio">
         <h2>Audio</h2>
         {!canSpeak() || !voice ? (
-          <p className="muted">No Japanese voice found on this device. On iPhone: Settings › Accessibility › Spoken Content › Voices › Japanese.</p>
+          <p className="muted">No Japanese voice found on this device. On iPhone: Settings › Accessibility › Spoken Content › Voices › Japanese. On a Mac: System Settings › Accessibility › Spoken Content › System voice › Manage Voices › Japanese (Kyoko), then reload.</p>
         ) : null}
         <label className="toggle">
           <input type="checkbox" checked={settings.autoPlay} onChange={(e) => update({ autoPlay: e.target.checked })} />

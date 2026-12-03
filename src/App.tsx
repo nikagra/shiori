@@ -14,6 +14,7 @@ import { fromParam, idParam, listParam, readHash } from './nav';
 import { Practice } from './screens/Practice';
 import { KanjiTest } from './screens/KanjiTest';
 import { KanjiPage } from './screens/KanjiPage';
+import { stopSpeaking } from './speech';
 
 // Hash routes: #/, #/review, #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
@@ -28,6 +29,8 @@ function useHashRoute() {
   const [route, setRoute] = useState(read);
   useEffect(() => {
     const onChange = () => {
+      // A word from the screen you left isn't said on the next one.
+      stopSpeaking();
       setRoute(read());
       window.scrollTo(0, 0);
     };
