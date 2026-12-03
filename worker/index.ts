@@ -7,7 +7,7 @@ import { KANJI_PER_LOOKUP } from '../shared/kanjiEntry';
 import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
-import { dictStatus, entryBySeq, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
+import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
   DB: D1Database;
@@ -226,6 +226,9 @@ app.post('/dict/look-up', async (c) => c.json(await lookUpWords(c.env.DB, c.env.
 // kanji's page with your words written with it and dictionary words starting
 // with it.
 app.get('/kanji', async (c) => c.json(await kanjiEntries(c.env.DICT, kanjiCharacters(c.req.query('c') ?? '').slice(0, KANJI_PER_LOOKUP))));
+
+// Kanji by an on or kun reading in hiragana (kou #kanji in the Dictionary).
+app.get('/kanji-by-reading', async (c) => c.json(await kanjiByReading(c.env.DICT, (c.req.query('r') ?? '').slice(0, 20))));
 
 app.get('/kanji/:literal', async (c) => {
   const literal = db.kanjiParam(c.req.param('literal'));
