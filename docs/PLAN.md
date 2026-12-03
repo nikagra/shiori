@@ -276,12 +276,27 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      class's 200 kanji by lesson, each Now or Later, and Reading (typed,
      naming the trap), Writing (on paper), Look-alikes and Meaning
      questions from the words in Sakura Kanji Vocab. Nothing goes to FSRS.
+     After an answer, all the word's kanji show, each test kanji with its
+     lesson (3 Dec, Mikita).
      Next: Mikita uses it until the test, and imports the rest of the
      class kanji vocab into that list.
    - ~~Kanji by reading~~ (Mikita, 3 Dec): done (3 Dec), kou #kanji or
      こう #kanji in the Dictionary. Searching kanji by English meaning is
      still to come.
+   - ~~Stroke order~~ (Mikita, 3 Dec): done (3 Dec) from KanjiVG, on the
+     kanji page and after a Writing question.
    - Phase 3 (after the test): the same questions as FSRS cards.
+
+9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji
+   up without leaving what you're doing. Today the Dictionary is a tab,
+   and going there ends a review, a page drill or kanji practice. Instead,
+   a dictionary button on every screen opens it over the current one (a
+   sheet on the iPhone, a side panel on the laptop), with search, entries
+   and kanji pages inside it; closing it returns to the same card with
+   nothing lost. Open: whether "Add to list" works from the sheet in the
+   middle of a review (probably yes, as it doesn't touch the session), and
+   whether links inside it (a word in its list) are off there, as the
+   kanji strip's are in review.
 
 ### v0.3: deeper word knowledge
 

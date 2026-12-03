@@ -9,6 +9,7 @@ import {
   kunReading,
   kunWord,
   radicalChar,
+  readingsIn,
   toKanjiChunks,
   toKanjiEntry,
   type KanjiEntry,
@@ -269,5 +270,22 @@ describe('kanji test practice', () => {
     // The sample dictionary has few kanji: 校 shares 亠 with 夜.
     expect(yoru.similar).toEqual(['校']);
     expect(data.words.map((w) => w.kanji)).toEqual(['夜', '猫']);
+  });
+});
+
+describe('a kanji’s readings beside a word', () => {
+  const shut = { on: ['ヘイ'], kun: ['と.じる', 'と.ざす', 'し.める', 'し.まる'] };
+  it('puts the reading the word uses first', () => {
+    expect(readingsIn(shut, 'へい').map((r) => [r.reading, r.used])).toEqual([
+      ['ヘイ', true],
+      ['と.じる', false],
+      ['と.ざす', false],
+      ['し.める', false],
+      ['し.まる', false],
+    ]);
+    // Over a run of kanji the reading can't split (閉館, へいかん), it's still found.
+    expect(readingsIn(shut, 'へいかん')[0]).toEqual({ reading: 'ヘイ', used: true });
+    // With no word, two kun then the on reading come first.
+    expect(readingsIn(shut).map((r) => r.reading)).toEqual(['と.じる', 'と.ざす', 'ヘイ', 'し.める', 'し.まる']);
   });
 });

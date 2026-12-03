@@ -39,7 +39,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
   return {
     settings,
     lessons,
-    words: words.map((w) => ({ id: w.id, kanji: w.kanji!, kana: w.kana, coreMeaning: w.coreMeaning })),
+    words: words.map((w) => ({ id: w.id, kanji: w.kanji!, kana: w.kana, coreMeaning: w.coreMeaning, furigana: w.furigana })),
     stats,
   };
 }

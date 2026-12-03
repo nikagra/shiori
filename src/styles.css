@@ -1212,6 +1212,23 @@ a.kanji-strip__item:hover {
   border-color: var(--accent);
 }
 
+.kanji-strip__list > li {
+  min-width: 0;
+}
+
+.kanji-strip__item.is-marked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.kanji-strip__note {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
 .kanji-strip__char {
   font-family: var(--font-jp);
   font-size: 1.8rem;
@@ -1222,6 +1239,7 @@ a.kanji-strip__item:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  text-align: left;
 }
 
 .kanji-strip__meaning,
@@ -1425,4 +1443,102 @@ a.kanji-strip__item:hover {
   border-color: var(--again);
   color: var(--again);
   border-width: 2px;
+}
+
+/* Stroke order (StrokeOrder, KanjiVG) */
+.stroke-order {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stroke-order svg {
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.stroke-order--large {
+  width: min(240px, 100%);
+}
+
+.stroke-order--small {
+  width: 104px;
+}
+
+.stroke-order path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stroke-order__ghost path {
+  stroke: var(--line);
+}
+
+.stroke-order__ink path {
+  stroke: var(--ink);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: stroke-draw 0.5s ease-out forwards;
+}
+
+.stroke-order__numbers text {
+  font-size: 8px;
+  fill: var(--accent);
+  font-family: var(--font-ui, sans-serif);
+}
+
+.stroke-order-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@keyframes stroke-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stroke-order__ink path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* A Writing question's word: the kanji to write as boxes under their reading. */
+.kanji-question__prompt {
+  font-family: var(--font-jp);
+  font-size: 2.4rem;
+  line-height: 1.6;
+  margin: 0;
+  text-align: center;
+}
+
+.kanji-question__prompt rt {
+  font-size: 0.45em;
+  color: var(--ink-soft);
+  padding-bottom: 0.3em;
+}
+
+.kanji-blank {
+  display: inline-block;
+  width: 0.9em;
+  height: 0.9em;
+  margin: 0 0.05em;
+  vertical-align: -0.1em;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+}
+
+/* The reading a word uses, among a kanji's readings. */
+.kanji-strip__used {
+  font-weight: 600;
+  color: var(--ink);
 }

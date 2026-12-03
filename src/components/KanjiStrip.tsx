@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { api } from '../api';
 import { kanjiHref } from '../nav';
-import { kanjiCharacters } from '../../shared/furigana';
-import { KANJI_PER_LOOKUP, type KanjiEntry } from '../../shared/kanjiEntry';
+import { isKanji, kanjiCharacters, readingParts, type Ruby } from '../../shared/furigana';
+import { KANJI_PER_LOOKUP, readingsIn, type KanjiEntry } from '../../shared/kanjiEntry';
 
 // The kanji a word is written with, each with its first meanings and
 // readings, as jisho shows them beside a word. A tap opens the kanji's page
@@ -51,15 +51,31 @@ export function KanjiStrip({
   text,
   linked = true,
   label = 'Kanji',
+  reading,
+  notes,
+  marked,
 }: {
   /** A word's written form, or any text: its kanji are shown, each once. */
   text: string | null;
+  /** The word's reading (and the dictionary's per kanji), so each kanji's reading in it comes first. */
+  reading?: { kana: string; furigana?: Ruby[] | null };
   /** Whether each kanji opens its page. */
   linked?: boolean;
   label?: string;
+  /** A word or two beside a kanji ("Test L3"). */
+  notes?: Record<string, string>;
+  /** Kanji to set apart (the ones a question asks about). */
+  marked?: readonly string[];
 }) {
   const kanji = useKanji(text);
   if (kanji.length === 0) return null;
+  // The reading over each kanji in the word (over its run of kanji where it can't be split).
+  const over = new Map<string, string>();
+  if (text && reading) {
+    for (const part of readingParts(text, reading.kana, reading.furigana)) {
+      if (part.reading !== undefined) for (const c of part.text) if (isKanji(c) && !over.has(c)) over.set(c, part.reading);
+    }
+  }
   return (
     <section className="kanji-strip" aria-label={label} data-testid="kanji-strip">
       <ul className="kanji-strip__list">
@@ -73,20 +89,29 @@ export function KanjiStrip({
                 <span className="kanji-strip__text">
                   <span className="kanji-strip__meaning">{kanjiMeanings(entry)}</span>
                   <span className="kanji-strip__readings" lang="ja">
-                    {[...entry.kun, ...entry.on].slice(0, 4).join('、')}
+                    {readingsIn(entry, over.get(literal))
+                      .slice(0, 4)
+                      .map((r, i) => (
+                        <Fragment key={r.reading}>
+                          {i > 0 && '、'}
+                          {r.used ? <strong className="kanji-strip__used">{r.reading}</strong> : r.reading}
+                        </Fragment>
+                      ))}
                   </span>
                 </span>
               )}
+              {notes?.[literal] && <span className="kanji-strip__note">{notes[literal]}</span>}
             </>
           );
+          const className = `kanji-strip__item${marked?.includes(literal) ? ' is-marked' : ''}`;
           return (
             <li key={literal}>
               {linked ? (
-                <a className="kanji-strip__item" href={kanjiHref(literal)} aria-label={`Kanji ${literal}${entry ? `: ${kanjiMeanings(entry)}` : ''}`}>
+                <a className={className} href={kanjiHref(literal)} aria-label={`Kanji ${literal}${entry ? `: ${kanjiMeanings(entry)}` : ''}`}>
                   {body}
                 </a>
               ) : (
-                <span className="kanji-strip__item">{body}</span>
+                <span className={className}>{body}</span>
               )}
             </li>
           );

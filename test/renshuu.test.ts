@@ -73,6 +73,10 @@ describe('Renshuu Basic export', () => {
 });
 
 describe('line parsers', () => {
+  it('keeps a ";" inside brackets in its sense', () => {
+    expect(parseBasicLine('閉館/へいかん - closing (for the day; of a museum); closure', 1)).toMatchObject({ senses: ['closing (for the day; of a museum)', 'closure'] });
+  });
+
   it('reports lines it cannot read instead of guessing', () => {
     expect(parseBasicLine('just some text', 3)).toMatchObject({ line: 3, reason: expect.any(String) });
     expect(parseCustomLine('かな 仮名 仮名/かな meaning noun', 4)).toMatchObject({ line: 4, reason: expect.stringContaining('mastery') });

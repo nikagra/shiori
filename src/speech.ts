@@ -24,11 +24,38 @@ export function hasJapaneseVoice(): boolean {
   return japaneseVoice() !== undefined;
 }
 
-/** Call from a tap or key press: iOS only lets a page start speech from one. */
-export function speak(text: string): void {
+/**
+ * How long a word may wait in the browser's queue. A browser can hold speech
+ * while its tab is in the background (or its voice is still loading) and then
+ * play everything at once: the words of a whole review, over each other, when
+ * you come back to the tab (Mikita, 3 Dec). A word that waited longer is dropped.
+ */
+export const STALE_MS = 2000;
+
+/** Stops what's being said and drops anything waiting. */
+export function stopSpeaking(): void {
   if (!canSpeak()) return;
   const synth = window.speechSynthesis;
+  if (synth.speaking || synth.pending) synth.cancel();
+}
+
+// A hidden tab says nothing, now or later.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') stopSpeaking();
+  });
+  window.addEventListener('pagehide', stopSpeaking);
+}
+
+/** Call from a tap or key press: iOS only lets a page start speech from one. */
+export function speak(text: string): void {
+  if (!canSpeak() || document.visibilityState === 'hidden') return;
+  const synth = window.speechSynthesis;
   const u = new SpeechSynthesisUtterance(text);
+  const queued = Date.now();
+  u.onstart = () => {
+    if (Date.now() - queued > STALE_MS) synth.cancel();
+  };
   u.lang = 'ja-JP';
   // Voices can load late on iOS; with none chosen, lang alone picks one.
   const voice = japaneseVoice();

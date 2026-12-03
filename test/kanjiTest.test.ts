@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, readingTraps, similarKanji, testIn, testQuestions, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, readingTraps, similarKanji, testIn, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -32,9 +32,9 @@ describe('look-alikes', () => {
 
 describe('test questions', () => {
   const words: TestWord[] = [
-    { id: 1, kanji: '遠い', kana: 'とおい', coreMeaning: 'far' },
-    { id: 2, kanji: '猫', kana: 'ねこ', coreMeaning: 'cat' },
-    { id: 3, kanji: '住所', kana: 'じゅうしょ', coreMeaning: 'address' },
+    { id: 1, kanji: '遠い', kana: 'とおい', coreMeaning: 'far', furigana: null },
+    { id: 2, kanji: '猫', kana: 'ねこ', coreMeaning: 'cat', furigana: null },
+    { id: 3, kanji: '住所', kana: 'じゅうしょ', coreMeaning: 'address', furigana: null },
   ];
   const kanji = [k('遠', ['園', '道', '近']), k('住'), k('所')];
   const all = new Set<QuestionKind>(['reading', 'writing', 'lookalike', 'meaning']);
@@ -79,5 +79,23 @@ describe('the test countdown', () => {
     expect(testIn('2026-12-03', now)).toBe('Test today');
     expect(testIn('2026-12-02', now)).toBeNull();
     expect(testIn(null, now)).toBeNull();
+  });
+});
+
+describe('the Writing prompt', () => {
+  it('blanks the kanji asked about, and writes out the others with their reading', () => {
+    const word = { kanji: '過去', kana: 'かこ', furigana: [['過', 'か'], ['去', 'こ']] as [string, string][] };
+    expect(writingPrompt(word, ['去'])).toEqual([
+      { text: '過', reading: 'か', blank: false },
+      { text: '去', reading: 'こ', blank: true },
+    ]);
+  });
+
+  it('keeps okurigana as kana, and blanks a whole run it can’t split', () => {
+    expect(writingPrompt({ kanji: '明るい', kana: 'あかるい', furigana: null }, ['明'])).toEqual([
+      { text: '明', reading: 'あか', blank: true },
+      { text: 'るい', blank: false },
+    ]);
+    expect(writingPrompt({ kanji: '過去', kana: 'かこ', furigana: null }, ['去'])).toEqual([{ text: '過去', reading: 'かこ', blank: true }]);
   });
 });

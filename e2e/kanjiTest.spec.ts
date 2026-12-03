@@ -109,7 +109,9 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
   await expect(choices).toHaveCount(2);
   await choices.filter({ hasText: '校' }).click();
   await expect(page.getByTestId('kanji-result')).toHaveText('It’s 夜');
-  await expect(question.getByRole('region', { name: 'The two kanji' })).toContainText('night');
+  const answer = question.getByRole('region', { name: 'Kanji in the answer and your pick' });
+  await expect(answer).toContainText('night');
+  await expect(answer.locator('.kanji-strip__item').filter({ hasText: '校' })).toContainText('Your pick');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '123-kanji-lookalike-miss');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -123,6 +125,7 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(question).toHaveAttribute('data-kind', 'writing');
   await expect(question).not.toContainText('夜');
+  await expect(question.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[よる]');
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(question.locator('.kanji-question__word')).toHaveText('夜');
   await page.getByRole('button', { name: 'Knew it' }).click();
@@ -142,4 +145,42 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
     await page.getByRole('button', { name: 'Knew it' }).click();
   }
   await expect(page.getByText('Done, all 10 questions right the first time.')).toBeVisible();
+});
+
+test("the answer shows every kanji in the word, not only the ones asked about, with the test's lesson", async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/import', { data: { text: '夜明け/よあけ - dawn', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  // Only lesson 2 (明): 夜 is from lesson 10, but it's in the word.
+  await pickLessons(page, [2]);
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  // The sample dictionary has no 夜明け, so its reading can't be split per kanji: both are boxes (test/kanjiTest.test.ts has 過去, split).
+  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[よあ]け');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  // 明 was asked (set apart); 夜 is on the test too, in lesson 10.
+  const items = page.getByTestId('kanji-question').getByRole('region', { name: 'Kanji in the answer' }).locator('.kanji-strip__item');
+  await expect(items.locator('.kanji-strip__char')).toHaveText(['夜', '明']);
+  await expect(items.nth(0)).toContainText('Test L10');
+  await expect(items.nth(0)).not.toHaveClass(/is-marked/);
+  await expect(items.nth(1)).toContainText('Test L2');
+  await expect(items.nth(1)).toHaveClass(/is-marked/);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '125-kanji-answer-all-kanji');
+});
+
+test('a Writing question boxes only the kanji asked about, and writes out the others', async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/import', { data: { text: '食べ物/たべもの - food', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  // Lesson 16 has 物; 食 isn't a test kanji.
+  await pickLessons(page, [16]);
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const prompt = page.getByTestId('writing-prompt');
+  await expect(prompt).toHaveAttribute('aria-label', '食べ[もの]');
+  await expect(prompt.locator('.kanji-blank')).toHaveCount(1);
+  await expect(prompt.locator('rt')).toHaveText(['た', 'もの']);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '126-kanji-writing-prompt');
 });

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { expectNoHorizontalScroll, graduatePage, listId, resetDb, shot } from './helpers';
 
@@ -66,6 +68,26 @@ test('a kanji page shows its readings and parts, your words with it, and words s
   await shot(page, testInfo, '111-word-kanji');
   await editor.getByTestId('kanji-strip').getByRole('link', { name: /^Kanji 明/ }).click();
   await expect(page.getByRole('heading', { name: '明', level: 1 })).toBeVisible();
+});
+
+test('a kanji page draws its strokes in order, from KanjiVG', async ({ page }, testInfo) => {
+  // The CDN, as the phone reaches it: every kanji gets the sample file (工, three strokes).
+  const svg = readFileSync(join(import.meta.dirname, '..', 'test', 'fixtures', 'kanjivg_05de5.svg'), 'utf8');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  await page.goto('/#/kanji/夜');
+  const strokes = page.getByRole('region', { name: 'Stroke order' }).getByTestId('stroke-order');
+  await expect(strokes.getByRole('img', { name: '夜: 3 strokes, in order' })).toBeVisible();
+  await expect(strokes.locator('.stroke-order__numbers text')).toHaveText(['1', '2', '3']);
+  await strokes.getByRole('button', { name: 'Replay' }).click();
+  await page.waitForTimeout(2000);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '115-kanji-strokes');
+
+  // Without a connection it says so.
+  await page.unroute('https://cdn.jsdelivr.net/**');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
+  await page.goto('/#/kanji/明');
+  await expect(page.getByText('The stroke order needs a connection.')).toBeVisible();
 });
 
 test("a word's kanji open their pages from its dictionary entry", async ({ page }, testInfo) => {

@@ -266,6 +266,13 @@ word is written with, so nothing has to be kept in sync.
   okurigana: かま for かま.える), most used first (`readsAs`,
   `kanjiByReading`, which scans the kanji table narrowed by `LIKE`).
 
+- **Stroke order** (Mikita, 3 Dec, for writing practice; `shared/strokes.ts`,
+  StrokeOrder): KanjiVG's file for the kanji (Ulrich Apel, CC BY-SA 3.0,
+  credited in Settings), read from the jsDelivr CDN when shown, so nothing
+  is loaded into a database. Its strokes are drawn one after another with
+  their numbers, on the kanji page and (small, without numbers) after a
+  Writing question's Show answer. Without a connection it says so.
+
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
 Practice for the class's N4 kanji test (about 16 Dec 2026), the way it
@@ -283,12 +290,19 @@ FSRS (kanji cards come after the test).
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,
   small ゃゅょ, a long vowel, `readingTraps`), a **Writing** question (the
-  reading and meaning; write on paper, Show answer, mark yourself) and a
+  word with the kanji asked about as boxes under their reading and its
+  other kanji written out with theirs, `writingPrompt`, so you know which
+  to write (Mikita, 3 Dec); write on paper, Show answer, mark yourself) and a
   **Look-alikes** question (four spellings: the word, and the word with one
   of its test kanji swapped for a kanji sharing the most parts with it,
   `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a
   **Meaning** question (self-checked). Since readings are only asked
   through your words, readings you don't need stay out.
+- **After an answer**, every kanji in the word shows with its meanings and
+  readings (`KanjiStrip`, no links), not only the one asked: the asked ones
+  are outlined, and each test kanji says its lesson ("Test L2", ", later"),
+  since a word's other kanji are often on the test too (Mikita, 3 Dec). A
+  missed look-alike adds the kanji you picked ("Your pick").
 - **A go**: the kinds you pick, shuffled or **weakest first** (most misses
   over rights). A miss comes back after five others until it's right
   (`retryAt`, as in review); only the first answer counts, kept per
