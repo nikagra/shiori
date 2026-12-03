@@ -4,7 +4,7 @@ import { KanjiQuestion, type TestKanjiPlace } from '../components/KanjiQuestion'
 import { Notice, plural, Progress } from '../components/ui';
 import { kanjiHref } from '../nav';
 import { retryAt } from '../../shared/pageSession';
-import { KIND_LABELS, orderQuestions, QUESTION_KINDS, testIn, testQuestions, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
+import { KIND_LABELS, knownKanji, orderQuestions, QUESTION_KINDS, testIn, testQuestions, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
 
 // Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): the class's 200
 // N4 kanji by lesson, each Now or Later, and practice the way the test asks,
@@ -35,7 +35,7 @@ export function KanjiTest() {
 
   /** The Now kanji of the lessons picked. */
   const kanji = useMemo(() => (data && lessons ? data.lessons.filter((l) => lessons.has(l.lesson)).flatMap((l) => l.kanji.filter((k) => !k.later)) : []), [data, lessons]);
-  const questions = useMemo(() => (data ? testQuestions(data.words, kanji, kinds, Math.random) : []), [data, kanji, kinds]);
+  const questions = useMemo(() => (data ? testQuestions(data.words, kanji, kinds, Math.random, knownKanji(data.lessons)) : []), [data, kanji, kinds]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data || !lessons) return <p className="muted">Loading…</p>;

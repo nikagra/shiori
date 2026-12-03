@@ -297,8 +297,11 @@ FSRS (kanji cards come after the test).
   since a word's other kanji are often on the test too (Mikita, 3 Dec). A
   missed look-alike adds the kanji you picked ("Your pick").
 - **What's asked, what's given** (`promptParts`; Mikita, 3 Dec): a word's
-  kanji that aren't asked (not in a picked lesson, or for later) are given
-  with their reading above, so 過去 with only 去 asked shows 過 under か and
+  kanji you should know are asked with the ones practised (`knownKanji`,
+  Mikita, 3 Dec: 病死 asks both, 自動販売機 all but 販 and 機). The test
+  decides for its own kanji: those you're learning now, in any lesson, are
+  known, and those for later aren't; for other kanji the N5 ones are known.
+  The rest are given with their reading above, so 過去 with only 去 asked shows 過 under か and
   a box with こ to write, and a Reading question shows か over 過. It needs a
   reading for each kanji (the word's dictionary furigana); without one, or
   when every kanji is asked, the whole word is the question as before.

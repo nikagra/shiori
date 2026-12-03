@@ -1,4 +1,4 @@
-import { isKanji, readingParts, type Ruby } from './furigana';
+import { isKanji, N5_KANJI, readingParts, type Ruby } from './furigana';
 import { normalizeKana } from './kana';
 import { shuffle, type Random } from './pageSession';
 
@@ -101,6 +101,24 @@ export function promptParts(word: Pick<TestWord, 'kanji' | 'kana' | 'furigana'>,
 export const wordTestKanji = (word: Pick<TestWord, 'kanji'>, testKanji: ReadonlySet<string>) => [...new Set([...word.kanji].filter((c) => testKanji.has(c)))];
 
 /**
+ * The kanji you should know besides the ones practised now (Mikita, 3 Dec:
+ * in 病死 both kanji are asked, in 自動販売機 all but 販 and 機). The test
+ * decides for its own kanji: every one you're learning now, in any lesson,
+ * is known and one put off for later isn't. For the rest, the N5 kanji are.
+ */
+export function knownKanji(lessons: readonly KanjiTestLesson[]): Set<string> {
+  const known = new Set<string>();
+  const test = new Set<string>();
+  for (const l of lessons)
+    for (const k of l.kanji) {
+      test.add(k.literal);
+      if (!k.later) known.add(k.literal);
+    }
+  for (const c of N5_KANJI) if (!test.has(c)) known.add(c);
+  return known;
+}
+
+/**
  * Up to `n` kanji that look like `target`: they share the most parts with it,
  * then are closest in strokes. A kanji sharing no part isn't alike.
  */
@@ -123,21 +141,29 @@ export function similarKanji(
 /**
  * The questions for the kanji asked about now: each word using one of them
  * gives a reading, a writing and (when one of its kanji has look-alikes) a
- * look-alike question; each kanji gives a meaning question.
+ * look-alike question; each kanji gives a meaning question. A word's other
+ * kanji in `known` are asked with it; the rest are given with their reading.
  */
-export function testQuestions(words: readonly TestWord[], kanji: readonly TestKanji[], kinds: ReadonlySet<QuestionKind>, random: Random): Question[] {
+export function testQuestions(
+  words: readonly TestWord[],
+  kanji: readonly TestKanji[],
+  kinds: ReadonlySet<QuestionKind>,
+  random: Random,
+  known: ReadonlySet<string> = new Set(),
+): Question[] {
   const byLiteral = new Map(kanji.map((k) => [k.literal, k]));
-  const asked = new Set(byLiteral.keys());
+  const now = new Set(byLiteral.keys());
   const out: Question[] = [];
   for (const word of words) {
-    const used = wordTestKanji(word, asked);
+    const used = wordTestKanji(word, now);
     if (used.length === 0) continue;
-    if (kinds.has('reading')) out.push({ key: questionKey('reading', word.id), kind: 'reading', word, kanji: used });
-    if (kinds.has('writing')) out.push({ key: questionKey('writing', word.id), kind: 'writing', word, kanji: used });
+    const asked = [...new Set([...word.kanji].filter((c) => now.has(c) || known.has(c)))];
+    if (kinds.has('reading')) out.push({ key: questionKey('reading', word.id), kind: 'reading', word, kanji: asked });
+    if (kinds.has('writing')) out.push({ key: questionKey('writing', word.id), kind: 'writing', word, kanji: asked });
     const target = kinds.has('lookalike') ? used.find((c) => byLiteral.get(c)!.similar.length > 0) : undefined;
     if (target) {
       const swaps = byLiteral.get(target)!.similar.map((s) => word.kanji.split(target).join(s));
-      out.push({ key: questionKey('lookalike', word.id), kind: 'lookalike', word, kanji: used, target, choices: shuffle([word.kanji, ...swaps], random) });
+      out.push({ key: questionKey('lookalike', word.id), kind: 'lookalike', word, kanji: asked, target, choices: shuffle([word.kanji, ...swaps], random) });
     }
   }
   if (kinds.has('meaning')) for (const k of kanji) out.push({ key: questionKey('meaning', k.literal), kind: 'meaning', kanji: [k.literal] });

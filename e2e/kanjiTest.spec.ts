@@ -101,11 +101,12 @@ test("after an answer, every kanji in the word shows, with the test's lesson", a
   // Matched in the dictionary, it has a reading for each kanji (夜(よ)明(あ)け).
   expect((await request.post('/api/dict/look-up')).ok()).toBeTruthy();
   await page.goto('/#/kanji-test');
-  // Only lesson 10 (夜): 明 is on the test too, in lesson 2.
+  // Only lesson 10 (夜). 明 is on the test too, in lesson 2, and you're learning it, so it's asked as well.
   await pickLessons(page, [10]);
   await pickKinds(page, ['Reading']);
   await page.getByRole('button', { name: 'Start' }).click();
   const question = page.getByTestId('kanji-question');
+  await expect(question.getByTestId('kanji-prompt')).toHaveCount(0);
   await page.getByLabel('Answer in kana').fill('yoake');
   await page.getByRole('button', { name: 'Check' }).click();
   await expect(page.getByTestId('kanji-result')).toHaveText('Correct');
@@ -116,13 +117,15 @@ test("after an answer, every kanji in the word shows, with the test's lesson", a
   await expect(items.nth(0)).toHaveClass(/is-marked/);
   await expect(items.nth(1)).toContainText('明');
   await expect(items.nth(1)).toContainText('Test L2');
-  await expect(items.nth(1)).not.toHaveClass(/is-marked/);
+  await expect(items.nth(1)).toHaveClass(/is-marked/);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '125-kanji-answer-all-kanji');
-  await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Back to the lessons' }).click();
 
-  // Writing: 明 isn't asked, so it's given with its reading; only 夜 is to write.
+  // With 明 put off for later, it isn't asked: in writing it's given with its reading; only 夜 is to write.
+  expect((await request.put('/api/kanji-test/later', { data: { kanji: ['明'], later: true } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  await page.reload();
+  await pickLessons(page, [10]);
   await pickKinds(page, ['Writing']);
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(question.getByText('Write the boxed part in kanji on paper; the rest is given.')).toBeVisible();

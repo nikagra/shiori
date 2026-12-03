@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, promptParts, readingTraps, similarKanji, testIn, testQuestions, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { knownKanji, orderQuestions, promptParts, readingTraps, similarKanji, testIn, testQuestions, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -47,6 +47,12 @@ describe('test questions', () => {
     expect(qs.find((q) => q.key === 'reading:3')!.kanji).toEqual(['住', '所']);
   });
 
+  it('asks a word’s other known kanji with it, and gives the rest', () => {
+    const words2: TestWord[] = [{ id: 4, kanji: '自動販売機', kana: 'じどうはんばいき', coreMeaning: 'vending machine' }];
+    const [q] = testQuestions(words2, [k('売')], new Set(['writing']), fixed, new Set(['自', '動', '日']));
+    expect(q.kanji).toEqual(['自', '動', '売']);
+  });
+
   it('asks only the kinds chosen', () => {
     expect(testQuestions(words, kanji, new Set(['meaning']), fixed).map((q) => q.key)).toEqual(['meaning:遠', 'meaning:住', 'meaning:所']);
   });
@@ -55,6 +61,22 @@ describe('test questions', () => {
     const qs = testQuestions(words, kanji, new Set(['reading']), fixed);
     const stats = { 'reading:3': { misses: 3, rights: 1 }, 'reading:1': { misses: 1, rights: 0 } };
     expect(orderQuestions(qs, 'weakest', stats, fixed).map((q) => q.key)).toEqual(['reading:3', 'reading:1']);
+  });
+});
+
+describe('the kanji you should know', () => {
+  const lesson = (n: number, kanji: [string, boolean][]) => ({ lesson: n, theme: '', kanji: kanji.map(([literal, later]) => ({ ...k(literal), lesson: n, later })) });
+
+  it('takes the test’s word for its kanji, and the N5 kanji for the rest', () => {
+    const known = knownKanji([lesson(9, [['病', false]]), lesson(20, [['死', false], ['売', true]])]);
+    expect(known.has('病')).toBe(true);
+    expect(known.has('死')).toBe(true);
+    // Put off for later: not known yet.
+    expect(known.has('売')).toBe(false);
+    // N5, not on the test.
+    expect(known.has('日')).toBe(true);
+    // Neither.
+    expect(known.has('販')).toBe(false);
   });
 });
 

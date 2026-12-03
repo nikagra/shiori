@@ -278,7 +278,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      questions from the words in Sakura Kanji Vocab. Nothing goes to FSRS.
      After an answer, all the word's kanji show, each test kanji with its
      lesson, and kanji that aren't asked are given with their reading,
-     only the asked ones boxed to write (3 Dec, Mikita).
+     only the asked ones boxed to write (3 Dec, Mikita). A word asks every
+     kanji you should know, not only the lesson's: the test's Now kanji,
+     then the N5 kanji (3 Dec, Mikita).
      Next: Mikita uses it until the test, and imports the rest of the
      class kanji vocab into that list.
    - ~~Kanji by reading~~ (Mikita, 3 Dec): done (3 Dec), kou #kanji or
