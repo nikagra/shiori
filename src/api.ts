@@ -4,6 +4,7 @@ import { parseBackup, type Backup, type NightlyStatus } from '../shared/backup';
 import type { FuriganaPrefs, Ruby } from '../shared/furigana';
 import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
+import type { KanjiEntry } from '../shared/kanjiEntry';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -147,6 +148,24 @@ export interface DictSearchResult {
   mine: MyEntryWord[];
 }
 
+/** One of your words written with a kanji (worker/db.ts KanjiWord). */
+export interface KanjiWord extends Word {
+  listName: string | null;
+}
+
+/** A kanji's page: the kanji (null while the kanji aren't loaded), your words with it, your hook, and dictionary words starting with it. */
+export interface KanjiPageData {
+  literal: string;
+  kanji: KanjiEntry | null;
+  words: KanjiWord[];
+  hook: string | null;
+  dictWords: DictEntry[];
+  /** Your words linked to those dictionary words. */
+  mine: MyEntryWord[];
+  /** The kanji's parts that have kanji pages of their own. */
+  partPages: string[];
+}
+
 export interface ImportResult {
   format: 'basic' | 'custom';
   added: number;
@@ -227,6 +246,10 @@ export const api = {
   /** An entry, and your words linked to it. */
   dictEntry: (seq: number) => call<{ entry: DictEntry; mine: MyEntryWord[] }>('GET', `/dict/entries/${seq}`),
   wordParts: (written: string) => call<WordPart[]>('GET', `/dict/parts?w=${encodeURIComponent(written)}`),
+  /** The kanji entries for the kanji in `text`, in order. */
+  kanjiIn: (text: string) => call<KanjiEntry[]>('GET', `/kanji?c=${encodeURIComponent(text)}`),
+  kanjiPage: (literal: string) => call<KanjiPageData>('GET', `/kanji/${encodeURIComponent(literal)}`),
+  setKanjiHook: (literal: string, hook: string | null) => call<{ hook: string | null }>('PUT', `/kanji/${encodeURIComponent(literal)}/hook`, { hook }),
   /** Looks up the next batch of your words with no entry yet. */
   dictLookUp: () => call<{ looked: number; matched: number; remaining: number }>('POST', '/dict/look-up'),
   addFromDict: (listId: number, word: { dictSeq: number; kanji: string | null; kana: string; coreMeaning?: string }) =>

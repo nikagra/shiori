@@ -1,7 +1,7 @@
 import { toHiragana, toKatakana } from 'wanakana';
 import { normalizeKana } from './kana';
 import { splitGlosses, stripTags } from './meaning';
-import { N4_KANJI, N5_KANJI } from './furigana';
+import { kanjiCharacters, N4_KANJI, N5_KANJI } from './furigana';
 import { headPair, pairs, rubyFor, senseStrings, usuallyKana, type DictEntry, type Ruby } from './dictEntry';
 import { deinflect, posFits, type Deinflection } from './deinflect';
 
@@ -20,6 +20,11 @@ const quote = (s: string) => `"${s.replace(/"/g, '""')}"`;
 const LATIN = /[a-z]/i;
 const HAN = /\p{Script=Han}/u;
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]/u;
+
+/** `#kanji` in a search asks for the kanji in it only (構 #kanji, #kanji 構える), as on jisho. `kanji`: each kanji in the search, once. */
+export function kanjiQuery(query: string): { kanji: string; only: boolean } {
+  return { kanji: kanjiCharacters(query.replace(/#kanji\b/gi, '')).join(''), only: /#kanji\b/i.test(query) };
+}
 
 /** Shortest English word searched as a prefix: "ca" would match most of the dictionary. */
 const MIN_PREFIX = 3;

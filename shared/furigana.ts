@@ -29,6 +29,11 @@ export interface Segment {
 const KANJI = /[\p{Script=Han}々〆ヶ]/u;
 export const isKanji = (ch: string) => KANJI.test(ch);
 
+/** A kanji with an entry of its own: not 々, 〆 or ヶ, which only repeat or shorten (人々, 一ヶ月). */
+export const isKanjiCharacter = (ch: string) => isKanji(ch) && !'々〆ヶ'.includes(ch);
+/** Each kanji with an entry of its own in `text`, once, in order. */
+export const kanjiCharacters = (text: string) => [...new Set([...text].filter(isKanjiCharacter))];
+
 export const DEFAULT_PREFS: FuriganaPrefs = { kanjiLevel: 'n4', knownKanji: '', learningKanji: '' };
 
 /**

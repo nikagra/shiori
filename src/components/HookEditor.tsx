@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, writtenForm, type ListWord, type Word, type WordPart } from '../api';
 import { MAX_HOOK } from '../../shared/study';
 import { Notice } from './ui';
 import { entryHref } from '../nav';
+import { KanjiStrip } from './KanjiStrip';
 
 // A memory hook and the word's parts, where a word is hard: on a page you're
 // about to learn, and after a miss in review (the dictionary's entry page
@@ -71,23 +72,68 @@ export function HookEditor({
   onSaved: (word: ListWord) => void;
   /** Each change to the text, saved or not. */
   onDraft?: (text: string) => void;
-  /** Whether the word's parts open their dictionary entries: not in the middle of a review, which a tap would leave. A hook you haven't saved turns the links off too, so a tap doesn't lose it. */
+  /** Whether the word's parts and kanji open their pages: not in the middle of a review, which a tap would leave. A hook you haven't saved turns the links off too, so a tap doesn't lose it. */
   partsLinked?: boolean;
 }) {
-  const [text, setText] = useState(word.hook ?? '');
+  const [changed, setChanged] = useState(false);
+  const linked = partsLinked && !changed;
+  return (
+    <div className="stack stack--tight" data-testid="hook-editor">
+      <WordParts word={word} linkTo={linked ? (seq) => entryHref(seq) : undefined} />
+      <KanjiStrip text={word.kanji} linked={linked} />
+      <HookField
+        label={
+          <>
+            Memory hook for <span lang="ja">{writtenForm(word)}</span>
+          </>
+        }
+        hook={word.hook}
+        placeholder="A story with a word it sounds like: ほる, dig a HOLE"
+        onDraft={(text) => {
+          setChanged(text.trim() !== (word.hook ?? ''));
+          onDraft?.(text);
+        }}
+        save={async (hook) => {
+          const updated = await api.updateWord(word.id, { hook });
+          onSaved(updated);
+          setChanged(false);
+          // A leech with a new hook is back in review.
+          return word.leechAt && !updated.leechAt ? 'Saved. It is back in review, and the hook shows with the answer.' : 'Saved: it shows with the answer.';
+        }}
+      />
+    </div>
+  );
+}
+
+/**
+ * A memory hook's text box and Save button, for a word or a kanji. `save`
+ * gets the trimmed text (null when blank) and returns what to say once saved.
+ */
+export function HookField({
+  label,
+  hook,
+  placeholder,
+  save,
+  onDraft,
+}: {
+  label: ReactNode;
+  /** The hook as saved. */
+  hook: string | null;
+  placeholder: string;
+  save: (hook: string | null) => Promise<string>;
+  onDraft?: (text: string) => void;
+}) {
+  const [text, setText] = useState(hook ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** What saving did: a leech with a new hook is back in review. */
-  const [saved, setSaved] = useState<'saved' | 'back' | null>(null);
-  const changed = text.trim() !== (word.hook ?? '');
+  const [saved, setSaved] = useState<string | null>(null);
+  const changed = text.trim() !== (hook ?? '');
 
-  const save = async () => {
+  const onSave = async () => {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api.updateWord(word.id, { hook: text.trim() || null });
-      onSaved(updated);
-      setSaved(word.leechAt && !updated.leechAt ? 'back' : 'saved');
+      setSaved(await save(text.trim() || null));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -95,12 +141,9 @@ export function HookEditor({
   };
 
   return (
-    <div className="stack stack--tight" data-testid="hook-editor">
-      <WordParts word={word} linkTo={partsLinked && !changed ? (seq) => entryHref(seq) : undefined} />
+    <div className="stack stack--tight">
       <label className="field">
-        <span>
-          Memory hook for <span lang="ja">{writtenForm(word)}</span>
-        </span>
+        <span>{label}</span>
         <textarea
           rows={2}
           maxLength={MAX_HOOK}
@@ -110,16 +153,16 @@ export function HookEditor({
             onDraft?.(e.target.value);
             setSaved(null);
           }}
-          placeholder={`A story with a word it sounds like: ほる, dig a HOLE`}
+          placeholder={placeholder}
         />
       </label>
       <div className="row">
-        <button type="button" className="button button--small" disabled={busy || !changed} onClick={save}>
+        <button type="button" className="button button--small" disabled={busy || !changed} onClick={onSave}>
           {busy ? 'Saving…' : 'Save hook'}
         </button>
         {saved && !changed && (
           <span className="muted small" role="status">
-            {saved === 'back' ? 'Saved. It is back in review, and the hook shows with the answer.' : 'Saved: it shows with the answer.'}
+            {saved}
           </span>
         )}
       </div>

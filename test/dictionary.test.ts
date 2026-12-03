@@ -218,6 +218,7 @@ describe('the dictionary database', () => {
   const heads = async (q: string) => (await searchDict(dict, q)).entries.map((e) => headPair(e)[0] ?? headPair(e)[1]);
 
   it('says what is loaded', async () => {
+    // Three chunks of words; the kanji chunk doesn't count.
     expect(await dictStatus(dict)).toEqual({ version: sample.version, chunks: 3, loaded: 3, complete: true });
     expect(await dictStatus(createTestDb())).toEqual({ version: null, chunks: 0, loaded: 0, complete: false });
   });
@@ -259,6 +260,8 @@ describe('the dictionary database', () => {
 
   it('says when it is still loading', async () => {
     expect(await dictStatus(createDictDb(30, 1))).toEqual({ version: sample.version, chunks: 3, loaded: 1, complete: false });
+    // The words are all in while the kanji still load: a word with no match isn't in JMdict.
+    expect(await dictStatus(createDictDb(30, Infinity, false))).toEqual({ version: sample.version, chunks: 3, loaded: 3, complete: true });
   });
 
   it('finds an entry by its JMdict number', async () => {

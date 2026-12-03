@@ -3,6 +3,7 @@ import {
   deinflectedForms,
   dictInfo,
   formsMatch,
+  headPair,
   inflectionOf,
   lookupForm,
   matchWord,
@@ -16,8 +17,9 @@ import {
 } from '../shared/dictionary';
 import { saveDictInfo, wordsToLookUp } from './db';
 import { partCandidates, partInfo, splitParts, type WordPart } from '../shared/wordParts';
+import type { KanjiEntry } from '../shared/kanjiEntry';
 
-// Reading the dictionary database (DICT). It only holds JMdict, so nothing
+// Reading the dictionary database (DICT). It holds JMdict and KANJIDIC2, so nothing
 // here writes to it; scripts/dict-load.ts fills it.
 
 export interface DictStatus {
@@ -34,7 +36,8 @@ export async function dictStatus(dict: D1Database): Promise<DictStatus> {
     const rows = await dict.prepare('SELECT key, value FROM meta').all<{ key: string; value: string }>();
     const meta = new Map(rows.results.map((r) => [r.key, r.value]));
     const chunks = Number(meta.get('chunks') ?? 0);
-    const loaded = [...meta.keys()].filter((k) => k.startsWith('loaded:')).length;
+    // Word chunks only: kanji chunks (loaded:k001, …) don't decide whether a word is in JMdict.
+    const loaded = [...meta.keys()].filter((k) => k.startsWith('loaded:') && !k.startsWith('loaded:k')).length;
     return { version: meta.get('version') ?? null, chunks, loaded, complete: chunks > 0 && loaded >= chunks };
   } catch {
     // The dictionary database has no tables yet (its migration hasn't run).
@@ -161,4 +164,38 @@ export async function wordParts(dict: D1Database, written: string): Promise<Word
   if (candidates.length === 0) return [];
   const entries = await entriesFor(dict, formsMatch(candidates), PART_ENTRIES);
   return splitParts(word, partInfo(entries, word));
+}
+
+// ---------------------------------------------------------------- kanji
+
+/** The kanji entries for these characters, in the order asked, leaving out any it doesn't have (none while the kanji aren't loaded). */
+export async function kanjiEntries(dict: D1Database, literals: string[]): Promise<KanjiEntry[]> {
+  const wanted = [...new Set(literals)];
+  if (wanted.length === 0) return [];
+  try {
+    const rows = await dict
+      .prepare(`SELECT data FROM kanji WHERE literal IN (${wanted.map(() => '?').join(', ')})`)
+      .bind(...wanted)
+      .all<{ data: string }>();
+    const found = new Map(rows.results.map((r) => {
+      const k = JSON.parse(r.data) as KanjiEntry;
+      return [k.literal, k];
+    }));
+    return wanted.flatMap((l) => found.get(l) ?? []);
+  } catch (e) {
+    // The kanji table isn't there yet (its migration hasn't run).
+    if (String(e).includes('no such table')) return [];
+    throw e;
+  }
+}
+
+/** How many dictionary words starting with a kanji its page shows. */
+export const KANJI_DICT_WORDS = 20;
+
+/** Dictionary words whose main written form starts with the kanji, common words first. */
+export async function wordsStartingWith(dict: D1Database, literal: string, limit = KANJI_DICT_WORDS): Promise<DictEntry[]> {
+  // The search index keeps each written form whole, so this is a prefix search; it also finds
+  // entries where only a rarer spelling starts with it, which the head form check leaves out.
+  const entries = await entriesFor(dict, `forms : ("${literal}"*)`, limit * 3);
+  return entries.filter((e) => headPair(e)[0]?.startsWith(literal)).slice(0, limit);
 }

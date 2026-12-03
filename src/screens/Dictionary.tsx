@@ -3,9 +3,10 @@ import { api, type MyEntryWord } from '../api';
 import { DictResults, DictSearchBox, otherForms, SenseList, useDictSearch } from '../components/DictSearch';
 import { AddToList } from '../components/AddToList';
 import { WordParts } from '../components/HookEditor';
+import { KanjiStrip } from '../components/KanjiStrip';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
-import { headPair, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
+import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
 // The dictionary on its own: look a word up, read its whole entry, and only
@@ -20,6 +21,8 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
   // What you searched for stays in the address, so Back from an entry comes back to it.
   useEffect(() => replaceHash(dictHref({ q: search.searched, list })), [search.searched, list]);
   const ctx: DictContext = { q: search.results?.query, list };
+  // The kanji in what you searched for show above the words; with #kanji, only they do.
+  const kanji = kanjiQuery(search.searched);
 
   return (
     <div className="stack">
@@ -28,10 +31,16 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
       <DictSearchBox search={search} autoFocus />
       {!search.searched && (
         <p className="muted small">
-          Type a word as you met it: <span lang="ja">食べた</span> finds <span lang="ja">食べる</span>. Open a result to read the whole entry and add it to a list.
+          Type a word as you met it: <span lang="ja">食べた</span> finds <span lang="ja">食べる</span>. Open a result to read the whole entry and add it to a list. Add{' '}
+          <code>#kanji</code> for only the kanji in what you type.
         </p>
       )}
-      <DictResults search={search} href={(e) => entryHref(e.seq, ctx)} mineLabel={(m) => (m.listName ? `in ${m.listName}` : 'yours')} />
+      {kanji.kanji && <KanjiStrip text={kanji.kanji} />}
+      {kanji.only ? (
+        !kanji.kanji && search.searched && <p className="muted">Type the kanji to look up with #kanji, as in “構 #kanji”.</p>
+      ) : (
+        <DictResults results={search.results} href={(e) => entryHref(e.seq, ctx)} mineLabel={(m) => (m.listName ? `in ${m.listName}` : 'yours')} />
+      )}
     </div>
   );
 }
@@ -128,7 +137,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
       <section className="dict-entry stack stack--tight" aria-label="Entry">
         <div className="row">
           <h1 className="dict-entry__word" lang="ja" data-written={kanji ?? kana}>
-            {kanji ? <Written word={{ kanji, kana, furigana: rubyFor(entry, kanji, kana) }} all /> : kana}
+            {kanji ? <Written word={{ kanji, kana, furigana: rubyFor(entry, kanji, kana) }} all kanjiLinks /> : kana}
           </h1>
           <SpeakButton text={kana} />
           {entry.common && <span className="badge">common</span>}
@@ -146,6 +155,8 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
         )}
         {kanji && <WordParts word={{ kanji }} linkTo={(part) => entryHref(part, { ...ctx, from: [...(ctx.from ?? []), seq] })} />}
       </section>
+
+      {kanji && <KanjiStrip text={kanji} label="Kanji in this word" />}
 
       <section className="stack stack--tight" aria-label="Meanings">
         <h2>Meanings</h2>

@@ -12,12 +12,13 @@ import { Settings } from './screens/Settings';
 import { Dictionary, DictEntryPage } from './screens/Dictionary';
 import { fromParam, idParam, listParam, readHash } from './nav';
 import { Practice } from './screens/Practice';
+import { KanjiPage } from './screens/KanjiPage';
 
 // Hash routes: #/, #/review, #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
-// #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
+// #/kanji/構 (a kanji's page), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
 /** The route, and `visit`, which counts address changes: a screen keyed on it starts afresh each time you go to it (the Dictionary tab clears the search). */
 let visits = 0;
@@ -83,6 +84,9 @@ export function App() {
       screen = id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
       break;
     }
+    case 'kanji':
+      screen = id ? <KanjiPage key={id} literal={id} /> : <Dictionary key={visit} q="#kanji" list={null} />;
+      break;
     case 'check':
       screen = <Triage />;
       break;
@@ -106,7 +110,7 @@ export function App() {
       <main className="main">{screen}</main>
       <nav className="tabbar" aria-label="Main">
         {NAV.map((n) => (
-          <a key={n.href} href={n.href} className={`tabbar__item${(section === 'practise' ? 'pages' : (section ?? '')) === n.match ? ' tabbar__item--active' : ''}`}>
+          <a key={n.href} href={n.href} className={`tabbar__item${(section === 'practise' ? 'pages' : section === 'kanji' ? 'dict' : (section ?? '')) === n.match ? ' tabbar__item--active' : ''}`}>
             {n.label}
           </a>
         ))}

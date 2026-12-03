@@ -5627,5 +5627,231 @@
     ]
    }
   }
+ ],
+ "kanjiVersion": "KANJIDIC2 2026-10-26 (jmdict-simplified 3.6.2)",
+ "kanji": [
+  {
+   "literal": "日",
+   "meanings": [
+    "day",
+    "sun",
+    "Japan",
+    "counter for days"
+   ],
+   "on": [
+    "ニチ",
+    "ジツ"
+   ],
+   "kun": [
+    "ひ",
+    "-び",
+    "-か"
+   ],
+   "strokes": 4,
+   "radical": 72,
+   "grade": 1,
+   "freq": 1
+  },
+  {
+   "literal": "本",
+   "meanings": [
+    "book",
+    "present",
+    "main",
+    "origin",
+    "true",
+    "real",
+    "counter for long cylindrical things"
+   ],
+   "on": [
+    "ホン"
+   ],
+   "kun": [
+    "もと"
+   ],
+   "strokes": 5,
+   "radical": 75,
+   "grade": 1,
+   "freq": 10,
+   "parts": [
+    "一",
+    "木"
+   ]
+  },
+  {
+   "literal": "学",
+   "meanings": [
+    "study",
+    "learning",
+    "science"
+   ],
+   "on": [
+    "ガク"
+   ],
+   "kun": [
+    "まな.ぶ"
+   ],
+   "strokes": 8,
+   "radical": 39,
+   "grade": 1,
+   "freq": 63,
+   "parts": [
+    "冖",
+    "子",
+    "⺌"
+   ]
+  },
+  {
+   "literal": "明",
+   "meanings": [
+    "bright",
+    "light"
+   ],
+   "on": [
+    "メイ",
+    "ミョウ",
+    "ミン"
+   ],
+   "kun": [
+    "あ.かり",
+    "あか.るい",
+    "あか.るむ",
+    "あか.らむ",
+    "あき.らか",
+    "あ.ける",
+    "-あ.け",
+    "あ.く",
+    "あ.くる",
+    "あ.かす"
+   ],
+   "strokes": 8,
+   "radical": 72,
+   "grade": 2,
+   "freq": 66,
+   "parts": [
+    "日",
+    "月"
+   ]
+  },
+  {
+   "literal": "物",
+   "meanings": [
+    "thing",
+    "object",
+    "matter"
+   ],
+   "on": [
+    "ブツ",
+    "モツ"
+   ],
+   "kun": [
+    "もの",
+    "もの-"
+   ],
+   "strokes": 8,
+   "radical": 93,
+   "grade": 3,
+   "freq": 215,
+   "parts": [
+    "牛",
+    "勹",
+    "ノ"
+   ]
+  },
+  {
+   "literal": "校",
+   "meanings": [
+    "exam",
+    "school",
+    "printing",
+    "proof",
+    "correction"
+   ],
+   "on": [
+    "コウ",
+    "キョウ"
+   ],
+   "kun": [],
+   "strokes": 10,
+   "radical": 75,
+   "grade": 1,
+   "freq": 294,
+   "parts": [
+    "亠",
+    "父",
+    "木"
+   ]
+  },
+  {
+   "literal": "構",
+   "meanings": [
+    "posture",
+    "stance",
+    "appearance",
+    "build",
+    "set up"
+   ],
+   "on": [
+    "コウ"
+   ],
+   "kun": [
+    "かま.える",
+    "かま.う"
+   ],
+   "strokes": 14,
+   "radical": 75,
+   "grade": 5,
+   "freq": 316,
+   "parts": [
+    "木",
+    "冂",
+    "一",
+    "十"
+   ]
+  },
+  {
+   "literal": "食",
+   "meanings": [
+    "eat",
+    "food"
+   ],
+   "on": [
+    "ショク",
+    "ジキ"
+   ],
+   "kun": [
+    "く.う",
+    "く.らう",
+    "た.べる",
+    "は.む"
+   ],
+   "strokes": 9,
+   "radical": 184,
+   "grade": 2,
+   "freq": 328
+  },
+  {
+   "literal": "夜",
+   "meanings": [
+    "night",
+    "evening"
+   ],
+   "on": [
+    "ヤ"
+   ],
+   "kun": [
+    "よ",
+    "よる"
+   ],
+   "strokes": 8,
+   "radical": 36,
+   "grade": 2,
+   "freq": 487,
+   "parts": [
+    "亻",
+    "夕",
+    "亠"
+   ]
+  }
  ]
 }

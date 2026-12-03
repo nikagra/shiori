@@ -97,14 +97,14 @@ test('a word on an unfinished page can be edited but stays on the page', async (
   await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   // A duplicate of another word is refused with the reason.
   const other = created.words[1];
-  await row.getByLabel('Kanji').fill(other.kanji ?? '');
+  await row.getByRole('textbox', { name: 'Kanji', exact: true }).fill(other.kanji ?? '');
   await row.getByLabel('Kana').fill(other.kana);
   await row.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('you already have a word with that kanji and kana')).toBeVisible();
 
   // Romaji typed in the kana box turns into kana, a final n into ん; the word
   // stays on its page.
-  await row.getByLabel('Kanji').fill('本当');
+  await row.getByRole('textbox', { name: 'Kanji', exact: true }).fill('本当');
   await row.getByLabel('Kana').fill('');
   await row.getByLabel('Kana').pressSequentially('hontou');
   await expect(row.getByLabel('Kana')).toHaveValue('ほんとう');

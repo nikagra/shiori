@@ -1172,3 +1172,123 @@ a.word-row__head {
   cursor: pointer;
   justify-content: flex-start;
 }
+
+/* Kanji: a word's kanji as links, the kanji strip beside a word, and a kanji's page. */
+.kanji-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.kanji-link:hover {
+  text-decoration-color: var(--accent);
+}
+
+.kanji-strip__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 6px;
+}
+
+.kanji-strip__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  min-width: 0;
+}
+
+a.kanji-strip__item:hover {
+  border-color: var(--accent);
+}
+
+.kanji-strip__char {
+  font-family: var(--font-jp);
+  font-size: 1.8rem;
+  line-height: 1.1;
+}
+
+.kanji-strip__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kanji-strip__meaning,
+.kanji-strip__readings {
+  font-size: 0.85rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kanji-strip__readings {
+  color: var(--ink-soft);
+  font-family: var(--font-jp);
+}
+
+.kanji-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.kanji-head__char {
+  margin: 0;
+  font-family: var(--font-jp);
+  font-size: 5.5rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.kanji-head__about {
+  min-width: 0;
+  align-items: flex-start;
+}
+
+.kanji-head__meanings {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+
+.kanji-facts__readings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  font-family: var(--font-jp);
+  font-size: 1.15rem;
+}
+
+.kanji-facts__label {
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  min-width: 2.2em;
+}
+
+.kanji-facts__reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.kanji-facts__parts a,
+.kanji-facts__parts span {
+  font-family: var(--font-jp);
+  font-size: 1.1rem;
+  margin-right: 8px;
+}

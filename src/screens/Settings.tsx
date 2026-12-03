@@ -8,9 +8,13 @@ import { useSettings } from '../settings';
 import { canSpeak, hasJapaneseVoice } from '../speech';
 import { lookUpAll } from '../components/DictSearch';
 import { DICT_CREDITS } from '../../shared/dictionary';
+import { KANJI_CREDITS } from '../../shared/kanjiEntry';
 import type { DictStatus } from '../api';
 import { NEW_WORDS_CHOICES, NEW_WORDS_DEFAULT, type StudyPrefs } from '../../shared/study';
 import { TYPING_CARDS_PER_DAY } from '../../shared/lists';
+
+/** The dictionary's sources, words and kanji, credited as their licence asks. */
+const CREDITS = [...DICT_CREDITS, ...KANJI_CREDITS];
 
 /** `scrollTo` names a section to bring into view, e.g. "backup" from Home's warning. */
 export function Settings({ scrollTo }: { scrollTo?: string }) {
@@ -94,9 +98,9 @@ function Dictionary() {
       )}
       <p className="muted small">
         Uses{' '}
-        {DICT_CREDITS.map((c, i) => (
+        {CREDITS.map((c, i) => (
           <span key={c.name}>
-            {i > 0 && (i === DICT_CREDITS.length - 1 ? ' and ' : ', ')}
+            {i > 0 && (i === CREDITS.length - 1 ? ' and ' : ', ')}
             <a href={c.url} target="_blank" rel="noreferrer">
               {c.name}
             </a>{' '}

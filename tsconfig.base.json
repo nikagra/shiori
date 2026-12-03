@@ -10,6 +10,8 @@
     "skipLibCheck": true,
     "isolatedModules": true,
     "noEmit": true,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    // scripts/ runs shared/ in Node directly, which needs the .ts extension on imports.
+    "allowImportingTsExtensions": true
   }
 }
