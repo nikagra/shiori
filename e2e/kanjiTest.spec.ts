@@ -98,6 +98,8 @@ test('the lessons, kanji for later, and reading practice that names the detail y
 test("after an answer, every kanji in the word shows, with the test's lesson", async ({ page, request }, testInfo) => {
   expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
   expect((await request.post('/api/import', { data: { text: '夜明け/よあけ - dawn', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  // Matched in the dictionary, it has a reading for each kanji (夜(よ)明(あ)け).
+  expect((await request.post('/api/dict/look-up')).ok()).toBeTruthy();
   await page.goto('/#/kanji-test');
   // Only lesson 10 (夜): 明 is on the test too, in lesson 2.
   await pickLessons(page, [10]);
@@ -117,6 +119,19 @@ test("after an answer, every kanji in the word shows, with the test's lesson", a
   await expect(items.nth(1)).not.toHaveClass(/is-marked/);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '125-kanji-answer-all-kanji');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+
+  // Writing: 明 isn't asked, so it's given with its reading; only 夜 is to write.
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(question.getByText('Write the boxed part in kanji on paper; the rest is given.')).toBeVisible();
+  const prompt = question.getByTestId('kanji-prompt');
+  await expect(prompt.locator('.kanji-blank')).toHaveText('よ');
+  await expect(prompt.locator('ruby')).toHaveText('明あ');
+  await expect(prompt).not.toContainText('夜');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '126-kanji-writing-given');
 });
 
 test('look-alikes, writing and meanings', async ({ page, request }, testInfo) => {

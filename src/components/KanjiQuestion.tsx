@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
-import { readingTraps, TRAP_LABELS, type Question } from '../../shared/kanjiTest';
+import { promptParts, readingTraps, TRAP_LABELS, type PromptPart, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
 import { KanaInput, SpeakButton } from './ui';
 
@@ -77,12 +77,21 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
       {word.kanji}
     </p>
   );
+  // Kanji in the word that aren't asked are given with their reading (過去 with only 去 asked).
+  const parts = promptParts(word, question.kanji);
 
   if (question.kind === 'reading') {
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="reading">
         <p className="muted small">How is it read?</p>
-        {written}
+        {parts ? (
+          <>
+            <Mixed parts={parts} write={false} className="kanji-question__word" />
+            <p className="muted small">The kanji with their reading above are given.</p>
+          </>
+        ) : (
+          written
+        )}
         <p className="muted">{word.coreMeaning}</p>
         {!result ? (
           <KanaInput
@@ -117,8 +126,15 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   if (question.kind !== 'lookalike') {
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="writing">
-        <p className="muted small">Write it in kanji on paper.</p>
-        {kanaPrompt}
+        <p className="muted small">{parts ? 'Write the boxed part in kanji on paper; the rest is given.' : 'Write it in kanji on paper.'}</p>
+        {parts ? (
+          <>
+            <Mixed parts={parts} write className="kanji-question__kana" />
+            <p className="prompt-meaning">{word.coreMeaning}</p>
+          </>
+        ) : (
+          kanaPrompt
+        )}
         {shown ? (
           <>
             {written}
@@ -165,5 +181,27 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
         </>
       )}
     </article>
+  );
+}
+
+/** A word with given kanji under their reading, and the asked ones as kanji (reading) or a box with their reading (writing). */
+function Mixed({ parts, write, className }: { parts: PromptPart[]; write: boolean; className: string }) {
+  return (
+    <p className={className} lang="ja" data-testid="kanji-prompt">
+      {parts.map((p, i) =>
+        p.kind === 'given' ? (
+          <ruby key={i}>
+            {p.text}
+            <rt>{p.reading}</rt>
+          </ruby>
+        ) : p.kind === 'asked' && write ? (
+          <span key={i} className="kanji-blank" aria-label={`${p.reading}, to write`}>
+            {p.reading}
+          </span>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
+    </p>
   );
 }

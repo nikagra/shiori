@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, readingTraps, similarKanji, testIn, testQuestions, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, promptParts, readingTraps, similarKanji, testIn, testQuestions, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -55,6 +55,29 @@ describe('test questions', () => {
     const qs = testQuestions(words, kanji, new Set(['reading']), fixed);
     const stats = { 'reading:3': { misses: 3, rights: 1 }, 'reading:1': { misses: 1, rights: 0 } };
     expect(orderQuestions(qs, 'weakest', stats, fixed).map((q) => q.key)).toEqual(['reading:3', 'reading:1']);
+  });
+});
+
+describe('what a question gives and asks', () => {
+  const kako = { kanji: '過去', kana: 'かこ', furigana: [['過', 'か'], ['去', 'こ']] as [string, string][] };
+
+  it('gives the kanji not asked with their reading, and asks the rest', () => {
+    expect(promptParts(kako, ['去'])).toEqual([
+      { kind: 'given', text: '過', reading: 'か' },
+      { kind: 'asked', text: '去', reading: 'こ' },
+    ]);
+    // Okurigana stay as they are.
+    expect(promptParts({ kanji: '夜明け', kana: 'よあけ', furigana: [['夜', 'よ'], ['明', 'あ'], ['け']] }, ['夜'])).toEqual([
+      { kind: 'asked', text: '夜', reading: 'よ' },
+      { kind: 'given', text: '明', reading: 'あ' },
+      { kind: 'kana', text: 'け' },
+    ]);
+  });
+
+  it("asks the whole word when every kanji is asked, or the reading can't be split by kanji", () => {
+    expect(promptParts(kako, ['過', '去'])).toBeNull();
+    // 今日 is read きょう as a whole: no reading of 今 alone.
+    expect(promptParts({ kanji: '今日', kana: 'きょう', furigana: [['今日', 'きょう']] }, ['日'])).toBeNull();
   });
 });
 

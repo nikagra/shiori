@@ -1,3 +1,4 @@
+import { isKanji, readingParts, type Ruby } from './furigana';
 import { normalizeKana } from './kana';
 import { shuffle, type Random } from './pageSession';
 
@@ -25,6 +26,8 @@ export interface TestWord {
   kanji: string;
   kana: string;
   coreMeaning: string;
+  /** The reading over each part of the written form, when it's known (words.furigana). */
+  furigana?: Ruby[] | null;
 }
 
 /** A test kanji with what its questions need. */
@@ -75,6 +78,26 @@ const KEY = /^(reading|writing|lookalike|meaning):(.+)$/;
 export const isQuestionKey = (key: unknown): key is string => typeof key === 'string' && key.length <= 40 && KEY.test(key);
 
 /** The test kanji a word is written with, in word order. */
+/** A piece of a word as a question shows it: kana, a kanji given with its reading, or a kanji asked (only its reading shows). */
+export type PromptPart = { kind: 'kana'; text: string } | { kind: 'given'; text: string; reading: string } | { kind: 'asked'; text: string; reading: string };
+
+/**
+ * The word split into what's asked and what's given (Mikita, 3 Dec: in 過去
+ * with only 去 on the test, 過 is shown with its reading, so you write or read
+ * only 去). Null when the reading can't be lined up with each kanji, or when
+ * every kanji is asked: then the whole word is the question, as before.
+ */
+export function promptParts(word: Pick<TestWord, 'kanji' | 'kana' | 'furigana'>, asked: readonly string[]): PromptPart[] | null {
+  const parts: PromptPart[] = [];
+  for (const { text, reading } of readingParts(word.kanji, word.kana, word.furigana)) {
+    const chars = [...text];
+    if (!chars.some(isKanji)) parts.push({ kind: 'kana', text });
+    else if (reading === undefined) return null;
+    else parts.push({ kind: chars.some((c) => asked.includes(c)) ? 'asked' : 'given', text, reading });
+  }
+  return parts.some((p) => p.kind === 'given') && parts.some((p) => p.kind === 'asked') ? parts : null;
+}
+
 export const wordTestKanji = (word: Pick<TestWord, 'kanji'>, testKanji: ReadonlySet<string>) => [...new Set([...word.kanji].filter((c) => testKanji.has(c)))];
 
 /**
