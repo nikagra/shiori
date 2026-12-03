@@ -1542,3 +1542,30 @@ a.kanji-strip__item:hover {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* Squares to write kanji in with a finger, with a cross as on practice paper. */
+.drawing-pad__squares {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.drawing-pad__square {
+  width: min(160px, 42vw);
+  aspect-ratio: 1;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  touch-action: none;
+  cursor: crosshair;
+  background:
+    linear-gradient(to right, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    transparent;
+}
+
+.drawing-pad__actions {
+  justify-content: center;
+  gap: 16px;
+}
