@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type DictSearchResult, type DictStatus, type MyEntryWord } from '../api';
-import { headPair, miscLabels, posLabel, rubyFor, shownForms, type DictEntry, type DictSense } from '../../shared/dictionary';
+import { headPair, kanjiQuery, miscLabels, posLabel, rubyFor, shownForms, type DictEntry, type DictSense } from '../../shared/dictionary';
 import { inflectionLine } from '../../shared/deinflect';
 import { Notice, Written } from './ui';
 
@@ -64,7 +64,7 @@ export function lookUpInBackground() {
   });
 }
 
-type SearchResults = DictSearchResult & { query: string };
+export type SearchResults = DictSearchResult & { query: string };
 
 /**
  * The last results, so coming Back to a search shows them at once. They are
@@ -86,7 +86,8 @@ export function useDictSearch(initial = '') {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const { q } = searched;
-    if (!q) {
+    // "構 #kanji" asks only for the kanji, which the Dictionary shows by itself.
+    if (!q || kanjiQuery(q).only) {
       setResults(null);
       return;
     }
@@ -215,20 +216,23 @@ type ResultMode =
       detail: (entry: DictEntry) => ReactNode;
     };
 
+/** Dictionary entries as a list (search results, or a kanji's words): each opens its entry, or opens in place. */
 export function DictResults({
-  search,
+  results,
   mineLabel,
+  label = 'Dictionary results',
   ...mode
 }: {
-  search: ReturnType<typeof useDictSearch>;
+  /** What to list: `query` is only for saying nothing was found. */
+  results: SearchResults | null;
   /** The badge on a result you have already. */
   mineLabel: (mine: MyEntryWord) => string;
+  label?: string;
 } & ResultMode) {
-  const { results } = search;
   if (!results) return null;
   if (results.entries.length === 0) return <p className="muted">Nothing found for “{results.query}”.</p>;
   return (
-    <ul className="word-list" aria-label="Dictionary results">
+    <ul className="word-list" aria-label={label}>
       {results.entries.map((e) => {
         const [kanji, kana] = headPair(e);
         const mine = results.mine.find((m) => m.dictSeq === e.seq);

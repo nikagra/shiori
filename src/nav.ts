@@ -61,6 +61,9 @@ export const fromParam = (params: URLSearchParams): number[] =>
 /** The list number in `?list=`, when it's one. */
 export const listParam = (params: URLSearchParams) => idParam(params.get('list'));
 
+/** A kanji's page. */
+export const kanjiHref = (literal: string) => hashFor(`kanji/${encodeURIComponent(literal)}`);
+
 /** A list with one of its words open (`?word=` is the word's id). */
 export const wordHref = (listId: number, wordId: number) => hashFor(`lists/${listId}`, { word: wordId });
 

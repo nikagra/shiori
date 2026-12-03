@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, shortPos, type PageDetail, type QueueItem } from '../api';
 import { PageGrid } from '../components/PageGrid';
 import { HookEditor } from '../components/HookEditor';
+import { KanjiStrip } from '../components/KanjiStrip';
 import { LeechLinks } from '../components/Leeches';
 import { Hook, JapaneseWord, KanaInput, Meaning, Notice, Progress, SaveStatus, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { checkReading } from '../../shared/kana';
@@ -313,6 +314,8 @@ function ReviewCard({
                     setWord(await api.updateWord(word.id, { coreMeaning: m }));
                   }}
                 />
+                {/* No links: a tap would leave the review. */}
+                <KanjiStrip text={word.kanji} linked={false} />
               </div>
             )}
           </>
@@ -328,6 +331,7 @@ function ReviewCard({
                 <JapaneseWord word={word} showReading size="small" />
                 <SpeakButton text={word.kana} />
                 <Hook word={word} />
+                <KanjiStrip text={word.kanji} linked={false} />
               </div>
             )}
           </>

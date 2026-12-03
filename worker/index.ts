@@ -2,13 +2,14 @@ import { Hono } from 'hono';
 import { backupFileName } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating, type Grade } from '../shared/scheduler';
+import { isKanji } from '../shared/furigana';
 import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
-import { dictStatus, entryBySeq, lookUpWords, searchDict, wordParts } from './dict';
+import { dictStatus, entryBySeq, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
   DB: D1Database;
-  /** The dictionary (JMdict), its own database: worker/dict.ts. */
+  /** The dictionary (JMdict and KANJIDIC2), its own database: worker/dict.ts. */
   DICT: D1Database;
   /** Private bucket for the nightly copies (worker/backup.ts). */
   BACKUPS: R2Bucket;
@@ -218,6 +219,28 @@ app.get('/dict/parts', async (c) => c.json(await wordParts(c.env.DICT, c.req.que
 
 // Looks up the next batch of words that have no entry yet; call until remaining is 0.
 app.post('/dict/look-up', async (c) => c.json(await lookUpWords(c.env.DB, c.env.DICT)));
+
+// Kanji: the entries for the kanji in some text (食べ物 → 食, 物), and one
+// kanji's page with your words written with it and dictionary words starting
+// with it.
+app.get('/kanji', async (c) => c.json(await kanjiEntries(c.env.DICT, [...(c.req.query('c') ?? '')].filter(isKanji).slice(0, 20))));
+
+app.get('/kanji/:literal', async (c) => {
+  const literal = db.kanjiParam(c.req.param('literal'));
+  const [[kanji], dictWords] = await Promise.all([kanjiEntries(c.env.DICT, [literal]), wordsStartingWith(c.env.DICT, literal)]);
+  const [words, hook, mine] = await Promise.all([
+    db.wordsWithKanji(c.env.DB, literal),
+    db.kanjiHook(c.env.DB, literal),
+    db.wordsForEntries(c.env.DB, dictWords.map((e) => e.seq)),
+  ]);
+  return c.json({ literal, kanji: kanji ?? null, words, hook, dictWords, mine });
+});
+
+app.put('/kanji/:literal/hook', async (c) => {
+  const literal = db.kanjiParam(c.req.param('literal'));
+  const body = await c.req.json<{ hook?: unknown }>();
+  return c.json({ hook: await db.setKanjiHook(c.env.DB, literal, body.hook ?? null, new Date()) });
+});
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));
 

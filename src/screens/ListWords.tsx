@@ -4,6 +4,7 @@ import { api, writtenForm, type ListSummary, type ListWord } from '../api';
 import { Notice, plural, shortDate } from '../components/ui';
 import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
+import { KanjiStrip } from '../components/KanjiStrip';
 import { STATE_LABELS, WORD_STATES } from '../../shared/wordSearch';
 import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from '../../shared/dictionary';
 import { MAX_HOOK } from '../../shared/study';
@@ -199,6 +200,8 @@ function WordEditor({
         )}
         {w.status === 'ignored' && `Set aside: not in the check pass, pages or review.${w.hasCards ? ' Its review history is kept.' : ''}`}
       </p>
+
+      <KanjiStrip text={w.kanji} />
 
       {w.leechAt && (
         <section className="leech stack stack--tight" aria-label={`${name} is a leech`}>
@@ -435,7 +438,7 @@ function DictPanel({
         <div className="stack stack--tight">
           <DictSearchBox search={search} label={`Find the entry for ${name}`} autoFocus />
           <DictResults
-            search={search}
+            results={search.results}
             open={open}
             onOpen={setOpen}
             mineLabel={(m) => (m.id === w.id ? 'this word' : 'yours')}

@@ -12,13 +12,16 @@
 //   --status                only print complete=true or complete=false
 //                           (for the nightly workflow)
 // Each chunk costs about two row writes per entry: the entry and its search
-// row. A chunk that fails (the day's limit, say) leaves nothing marked as
+// row; a kanji chunk one per kanji. Kanji chunks (k001, …) load like the
+// others; a new KANJIDIC2 version loads them again on its own, without the
+// words. A chunk that fails (the day's limit, say) leaves nothing marked as
 // loaded, so running again later redoes it.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chunkSql, toChunks, type DictEntry } from '../shared/dictEntry.ts';
+import { kanjiChunkSql, toKanjiChunks, type KanjiEntry } from '../shared/kanjiEntry.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -59,7 +62,9 @@ if (statusOnly) {
   const meta = query<{ key: string; value: string }>('SELECT key, value FROM meta');
   const chunks = Number(meta.find((r) => r.key === 'chunks')?.value ?? 0);
   const loaded = meta.filter((r) => r.key.startsWith('loaded:')).length;
-  console.log(`complete=${chunks > 0 && loaded >= chunks}`);
+  // A dictionary loaded before kanji came along isn't complete until they're in too.
+  const kanji = meta.some((r) => r.key === 'kanji_version');
+  console.log(`complete=${chunks > 0 && loaded >= chunks && kanji}`);
   process.exit(0);
 }
 
@@ -70,20 +75,33 @@ interface ChunkFile {
   file: string;
 }
 let version: string;
+/** The KANJIDIC2 version the kanji chunks hold, when there are any. */
+let kanjiVersion: string | undefined;
 let chunks: ChunkFile[];
 if (json) {
-  const fixture = JSON.parse(readFileSync(json, 'utf8')) as { version: string; entries: DictEntry[] };
+  const fixture = JSON.parse(readFileSync(json, 'utf8')) as { version: string; entries: DictEntry[]; kanjiVersion?: string; kanji?: KanjiEntry[] };
   const tmp = mkdtempSync(join(tmpdir(), 'shiori-dict-'));
   const made = toChunks(fixture.entries, 5000);
+  const kanjiMade = fixture.kanji ? toKanjiChunks(fixture.kanji, 5000) : [];
+  const total = made.length + kanjiMade.length;
   version = `${fixture.version} (sample)`;
-  chunks = made.map((c) => {
-    const file = join(tmp, `${c.name}.sql`);
-    writeFileSync(file, chunkSql(c, version, made.length));
-    return { name: c.name, entries: c.entries.length, file };
-  });
+  kanjiVersion = fixture.kanjiVersion && `${fixture.kanjiVersion} (sample)`;
+  chunks = [
+    ...made.map((c) => {
+      const file = join(tmp, `${c.name}.sql`);
+      writeFileSync(file, chunkSql(c, version, total));
+      return { name: c.name, entries: c.entries.length, file };
+    }),
+    ...kanjiMade.map((c) => {
+      const file = join(tmp, `${c.name}.sql`);
+      writeFileSync(file, kanjiChunkSql(c, kanjiVersion!, total));
+      return { name: c.name, entries: c.kanji.length, file };
+    }),
+  ];
 } else {
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { version: string; chunks: { name: string; entries: number }[] };
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { version: string; kanjiVersion?: string; chunks: { name: string; entries: number }[] };
   version = manifest.version;
+  kanjiVersion = manifest.kanjiVersion;
   chunks = manifest.chunks.map((c) => ({ ...c, file: join(dir, `${c.name}.sql`) }));
 }
 
@@ -93,16 +111,23 @@ if (fresh) {
   // The tables again as the migration makes them (meta is only emptied).
   const schema = readFileSync(join(import.meta.dirname, '..', 'dict-migrations', '0001_dictionary.sql'), 'utf8').replace(/CREATE TABLE meta[^;]*;/, '');
   const file = join(mkdtempSync(join(tmpdir(), 'shiori-dict-')), 'fresh.sql');
-  writeFileSync(file, `DELETE FROM meta;\nDROP TABLE IF EXISTS entries_fts;\nDROP TABLE IF EXISTS entries;\n${schema}`);
+  writeFileSync(file, `DELETE FROM meta;\nDELETE FROM kanji;\nDROP TABLE IF EXISTS entries_fts;\nDROP TABLE IF EXISTS entries;\n${schema}`);
   wrangler('execute', 'shiori-dict', '--file', file, ...(remote ? ['--yes'] : []));
 }
 
-const meta = new Map(query<{ key: string; value: string }>('SELECT key, value FROM meta').map((r) => [r.key, r.value]));
+let meta = new Map(query<{ key: string; value: string }>('SELECT key, value FROM meta').map((r) => [r.key, r.value]));
 const there = meta.get('version');
 if (there && there !== version) {
   console.error(`The database holds ${there}, not ${version}.`);
   console.error('Run again with --fresh to replace it; that loads everything again (about two row writes per entry).');
   process.exit(1);
+}
+const kanjiThere = meta.get('kanji_version');
+if (kanjiVersion && kanjiThere && kanjiThere !== kanjiVersion) {
+  // A new KANJIDIC2: its chunks load again (replacing the rows), the words stay.
+  console.error(`The kanji are ${kanjiThere}; loading ${kanjiVersion} instead.`);
+  query("DELETE FROM meta WHERE key LIKE 'loaded:k%'");
+  meta = new Map([...meta].filter(([key]) => !key.startsWith('loaded:k')));
 }
 
 let spent = 0;

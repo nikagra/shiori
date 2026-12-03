@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
 import { shortPos, writtenForm, type Word } from '../api';
 import { checkReading } from '../../shared/kana';
-import { furigana as furiganaSegments, hiddenKanji } from '../../shared/furigana';
+import { furigana as furiganaSegments, hiddenKanji, isKanji } from '../../shared/furigana';
 import { useFurigana } from '../furigana';
 import { speak } from '../speech';
+import { kanjiHref } from '../nav';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -83,20 +84,50 @@ export function JapaneseWord({
   );
 }
 
-/** The written form, with furigana over kanji you don't know yet, or over every kanji with `all`. */
-export function Written({ word, all = false }: { word: Pick<Word, 'kanji' | 'kana'> & Partial<Pick<Word, 'furigana'>>; all?: boolean }) {
+/**
+ * The written form, with furigana over kanji you don't know yet, or over
+ * every kanji with `all`. With `kanjiLinks`, each kanji is a link to its
+ * kanji page.
+ */
+export function Written({
+  word,
+  all = false,
+  kanjiLinks = false,
+}: {
+  word: Pick<Word, 'kanji' | 'kana'> & Partial<Pick<Word, 'furigana'>>;
+  all?: boolean;
+  kanjiLinks?: boolean;
+}) {
   const { known } = useFurigana();
   if (word.kanji === null) return <>{word.kana}</>;
+  const text = (t: string) => (kanjiLinks ? <KanjiLinks text={t} /> : t);
   return (
     <>
       {furiganaSegments(word.kanji, word.kana, all ? NO_KANJI : known, word.furigana).map((s, i) =>
         s.ruby ? (
           <ruby key={i}>
-            {s.text}
+            {text(s.text)}
             <rt>{s.ruby}</rt>
           </ruby>
         ) : (
-          s.text
+          <Fragment key={i}>{text(s.text)}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
+/** Text with each kanji a link to its kanji page. */
+function KanjiLinks({ text }: { text: string }) {
+  return (
+    <>
+      {[...text].map((ch, i) =>
+        isKanji(ch) ? (
+          <a key={i} href={kanjiHref(ch)} className="kanji-link">
+            {ch}
+          </a>
+        ) : (
+          ch
         ),
       )}
     </>

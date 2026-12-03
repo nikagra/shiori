@@ -1,7 +1,7 @@
 // Downloads the dictionary releases named in dict-sources.json into .dict-data/:
 //   npm run dict:download
-// It writes .dict-data/jmdict-eng.json and .dict-data/JmdictFurigana.json,
-// which npm run dict:build reads. Needs `unzip`.
+// It writes .dict-data/jmdict-eng.json, JmdictFurigana.json, kanjidic2-en.json
+// and kradfile.json, which npm run dict:build reads. Needs `unzip`.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,11 +19,12 @@ async function download(repo: string, tag: string, asset: string, to: string) {
   writeFileSync(to, Buffer.from(await res.arrayBuffer()));
 }
 
-const { jmdict, furigana } = sources;
-const zip = join(dir, 'jmdict-eng.json.zip');
-const json = join(dir, 'jmdict-eng.json');
-await download(jmdict.repo, jmdict.tag, jmdict.asset, zip);
-if (!existsSync(json)) {
+/** Downloads a zipped release and unpacks its one JSON file as `name`.json. */
+async function unzipped(source: { repo: string; tag: string; asset: string }, name: string) {
+  const zip = join(dir, `${name}.json.zip`);
+  const json = join(dir, `${name}.json`);
+  await download(source.repo, source.tag, source.asset, zip);
+  if (existsSync(json)) return;
   const unpacked = join(dir, 'unzip');
   rmSync(unpacked, { recursive: true, force: true });
   execFileSync('unzip', ['-q', '-o', zip, '-d', unpacked], { stdio: 'inherit' });
@@ -32,5 +33,10 @@ if (!existsSync(json)) {
   renameSync(join(unpacked, file), json);
   rmSync(unpacked, { recursive: true, force: true });
 }
+
+const { jmdict, furigana, kanjidic, kradfile } = sources;
+await unzipped(jmdict, 'jmdict-eng');
 await download(furigana.repo, furigana.tag, furigana.asset, join(dir, 'JmdictFurigana.json'));
+await unzipped(kanjidic, 'kanjidic2-en');
+await unzipped(kradfile, 'kradfile');
 console.error(`Ready in ${dir}/. Next: npm run dict:build, then npm run dict:load.`);

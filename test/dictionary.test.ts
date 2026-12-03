@@ -218,7 +218,8 @@ describe('the dictionary database', () => {
   const heads = async (q: string) => (await searchDict(dict, q)).entries.map((e) => headPair(e)[0] ?? headPair(e)[1]);
 
   it('says what is loaded', async () => {
-    expect(await dictStatus(dict)).toEqual({ version: sample.version, chunks: 3, loaded: 3, complete: true });
+    // Three chunks of words and one of kanji.
+    expect(await dictStatus(dict)).toEqual({ version: sample.version, chunks: 4, loaded: 4, complete: true });
     expect(await dictStatus(createTestDb())).toEqual({ version: null, chunks: 0, loaded: 0, complete: false });
   });
 
@@ -252,13 +253,14 @@ describe('the dictionary database', () => {
 
   it('loads a chunk again without doubling it', async () => {
     const chunks = toChunks(sample.entries, 30);
-    await dict.exec(chunkSql(chunks[0], sample.version, chunks.length));
+    await dict.exec(chunkSql(chunks[0], sample.version, chunks.length + 1));
     expect((await searchDict(dict, 'たべる')).entries.filter((e) => e.seq === TABERU)).toHaveLength(1);
-    expect(await dictStatus(dict)).toMatchObject({ loaded: 3, complete: true });
+    expect(await dictStatus(dict)).toMatchObject({ loaded: 4, complete: true });
   });
 
   it('says when it is still loading', async () => {
-    expect(await dictStatus(createDictDb(30, 1))).toEqual({ version: sample.version, chunks: 3, loaded: 1, complete: false });
+    expect(await dictStatus(createDictDb(30, 1))).toEqual({ version: sample.version, chunks: 4, loaded: 2, complete: false });
+    expect(await dictStatus(createDictDb(30, Infinity, false))).toEqual({ version: sample.version, chunks: 4, loaded: 3, complete: false });
   });
 
   it('finds an entry by its JMdict number', async () => {

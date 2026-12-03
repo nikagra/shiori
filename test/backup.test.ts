@@ -57,6 +57,8 @@ async function studySomething() {
   await repo.updateWord(db, batch[0].id, { coreMeaning: "it's; a test\n-- not a comment" }, now);
   // A memory hook, and a leech whose cards were let back in once, so the leech columns aren't all at the default.
   await repo.updateWord(db, withKanji.id, { hook: 'a picture: the nut falls out' }, now);
+  // A kanji's memory hook, with a quote in it.
+  await repo.setKanjiHook(db, '構', "it's a tree's frame", now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),

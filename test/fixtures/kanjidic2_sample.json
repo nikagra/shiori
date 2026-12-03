@@ -1,0 +1,780 @@
+{
+ "version": "3.6.2",
+ "languages": [
+  "en"
+ ],
+ "dictDate": "2026-10-26",
+ "fileVersion": 4,
+ "databaseVersion": "2026-299",
+ "characters": [
+  {
+   "literal": "日",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 72
+    }
+   ],
+   "misc": {
+    "grade": 1,
+    "strokeCounts": [
+     4
+    ],
+    "variants": [],
+    "frequency": 1,
+    "radicalNames": [],
+    "jlptLevel": 4
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ニチ"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ジツ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "ひ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "-び"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "-か"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "day"
+       },
+       {
+        "lang": "en",
+        "value": "sun"
+       },
+       {
+        "lang": "en",
+        "value": "Japan"
+       },
+       {
+        "lang": "en",
+        "value": "counter for days"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "本",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 75
+    }
+   ],
+   "misc": {
+    "grade": 1,
+    "strokeCounts": [
+     5
+    ],
+    "variants": [],
+    "frequency": 10,
+    "radicalNames": [],
+    "jlptLevel": 4
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ホン"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "もと"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "book"
+       },
+       {
+        "lang": "en",
+        "value": "present"
+       },
+       {
+        "lang": "en",
+        "value": "main"
+       },
+       {
+        "lang": "en",
+        "value": "origin"
+       },
+       {
+        "lang": "en",
+        "value": "true"
+       },
+       {
+        "lang": "en",
+        "value": "real"
+       },
+       {
+        "lang": "en",
+        "value": "counter for long cylindrical things"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "学",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 39
+    }
+   ],
+   "misc": {
+    "grade": 1,
+    "strokeCounts": [
+     8
+    ],
+    "variants": [],
+    "frequency": 63,
+    "radicalNames": [],
+    "jlptLevel": 4
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ガク"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "まな.ぶ"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "study"
+       },
+       {
+        "lang": "en",
+        "value": "learning"
+       },
+       {
+        "lang": "en",
+        "value": "science"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "明",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 72
+    }
+   ],
+   "misc": {
+    "grade": 2,
+    "strokeCounts": [
+     8
+    ],
+    "variants": [],
+    "frequency": 66,
+    "radicalNames": [],
+    "jlptLevel": 3
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "メイ"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ミョウ"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ミン"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あ.かり"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あか.るい"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あか.るむ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あか.らむ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あき.らか"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あ.ける"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "-あ.け"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あ.く"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あ.くる"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "あ.かす"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "bright"
+       },
+       {
+        "lang": "en",
+        "value": "light"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "物",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 93
+    }
+   ],
+   "misc": {
+    "grade": 3,
+    "strokeCounts": [
+     8
+    ],
+    "variants": [],
+    "frequency": 215,
+    "radicalNames": [],
+    "jlptLevel": 3
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ブツ"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "モツ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "もの"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "もの-"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "thing"
+       },
+       {
+        "lang": "en",
+        "value": "object"
+       },
+       {
+        "lang": "en",
+        "value": "matter"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "校",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 75
+    }
+   ],
+   "misc": {
+    "grade": 1,
+    "strokeCounts": [
+     10
+    ],
+    "variants": [],
+    "frequency": 294,
+    "radicalNames": [],
+    "jlptLevel": 4
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "コウ"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "キョウ"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "exam"
+       },
+       {
+        "lang": "en",
+        "value": "school"
+       },
+       {
+        "lang": "en",
+        "value": "printing"
+       },
+       {
+        "lang": "en",
+        "value": "proof"
+       },
+       {
+        "lang": "en",
+        "value": "correction"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "構",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 75
+    }
+   ],
+   "misc": {
+    "grade": 5,
+    "strokeCounts": [
+     14
+    ],
+    "variants": [],
+    "frequency": 316,
+    "radicalNames": [],
+    "jlptLevel": 2
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "コウ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "かま.える"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "かま.う"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "posture"
+       },
+       {
+        "lang": "en",
+        "value": "build"
+       },
+       {
+        "lang": "en",
+        "value": "pretend"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "食",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 184
+    }
+   ],
+   "misc": {
+    "grade": 2,
+    "strokeCounts": [
+     9
+    ],
+    "variants": [],
+    "frequency": 328,
+    "radicalNames": [],
+    "jlptLevel": 4
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ショク"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ジキ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "く.う"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "く.らう"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "た.べる"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "は.む"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "eat"
+       },
+       {
+        "lang": "en",
+        "value": "food"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "夜",
+   "codepoints": [],
+   "radicals": [
+    {
+     "type": "classical",
+     "value": 36
+    }
+   ],
+   "misc": {
+    "grade": 2,
+    "strokeCounts": [
+     8
+    ],
+    "variants": [],
+    "frequency": 487,
+    "radicalNames": [],
+    "jlptLevel": 3
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": {
+    "groups": [
+     {
+      "readings": [
+       {
+        "type": "pinyin",
+        "onType": null,
+        "status": null,
+        "value": "x"
+       },
+       {
+        "type": "ja_on",
+        "onType": null,
+        "status": null,
+        "value": "ヤ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "よ"
+       },
+       {
+        "type": "ja_kun",
+        "onType": null,
+        "status": null,
+        "value": "よる"
+       }
+      ],
+      "meanings": [
+       {
+        "lang": "en",
+        "value": "night"
+       },
+       {
+        "lang": "en",
+        "value": "evening"
+       },
+       {
+        "lang": "fr",
+        "value": "(fr)"
+       }
+      ]
+     }
+    ],
+    "nanori": []
+   }
+  },
+  {
+   "literal": "〇",
+   "codepoints": [],
+   "radicals": [],
+   "misc": {
+    "grade": null,
+    "strokeCounts": [
+     1
+    ],
+    "variants": [],
+    "frequency": null,
+    "radicalNames": [],
+    "jlptLevel": null
+   },
+   "dictionaryReferences": [],
+   "queryCodes": [],
+   "readingMeaning": null
+  }
+ ]
+}
