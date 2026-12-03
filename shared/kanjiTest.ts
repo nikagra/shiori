@@ -1,5 +1,5 @@
 import { normalizeKana } from './kana';
-import { readingParts, type Ruby } from './furigana';
+import { kanjiCharacters, readingParts, type Ruby } from './furigana';
 import { shuffle, type Random } from './pageSession';
 
 // Kanji test practice (Mikita, 2–3 Dec 2026): the N4 kanji test asks about
@@ -213,4 +213,24 @@ export function writingPrompt(word: Pick<TestWord, 'kanji' | 'kana' | 'furigana'
     ...(reading !== undefined && { reading }),
     blank: reading !== undefined && [...text].some((c) => asked.includes(c)),
   }));
+}
+
+/**
+ * The kanji of a word you should be able to write (Mikita, 3 Dec): the ones
+ * asked about, and the others you're meant to know. The test decides for its
+ * own kanji (Now: yes, Later: no, whatever the lesson); any other kanji, the
+ * kanji you know (Settings › Furigana). So 自動販売機, asking 売, boxes 自, 動
+ * and 売 too, and gives 販 and 機 with their reading.
+ */
+export function kanjiToWrite(
+  written: string,
+  asked: readonly string[],
+  test: ReadonlyMap<string, { later: boolean }>,
+  known: ReadonlySet<string>,
+): string[] {
+  return kanjiCharacters(written).filter((c) => {
+    if (asked.includes(c)) return true;
+    const place = test.get(c);
+    return place ? !place.later : known.has(c);
+  });
 }

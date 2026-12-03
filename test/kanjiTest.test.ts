@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, readingTraps, similarKanji, testIn, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -97,5 +97,20 @@ describe('the Writing prompt', () => {
       { text: 'るい', blank: false },
     ]);
     expect(writingPrompt({ kanji: '過去', kana: 'かこ', furigana: null }, ['去'])).toEqual([{ text: '過去', reading: 'かこ', blank: true }]);
+  });
+});
+
+describe('the kanji you should write', () => {
+  const known = new Set(['自', '動', '病']);
+  it('are the ones asked, test kanji for now, and other kanji you know', () => {
+    // 売 asked; 自 and 動 known; 販 and 機 neither on the test nor known.
+    expect(kanjiToWrite('自動販売機', ['売'], new Map(), known)).toEqual(['自', '動', '売']);
+    // 死 is a test kanji for now from another lesson: written too.
+    expect(kanjiToWrite('病死', ['病'], new Map([['死', { later: false }]]), new Set())).toEqual(['病', '死']);
+  });
+
+  it('lets the test decide for its own kanji, over what you know', () => {
+    // 病 is known, but for later on the test: given.
+    expect(kanjiToWrite('病死', ['死'], new Map([['病', { later: true }]]), known)).toEqual(['死']);
   });
 });

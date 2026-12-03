@@ -171,15 +171,25 @@ test("the answer shows every kanji in the word, not only the ones asked about, w
   await shot(page, testInfo, '125-kanji-answer-all-kanji');
 });
 
-test('a Writing question boxes only the kanji asked about, and writes out the others', async ({ page, request }, testInfo) => {
+test('a Writing question boxes the kanji you should know, and writes out the others', async ({ page, request }, testInfo) => {
   expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
   expect((await request.post('/api/import', { data: { text: '食べ物/たべもの - food', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
-  await page.goto('/#/kanji-test');
-  // Lesson 16 has 物; 食 isn't a test kanji.
-  await pickLessons(page, [16]);
-  await pickKinds(page, ['Writing']);
-  await page.getByRole('button', { name: 'Start' }).click();
+  const start = async () => {
+    await page.goto('/#/kanji-test');
+    await page.reload();
+    // Lesson 16 has 物; 食 isn't a test kanji.
+    await pickLessons(page, [16]);
+    await pickKinds(page, ['Writing']);
+    await page.getByRole('button', { name: 'Start' }).click();
+  };
   const prompt = page.getByTestId('writing-prompt');
+  // 食 is an N5 kanji, known by default (Settings › Furigana): it's to write too.
+  await start();
+  await expect(prompt).toHaveAttribute('aria-label', '[た]べ[もの]');
+
+  // Knowing no kanji: only 物, the test's, is to write.
+  expect((await request.put('/api/furigana', { data: { kanjiLevel: 'none', knownKanji: '', learningKanji: '' } })).ok()).toBeTruthy();
+  await start();
   await expect(prompt).toHaveAttribute('aria-label', '食べ[もの]');
   await expect(prompt.locator('.kanji-blank')).toHaveCount(1);
   await expect(prompt.locator('rt')).toHaveText(['た', 'もの']);
@@ -193,6 +203,16 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
   expect((await request.post('/api/import', { data: { text: '食べ物/たべもの - food', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
   await page.goto('/#/kanji-test');
+  await pickLessons(page, [16]);
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  // 食 is known by default, so two squares: 食 and 物.
+  await expect(page.getByTestId('drawing-pad').getByRole('img')).toHaveCount(2);
+  await page.getByRole('button', { name: 'End' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+  // Knowing no kanji, only 物 is to write.
+  expect((await request.put('/api/furigana', { data: { kanjiLevel: 'none', knownKanji: '', learningKanji: '' } })).ok()).toBeTruthy();
+  await page.reload();
   await pickLessons(page, [16]);
   await pickKinds(page, ['Writing']);
   await page.getByRole('button', { name: 'Start' }).click();
