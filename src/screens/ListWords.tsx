@@ -201,7 +201,7 @@ function WordEditor({
         {w.status === 'ignored' && `Set aside: not in the check pass, pages or review.${w.hasCards ? ' Its review history is kept.' : ''}`}
       </p>
 
-      <KanjiStrip text={w.kanji} />
+      <KanjiStrip text={w.kanji} word={w} />
 
       {w.leechAt && (
         <section className="leech stack stack--tight" aria-label={`${name} is a leech`}>

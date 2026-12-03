@@ -192,7 +192,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
         {kanji && <WordParts word={{ kanji }} linkTo={(part) => entryHref(part, { ...ctx, from: [...(ctx.from ?? []), seq] })} />}
       </section>
 
-      {kanji && <KanjiStrip text={kanji} label="Kanji in this word" />}
+      {kanji && <KanjiStrip text={kanji} word={{ kana, furigana: rubyFor(entry, kanji, kana) }} label="Kanji in this word" />}
 
       <section className="stack stack--tight" aria-label="Meanings">
         <h2>Meanings</h2>

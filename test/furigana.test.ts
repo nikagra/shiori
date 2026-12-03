@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignReading, furigana, hiddenKanji, knownKanjiSet, markLearning } from '../shared/furigana';
+import { alignReading, furigana, hiddenKanji, knownKanjiSet, markLearning, readingsInWord, stripReadings } from '../shared/furigana';
 
 const n4 = knownKanjiSet({ kanjiLevel: 'n4', knownKanji: '', learningKanji: '' });
 
@@ -59,5 +59,35 @@ describe('furigana hints', () => {
 
   it('lines up readings around the long-vowel mark', () => {
     expect(alignReading('ビール瓶', 'びーるびん')).toEqual([{ text: 'ビール' }, { text: '瓶', reading: 'びん' }]);
+  });
+});
+
+describe("a kanji's reading in a word", () => {
+  const 閉 = { literal: '閉', meanings: ['closed'], on: ['ヘイ'], kun: ['と.じる', 'と.ざす', 'し.める', 'し.まる'], strokes: 11, radical: 169 };
+  const 明 = { literal: '明', meanings: ['bright'], on: ['メイ', 'ミョウ'], kun: ['あ.かり', 'あか.るい', 'あ.ける', 'あ.け'], strokes: 8, radical: 72 };
+
+  it('lines the reading up with each kanji, with the kana after it', () => {
+    expect(readingsInWord('閉館', { kana: 'へいかん', furigana: [['閉', 'へい'], ['館', 'かん']] })).toEqual({
+      閉: { reading: 'へい', after: '' },
+      館: { reading: 'かん', after: '' },
+    });
+    expect(readingsInWord('閉める', { kana: 'しめる' })).toEqual({ 閉: { reading: 'し', after: 'める' } });
+    // 今日 is read as a whole: no reading for either kanji.
+    expect(readingsInWord('今日', { kana: 'きょう', furigana: [['今日', 'きょう']] })).toEqual({});
+  });
+
+  it("shows the word's reading first, and an on reading even after four kun ones", () => {
+    expect(stripReadings(閉, { reading: 'へい', after: '' })).toEqual([
+      { text: 'ヘイ', used: true },
+      { text: 'と.じる', used: false },
+      { text: 'と.ざす', used: false },
+    ]);
+    expect(stripReadings(閉, { reading: 'し', after: 'める' })[0]).toEqual({ text: 'し.める', used: true });
+    expect(stripReadings(閉, { reading: 'し', after: 'まる' })[0]).toEqual({ text: 'し.まる', used: true });
+    // 夜明け: あ.け, not the first kun reading starting あ.
+    expect(stripReadings(明, { reading: 'あ', after: 'け' })[0]).toEqual({ text: 'あ.け', used: true });
+    expect(stripReadings(閉).map((r) => r.text)).toEqual(['と.じる', 'と.ざす', 'ヘイ']);
+    // A sound change (がっ for がく) still shows, as the word has it.
+    expect(stripReadings({ ...閉, on: ['ガク'], kun: [] }, { reading: 'がっ', after: '' })[0]).toEqual({ text: 'がっ', used: true });
   });
 });

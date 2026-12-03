@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { kanjiHref } from '../nav';
-import { kanjiCharacters } from '../../shared/furigana';
+import { kanjiCharacters, readingsInWord, stripReadings, type Ruby } from '../../shared/furigana';
 import { KANJI_PER_LOOKUP, type KanjiEntry } from '../../shared/kanjiEntry';
 
 // The kanji a word is written with, each with its first meanings and
@@ -53,6 +53,7 @@ export function KanjiStrip({
   label = 'Kanji',
   notes,
   marked,
+  word,
 }: {
   /** A word's written form, or any text: its kanji are shown, each once. */
   text: string | null;
@@ -63,8 +64,11 @@ export function KanjiStrip({
   notes?: Record<string, string>;
   /** Kanji to set apart (the ones a question asks about). */
   marked?: readonly string[];
+  /** The word `text` is written as, for the reading each kanji has in it. */
+  word?: { kana: string; furigana?: Ruby[] | null };
 }) {
   const kanji = useKanji(text);
+  const inWord = text && word ? readingsInWord(text, word) : {};
   if (kanji.length === 0) return null;
   return (
     <section className="kanji-strip" aria-label={label} data-testid="kanji-strip">
@@ -79,7 +83,18 @@ export function KanjiStrip({
                 <span className="kanji-strip__text">
                   <span className="kanji-strip__meaning">{kanjiMeanings(entry)}</span>
                   <span className="kanji-strip__readings" lang="ja">
-                    {[...entry.kun, ...entry.on].slice(0, 4).join('、')}
+                    {stripReadings(entry, inWord[literal]).map((r, i) => (
+                      <span key={r.text}>
+                        {i > 0 && '、'}
+                        {r.used ? (
+                          <b className="kanji-strip__used">
+                            {r.text}
+                          </b>
+                        ) : (
+                          r.text
+                        )}
+                      </span>
+                    ))}
                   </span>
                 </span>
               )}

@@ -309,7 +309,7 @@ function ReviewCard({
                   }}
                 />
                 {/* No links: a tap would leave the review. */}
-                <KanjiStrip text={word.kanji} linked={false} />
+                <KanjiStrip text={word.kanji} word={word} linked={false} />
               </div>
             )}
           </>
@@ -325,7 +325,7 @@ function ReviewCard({
                 <JapaneseWord word={word} showReading size="small" />
                 <SpeakButton text={word.kana} />
                 <Hook word={word} />
-                <KanjiStrip text={word.kanji} linked={false} />
+                <KanjiStrip text={word.kanji} word={word} linked={false} />
               </div>
             )}
           </>

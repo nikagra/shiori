@@ -1255,6 +1255,12 @@ a.kanji-strip__item:hover {
   font-family: var(--font-jp);
 }
 
+/* The reading the word uses. */
+.kanji-strip__used {
+  color: var(--ink);
+  font-weight: 600;
+}
+
 .kanji-head {
   display: flex;
   align-items: center;

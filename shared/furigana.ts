@@ -1,4 +1,5 @@
 import { toHiragana } from 'wanakana';
+import type { KanjiEntry } from './kanjiEntry';
 
 // Furigana only where it helps: over runs of kanji that hold a kanji you
 // don't know yet. "Known" starts from the JLPT lists and can be adjusted.
@@ -123,4 +124,48 @@ export function hiddenKanji(written: string, reading: string, known: Set<string>
       .map((s) => s.text)
       .join(''),
   );
+}
+
+// ---------------------------------------------------------------- kanji readings in a word
+
+/** A kanji's reading in a word, and the kana written after it (明 in 夜明け: あ, then け). */
+export interface ReadingInWord {
+  reading: string;
+  after: string;
+}
+
+/** Each kanji's reading in a word, where the word's reading lines up with it alone (閉館: 閉 へい, 館 かん). */
+export function readingsInWord(written: string, word: { kana: string; furigana?: Ruby[] | null }): Record<string, ReadingInWord> {
+  const out: Record<string, ReadingInWord> = {};
+  const parts = readingParts(written, word.kana, word.furigana);
+  parts.forEach(({ text, reading }, i) => {
+    if (!reading || [...text].length !== 1 || !isKanji(text)) return;
+    const next = parts[i + 1];
+    out[text] = { reading, after: next && ![...next.text].some(isKanji) ? next.text : '' };
+  });
+  return out;
+}
+
+/**
+ * The readings a strip shows: the one this word uses first (へい for 閉 in 閉館,
+ * あ.け for 明 in 夜明け), marked, then a couple of kun and on readings each,
+ * so an on reading isn't crowded out by four kun ones.
+ */
+export function stripReadings(entry: KanjiEntry, inWord?: ReadingInWord): { text: string; used: boolean }[] {
+  const hira = (r: string) => toHiragana(r, { passRomaji: true });
+  const all = [...entry.kun.slice(0, 2), ...entry.on.slice(0, 2)];
+  if (!inWord) return all.map((text) => ({ text, used: false }));
+  const { reading, after } = inWord;
+  const kunParts = (r: string) => hira(r.replace(/^-|-$/g, '')).split('.');
+  const match =
+    entry.on.find((r) => hira(r) === reading) ??
+    // A kun reading whose okurigana is what the word writes after the kanji, then one with the same stem.
+    entry.kun.find((r) => {
+      const [stem, okurigana = ''] = kunParts(r);
+      return stem === reading && okurigana !== '' && after.startsWith(okurigana);
+    }) ??
+    entry.kun.find((r) => kunParts(r)[0] === reading && (kunParts(r)[1] ?? '') === '') ??
+    entry.kun.find((r) => kunParts(r)[0] === reading);
+  const used = { text: match ?? reading, used: true };
+  return [used, ...all.filter((r) => r !== match).slice(0, 3).map((text) => ({ text, used: false }))];
 }

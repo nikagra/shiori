@@ -256,7 +256,9 @@ word is written with, so nothing has to be kept in sync.
   the dictionary reload planned as stage 3). Back goes back.
 - **Ways in.** A dictionary entry's head links each kanji, and "Kanji in
   this word" lists them with their first meanings and readings
-  (`KanjiStrip`). The same strip is in a word's editor and the memory hook
+  (`KanjiStrip`; the reading the word uses comes first, in bold, then a
+  couple of kun and on readings: `stripReadings`, Mikita, 3 Dec, as 閉館's
+  へい was crowded out by 閉's four kun readings). The same strip is in a word's editor and the memory hook
   panel (on a page, or after a review miss). On a review answer it shows
   without links, since a tap would leave the review. A search with kanji in
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
