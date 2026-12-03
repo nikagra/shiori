@@ -9,10 +9,15 @@ import { KanaInput, SpeakButton } from './ui';
 // One kanji test question (shared/kanjiTest.ts), as the N4 test asks it:
 // read a word in kanji (typed and checked, naming the detail you missed),
 // write it on paper from its reading, pick its spelling among look-alikes,
-// or recall a kanji's meaning. After the answer, the kanji with their
-// meanings and readings, without links: leaving would end the practice.
+// or recall a kanji's meaning. After the answer, every kanji in the word
+// with its meanings and readings, the asked ones set apart and the test
+// ones with their lesson (Mikita, 3 Dec: a word's other kanji are often on
+// the test too), without links: leaving would end the practice.
 
-export function KanjiQuestion({ question, onAnswer }: { question: Question; onAnswer: (right: boolean) => void }) {
+/** Where a test kanji is: its lesson, and whether it's for later. */
+export type TestKanjiPlace = ReadonlyMap<string, { lesson: number; later: boolean }>;
+
+export function KanjiQuestion({ question, test, onAnswer }: { question: Question; test: TestKanjiPlace; onAnswer: (right: boolean) => void }) {
   const [result, setResult] = useState<{ right: boolean; note?: string } | null>(null);
   const [shown, setShown] = useState(false);
   const answer = (right: boolean, note?: string) => setResult({ right, note });
@@ -37,9 +42,13 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
       Show answer
     </button>
   );
-  // Every kanji in the word, not only the ones asked about: the others are anchors (and often on the test too).
-  const answerKanji = question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji;
-  const kanjiAfter = (result || shown) && <KanjiStrip text={answerKanji} linked={false} label="Kanji in the answer" />;
+  // Every kanji in the word, not only the ones asked about (set apart): the others are anchors, and often on the test too.
+  const strip = (text: string, label = 'Kanji in the answer', extra: Record<string, string> = {}) => {
+    const notes: Record<string, string> = {};
+    for (const [literal, place] of test) notes[literal] = `Test L${place.lesson}${place.later ? ', later' : ''}`;
+    return <KanjiStrip text={text} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
+  };
+  const kanjiAfter = (result || shown) && strip(question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji);
 
   if (question.kind === 'meaning') {
     return (
@@ -130,6 +139,8 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
 
   // Look-alikes: one spelling is the word, the others swap a kanji for one drawn with the same parts.
   const picked = result?.note;
+  // The look-alike kanji in a wrong pick (the rest of the spelling is the word's).
+  const pickedOnly = picked ? [...picked].filter((c) => !word.kanji.includes(c)) : [];
   return (
     <article className="card flash stack" data-testid="kanji-question" data-kind="lookalike">
       <p className="muted small">Which is the right kanji?</p>
@@ -153,9 +164,7 @@ export function KanjiQuestion({ question, onAnswer }: { question: Question; onAn
           <p className={`result ${result.right ? 'result--right' : 'result--wrong'}`} data-testid="kanji-result">
             {result.right ? 'Correct' : `It’s ${word.kanji}`}
           </p>
-          {!result.right && picked && (
-            <KanjiStrip text={word.kanji + [...picked].filter((c) => !word.kanji.includes(c)).join('')} linked={false} label="The kanji, and the look-alike you picked" />
-          )}
+          {!result.right && strip(word.kanji + pickedOnly.join(''), 'Kanji in the answer and your pick', Object.fromEntries(pickedOnly.map((c) => [c, 'Your pick'])))}
           {result.right && kanjiAfter}
           {next}
         </>

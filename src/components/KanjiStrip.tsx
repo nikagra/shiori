@@ -51,12 +51,18 @@ export function KanjiStrip({
   text,
   linked = true,
   label = 'Kanji',
+  notes,
+  marked,
 }: {
   /** A word's written form, or any text: its kanji are shown, each once. */
   text: string | null;
   /** Whether each kanji opens its page. */
   linked?: boolean;
   label?: string;
+  /** A word or two beside a kanji ("Test L3"). */
+  notes?: Record<string, string>;
+  /** Kanji to set apart (the ones a question asks about). */
+  marked?: readonly string[];
 }) {
   const kanji = useKanji(text);
   if (kanji.length === 0) return null;
@@ -77,16 +83,18 @@ export function KanjiStrip({
                   </span>
                 </span>
               )}
+              {notes?.[literal] && <span className="kanji-strip__note">{notes[literal]}</span>}
             </>
           );
+          const className = `kanji-strip__item${marked?.includes(literal) ? ' is-marked' : ''}`;
           return (
             <li key={literal}>
               {linked ? (
-                <a className="kanji-strip__item" href={kanjiHref(literal)} aria-label={`Kanji ${literal}${entry ? `: ${kanjiMeanings(entry)}` : ''}`}>
+                <a className={className} href={kanjiHref(literal)} aria-label={`Kanji ${literal}${entry ? `: ${kanjiMeanings(entry)}` : ''}`}>
                   {body}
                 </a>
               ) : (
-                <span className="kanji-strip__item">{body}</span>
+                <span className={className}>{body}</span>
               )}
             </li>
           );

@@ -1212,6 +1212,23 @@ a.kanji-strip__item:hover {
   border-color: var(--accent);
 }
 
+.kanji-strip__list > li {
+  min-width: 0;
+}
+
+.kanji-strip__item.is-marked {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.kanji-strip__note {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
 .kanji-strip__char {
   font-family: var(--font-jp);
   font-size: 1.8rem;
@@ -1222,6 +1239,7 @@ a.kanji-strip__item:hover {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  text-align: left;
 }
 
 .kanji-strip__meaning,

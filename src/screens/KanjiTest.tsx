@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type ListSummary } from '../api';
-import { KanjiQuestion } from '../components/KanjiQuestion';
+import { KanjiQuestion, type TestKanjiPlace } from '../components/KanjiQuestion';
 import { Notice, plural, Progress } from '../components/ui';
 import { kanjiHref } from '../nav';
 import { retryAt } from '../../shared/pageSession';
@@ -44,6 +44,7 @@ export function KanjiTest() {
     return (
       <KanjiSession
         questions={session}
+        test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: l.lesson, later: k.later }] as const)))}
         onEnd={(again) => {
           setSession(again.length ? orderQuestions(again, 'shuffled', {}, Math.random) : null);
           if (!again.length) load();
@@ -196,7 +197,7 @@ export function KanjiTest() {
  * it's right; only the first answer counts. At the end, what was missed, by
  * kanji, to go through again.
  */
-function KanjiSession({ questions, onEnd }: { questions: Question[]; onEnd: (again: Question[]) => void }) {
+function KanjiSession({ questions, test, onEnd }: { questions: Question[]; test: TestKanjiPlace; onEnd: (again: Question[]) => void }) {
   const [queue, setQueue] = useState(questions.map((q) => ({ q, retry: false })));
   const [index, setIndex] = useState(0);
   const [missed, setMissed] = useState<Question[]>([]);
@@ -254,6 +255,7 @@ function KanjiSession({ questions, onEnd }: { questions: Question[]; onEnd: (aga
       <KanjiQuestion
         key={`${index}:${q.key}`}
         question={q}
+        test={test}
         onAnswer={(right) => {
           if (!retry) {
             if (!right) setMissed((m) => [...m, q]);

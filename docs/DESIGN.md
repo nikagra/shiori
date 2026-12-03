@@ -296,6 +296,11 @@ FSRS (kanji cards come after the test).
   `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a
   **Meaning** question (self-checked). Since readings are only asked
   through your words, readings you don't need stay out.
+- **After an answer**, every kanji in the word shows with its meanings and
+  readings (`KanjiStrip`, no links), not only the one asked: the asked ones
+  are outlined, and each test kanji says its lesson ("Test L2", ", later"),
+  since a word's other kanji are often on the test too (Mikita, 3 Dec). A
+  missed look-alike adds the kanji you picked ("Your pick").
 - **A go**: the kinds you pick, shuffled or **weakest first** (most misses
   over rights). A miss comes back after five others until it's right
   (`retryAt`, as in review); only the first answer counts, kept per
