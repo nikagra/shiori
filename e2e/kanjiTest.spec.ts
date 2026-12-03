@@ -95,6 +95,30 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
 });
 
+test("after an answer, every kanji in the word shows, with the test's lesson", async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/import', { data: { text: '夜明け/よあけ - dawn', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  // Only lesson 10 (夜): 明 is on the test too, in lesson 2.
+  await pickLessons(page, [10]);
+  await pickKinds(page, ['Reading']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const question = page.getByTestId('kanji-question');
+  await page.getByLabel('Answer in kana').fill('yoake');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByTestId('kanji-result')).toHaveText('Correct');
+  const items = question.getByRole('region', { name: 'Kanji in the answer' }).locator('.kanji-strip__item');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('夜');
+  await expect(items.nth(0)).toContainText('Test L10');
+  await expect(items.nth(0)).toHaveClass(/is-marked/);
+  await expect(items.nth(1)).toContainText('明');
+  await expect(items.nth(1)).toContainText('Test L2');
+  await expect(items.nth(1)).not.toHaveClass(/is-marked/);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '125-kanji-answer-all-kanji');
+});
+
 test('look-alikes, writing and meanings', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
   await page.goto('/#/kanji-test');
@@ -109,7 +133,9 @@ test('look-alikes, writing and meanings', async ({ page, request }, testInfo) =>
   await expect(choices).toHaveCount(2);
   await choices.filter({ hasText: '校' }).click();
   await expect(page.getByTestId('kanji-result')).toHaveText('It’s 夜');
-  await expect(question.getByRole('region', { name: 'The two kanji' })).toContainText('night');
+  const answer = question.getByRole('region', { name: 'Kanji in the answer and your pick' });
+  await expect(answer).toContainText('night');
+  await expect(answer.locator('.kanji-strip__item').filter({ hasText: '校' })).toContainText('Your pick');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '123-kanji-lookalike-miss');
   await page.getByRole('button', { name: 'Next' }).click();
