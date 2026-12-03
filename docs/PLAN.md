@@ -287,6 +287,17 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      kanji page and after a Writing question.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
+9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji
+   up without leaving what you're doing. Today the Dictionary is a tab,
+   and going there ends a review, a page drill or kanji practice. Instead,
+   a dictionary button on every screen opens it over the current one (a
+   sheet on the iPhone, a side panel on the laptop), with search, entries
+   and kanji pages inside it; closing it returns to the same card with
+   nothing lost. Open: whether "Add to list" works from the sheet in the
+   middle of a review (probably yes, as it doesn't touch the session), and
+   whether links inside it (a word in its list) are off there, as the
+   kanji strip's are in review.
+
 ### v0.3: deeper word knowledge
 
 - **Sentences per word** (Mikita, 25 Oct): a word → sentences table
