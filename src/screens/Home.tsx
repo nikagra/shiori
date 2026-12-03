@@ -3,6 +3,7 @@ import { api, type Stats } from '../api';
 import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
+import { KanjiTestCard } from '../components/KanjiTestCard';
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -55,6 +56,8 @@ export function Home() {
           <span className="tile__label">imported, to check</span>
         </a>
       </section>
+
+      <KanjiTestCard onlyBeforeTest />
 
       <a href="#/dict" className="button button--wide">
         Add a word from the dictionary

@@ -23,6 +23,7 @@ import type { WordState as WordStatus } from '../shared/wordSearch';
 import { DEFAULT_PREFS, HINTS_TO_LEARNING, isKanji, isKanjiCharacter, knownKanjiSet, markLearning, uniqueKanji, type FuriganaPrefs, type Ruby } from '../shared/furigana';
 import { DEFAULT_STUDY, MAX_HOOK, NEW_WORDS_RANGE, type GradeIntervals, type StudyPrefs } from '../shared/study';
 import { dictInfo, entryCoreMeaning, pairs, posLabel, senseStrings, sensesFor, type DictEntry, type WordDictInfo } from '../shared/dictionary';
+import { isQuestionKey, type KanjiTestSettings, type QuestionStats } from '../shared/kanjiTest';
 
 export type { WordState as WordStatus } from '../shared/wordSearch';
 
@@ -1688,6 +1689,97 @@ export async function setKanjiHook(db: D1Database, literal: string, hook: unknow
     .bind(literal, text || null, iso(now), iso(now))
     .run();
   return text || null;
+}
+
+// ---------------------------------------------------------------- kanji test
+
+/** The list kanji questions come from when none is chosen. */
+const DEFAULT_TEST_LIST = /kanji/i;
+
+export async function kanjiTestSettings(db: D1Database): Promise<KanjiTestSettings> {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = 'kanji_test'").first<{ value: string }>();
+  const saved = row ? (JSON.parse(row.value) as Partial<KanjiTestSettings>) : {};
+  let listId = saved.listId ?? null;
+  if (listId === null) {
+    const lists = await db.prepare('SELECT id, name FROM lists ORDER BY id').all<{ id: number; name: string }>();
+    listId = lists.results.find((l) => DEFAULT_TEST_LIST.test(l.name))?.id ?? null;
+  }
+  return { listId, date: saved.date ?? null };
+}
+
+/** Changes the list or the date you send; the other stays. */
+export async function setKanjiTestSettings(db: D1Database, input: Partial<Record<keyof KanjiTestSettings, unknown>> | null, now: Date): Promise<KanjiTestSettings> {
+  if (input === null || typeof input !== 'object' || (input.listId === undefined && input.date === undefined)) throw new AppError(400, 'send listId or date');
+  const settings = await kanjiTestSettings(db);
+  if (input.listId !== undefined) {
+    if (typeof input.listId !== 'number') throw new AppError(400, 'listId must be a list id');
+    await getListRow(db, input.listId);
+    settings.listId = input.listId;
+  }
+  if (input.date !== undefined) {
+    if (input.date !== null && (typeof input.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))) {
+      throw new AppError(400, 'date must be like 2026-12-16');
+    }
+    settings.date = input.date;
+  }
+  await db
+    .prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+    .bind(JSON.stringify(settings), iso(now))
+    .run();
+  return settings;
+}
+
+/** The test kanji you put off for later. */
+export async function laterKanji(db: D1Database): Promise<string[]> {
+  const rows = await db.prepare('SELECT literal FROM kanji WHERE later = 1 ORDER BY literal').all<{ literal: string }>();
+  return rows.results.map((r) => r.literal);
+}
+
+/** Puts kanji off for later, or back to now. */
+export async function setKanjiLater(db: D1Database, literals: unknown, later: unknown, now: Date): Promise<string[]> {
+  if (!Array.isArray(literals) || literals.length === 0 || literals.length > 200) throw new AppError(400, 'kanji must list 1–200 kanji');
+  if (typeof later !== 'boolean') throw new AppError(400, 'later must be true or false');
+  const chars = literals.map((l) => kanjiParam(typeof l === 'string' ? l : undefined));
+  await db.batch(
+    chars.map((c) =>
+      db
+        .prepare(
+          `INSERT INTO kanji (literal, later, created_at, updated_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT (literal) DO UPDATE SET later = excluded.later, updated_at = excluded.updated_at`,
+        )
+        .bind(c, later ? 1 : 0, iso(now), iso(now)),
+    ),
+  );
+  return laterKanji(db);
+}
+
+/** Your words in `listId` written with kanji (not the ones you ignored), in list order. */
+export async function kanjiTestWords(db: D1Database, listId: number | null): Promise<Word[]> {
+  if (listId === null) return [];
+  const rows = await db
+    .prepare("SELECT * FROM words WHERE list_id = ? AND kanji IS NOT NULL AND kanji != '' AND status != 'ignored' ORDER BY source_order")
+    .bind(listId)
+    .all<WordRow>();
+  return rows.results.map(toWord);
+}
+
+/** Each practice question's misses and rights. */
+export async function kanjiPracticeStats(db: D1Database): Promise<QuestionStats> {
+  const rows = await db.prepare('SELECT question, misses, rights FROM kanji_practice').all<{ question: string; misses: number; rights: number }>();
+  return Object.fromEntries(rows.results.map((r) => [r.question, { misses: r.misses, rights: r.rights }]));
+}
+
+/** Counts an answer to a practice question. */
+export async function recordKanjiAnswer(db: D1Database, question: unknown, right: unknown, now: Date): Promise<void> {
+  if (!isQuestionKey(question)) throw new AppError(400, 'question must be a question key');
+  if (typeof right !== 'boolean') throw new AppError(400, 'right must be true or false');
+  await db
+    .prepare(
+      `INSERT INTO kanji_practice (question, misses, rights, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (question) DO UPDATE SET misses = misses + excluded.misses, rights = rights + excluded.rights, updated_at = excluded.updated_at`,
+    )
+    .bind(question, right ? 0 : 1, right ? 1 : 0, iso(now))
+    .run();
 }
 
 // ---------------------------------------------------------------- backup

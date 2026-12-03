@@ -19,6 +19,7 @@ import { headPair, kanjiQuery } from '../shared/dictionary';
 import { parseRenshuuExport } from '../shared/renshuu';
 import * as repo from '../worker/db';
 import { kanjiEntries, wordsStartingWith } from '../worker/dict';
+import { kanjiTestData } from '../worker/kanjiTest';
 import { createDictDb, createTestDb } from './d1';
 
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8'));
@@ -185,5 +186,68 @@ describe('your words and kanji', () => {
     expect(repo.kanjiParam('構')).toBe('構');
     expect(repo.kanjiParam('亻')).toBe('亻');
     for (const bad of [undefined, '', 'か', '構う', 'a', '々', 'ヶ']) expect(() => repo.kanjiParam(bad)).toThrow('not a kanji');
+  });
+});
+
+describe('kanji test practice', () => {
+  let db: D1Database;
+  beforeEach(() => {
+    db = createTestDb();
+  });
+
+  it('takes its words from the kanji vocab list, and keeps the list and test date you choose', async () => {
+    expect(await repo.kanjiTestSettings(db)).toEqual({ listId: null, date: null });
+    const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
+    expect(await repo.kanjiTestSettings(db)).toEqual({ listId: vocab.id, date: null });
+    expect(await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).toEqual({ listId: vocab.id, date: '2026-12-16' });
+    expect(await repo.setKanjiTestSettings(db, { listId: 1 }, now)).toEqual({ listId: 1, date: '2026-12-16' });
+    await expect(repo.setKanjiTestSettings(db, { date: '16 Dec' }, now)).rejects.toThrow('date must be like');
+    await expect(repo.setKanjiTestSettings(db, { listId: 999 }, now)).rejects.toThrow('not found');
+    await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send listId or date');
+  });
+
+  it('asks about your words written with kanji, not the ones you ignored', async () => {
+    const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
+    await repo.importWords(db, parseRenshuuExport('住所/じゅうしょ - address\nすむ - to live\n遠い/とおい - far').words, vocab.id, now);
+    const far = (await repo.listWords(db, vocab.id)).find((w) => w.kana === 'とおい')!;
+    expect((await repo.kanjiTestWords(db, vocab.id)).map((w) => w.kanji)).toEqual(['住所', '遠い']);
+    await db.prepare("UPDATE words SET status = 'ignored' WHERE id = ?").bind(far.id).run();
+    expect((await repo.kanjiTestWords(db, vocab.id)).map((w) => w.kanji)).toEqual(['住所']);
+    expect(await repo.kanjiTestWords(db, null)).toEqual([]);
+  });
+
+  it('puts kanji off for later, keeping their hooks', async () => {
+    await repo.setKanjiHook(db, '遠', 'a long road', now);
+    expect(await repo.setKanjiLater(db, ['遠', '近'], true, now)).toEqual(['近', '遠']);
+    expect(await repo.setKanjiLater(db, ['近'], false, now)).toEqual(['遠']);
+    expect(await repo.kanjiHook(db, '遠')).toBe('a long road');
+    await expect(repo.setKanjiLater(db, ['か'], true, now)).rejects.toThrow('not a kanji');
+    await expect(repo.setKanjiLater(db, [], true, now)).rejects.toThrow('1–200 kanji');
+    await expect(repo.setKanjiLater(db, ['遠'], 'yes', now)).rejects.toThrow('later must be');
+  });
+
+  it('counts misses and rights per question', async () => {
+    await repo.recordKanjiAnswer(db, 'reading:1', false, now);
+    await repo.recordKanjiAnswer(db, 'reading:1', true, now);
+    await repo.recordKanjiAnswer(db, 'meaning:遠', false, now);
+    expect(await repo.kanjiPracticeStats(db)).toEqual({ 'reading:1': { misses: 1, rights: 1 }, 'meaning:遠': { misses: 1, rights: 0 } });
+    await expect(repo.recordKanjiAnswer(db, 'drop table', true, now)).rejects.toThrow('question key');
+    await expect(repo.recordKanjiAnswer(db, 'reading:1', 1, now)).rejects.toThrow('right must be');
+  });
+
+  it('gathers the lessons, look-alikes and your words for the screen', async () => {
+    const vocab = await repo.createList(db, 'Kanji', now);
+    await repo.importWords(db, parseRenshuuExport('夜/よる - night\n猫/ねこ - cat').words, vocab.id, now);
+    await repo.setKanjiLater(db, ['朝'], true, now);
+    const data = await kanjiTestData(db, createDictDb());
+    expect(data.lessons).toHaveLength(20);
+    const l10 = data.lessons.find((l) => l.lesson === 10)!;
+    const yoru = l10.kanji.find((k) => k.literal === '夜')!;
+    expect(yoru.meanings).toEqual(['night', 'evening']);
+    expect(yoru.readings).toContain('よる');
+    expect(l10.kanji.find((k) => k.literal === '朝')!.later).toBe(true);
+    // The sample dictionary has few kanji: 校 shares 亠 with 夜.
+    expect(yoru.similar).toEqual(['校']);
+    expect(data.words.map((w) => w.kanji)).toEqual(['夜', '猫']);
   });
 });

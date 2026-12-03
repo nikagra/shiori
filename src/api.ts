@@ -5,6 +5,7 @@ import type { FuriganaPrefs, Ruby } from '../shared/furigana';
 import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
+import type { KanjiTestData, KanjiTestSettings } from '../shared/kanjiTest';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -250,6 +251,11 @@ export const api = {
   kanjiIn: (text: string) => call<KanjiEntry[]>('GET', `/kanji?c=${encodeURIComponent(text)}`),
   kanjiPage: (literal: string) => call<KanjiPageData>('GET', `/kanji/${encodeURIComponent(literal)}`),
   setKanjiHook: (literal: string, hook: string | null) => call<{ hook: string | null }>('PUT', `/kanji/${encodeURIComponent(literal)}/hook`, { hook }),
+  kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
+  kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
+  setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),
+  setKanjiLater: (kanji: string[], later: boolean) => call<{ later: string[] }>('PUT', '/kanji-test/later', { kanji, later }),
+  kanjiAnswer: (question: string, right: boolean) => call<{ ok: true }>('POST', '/kanji-test/answer', { question, right }),
   /** Looks up the next batch of your words with no entry yet. */
   dictLookUp: () => call<{ looked: number; matched: number; remaining: number }>('POST', '/dict/look-up'),
   addFromDict: (listId: number, word: { dictSeq: number; kanji: string | null; kana: string; coreMeaning?: string }) =>

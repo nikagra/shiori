@@ -1,0 +1,145 @@
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expectNoHorizontalScroll, resetDb, shot } from './helpers';
+
+// Kanji test practice (#/kanji-test). The end-to-end dictionary has only a
+// few kanji (日 本 学 明 物 校 構 食 夜); of the test kanji, 明 (L2), 夜 (L10)
+// and 物 (L16) have entries.
+
+test.beforeEach(async ({ request }) => {
+  await resetDb(request);
+});
+
+/** A kanji vocab list with 明るい and 夜, as the class's would be. */
+async function kanjiVocab(request: APIRequestContext) {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  const text = '明るい/あかるい - bright\n夜/よる - night\nねこ - cat';
+  expect((await request.post('/api/import', { data: { text, list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+}
+
+/** Only these lessons picked for practice. */
+async function pickLessons(page: Page, lessons: number[]) {
+  const toggle = page.getByRole('button', { name: /^Pick (all|none)$/ });
+  if ((await toggle.innerText()) === 'Pick all') await toggle.click();
+  await page.getByRole('button', { name: 'Pick none' }).click();
+  for (const n of lessons) await page.getByTestId('kanji-lesson').nth(n - 1).getByRole('checkbox').check();
+}
+
+/** Only these kinds of question. */
+async function pickKinds(page: Page, kinds: string[]) {
+  for (const kind of ['Reading', 'Writing', 'Look-alikes', 'Meaning']) {
+    const chip = page.getByRole('button', { name: kind, exact: true });
+    if ((await chip.getAttribute('aria-pressed')) === 'true' !== kinds.includes(kind)) await chip.click();
+  }
+}
+
+test('the lessons, kanji for later, and reading practice that names the detail you missed', async ({ page, request }, testInfo) => {
+  await kanjiVocab(request);
+  await page.goto('/#/practise');
+  await page.getByTestId('kanji-test-card').getByRole('link', { name: 'Practise kanji' }).click();
+  await expect(page).toHaveURL(/#\/kanji-test$/);
+  await expect(page.getByTestId('kanji-lesson')).toHaveCount(20);
+  await expect(page.getByLabel('Words from')).toHaveValue(/\d+/);
+  await expect(page.getByText('2 words in Sakura Kanji Vocab written with kanji.')).toBeVisible();
+
+  // The test date counts down, here and on Home.
+  const date = new Date();
+  date.setDate(date.getDate() + 13);
+  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  await page.getByLabel('Test date').fill(iso);
+  await expect(page.getByTestId('test-countdown')).toHaveText('Test in 13 days');
+
+  // Lessons 2 and 10: 明るい and 夜 are asked, with every kanji's meaning.
+  await pickLessons(page, [2, 10]);
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('25 questions on 20 kanji, from 2 words.');
+  // 夜 for later: no questions about it, nor about 夜 the word.
+  await page.getByRole('button', { name: /^夜: night, evening, now$/ }).click();
+  await expect(page.getByRole('button', { name: /^夜: night, evening, later$/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('21 questions on 19 kanji, from 1 word.');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '120-kanji-test');
+
+  // Still later after a reload: it's kept.
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^夜: night, evening, later$/ })).toBeVisible();
+
+  await pickLessons(page, [2]);
+  await pickKinds(page, ['Reading']);
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('1 question on 10 kanji, from 1 word.');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const question = page.getByTestId('kanji-question');
+  await expect(question).toHaveAttribute('data-kind', 'reading');
+  await expect(question).toContainText('明るい');
+  await page.getByLabel('Answer in kana').fill('あがるい');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByTestId('kanji-result')).toHaveText('You typed “あがるい”. Look at the dakuten (か or が, は or ば or ぱ).');
+  await expect(question.getByTestId('kanji-strip')).toContainText('bright');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '121-kanji-reading-miss');
+  await page.getByRole('button', { name: 'Next' }).click();
+
+  // The miss comes back until it's right.
+  await expect(page.getByText('Reading · again')).toBeVisible();
+  await page.getByLabel('Answer in kana').fill('akarui');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByTestId('kanji-result')).toHaveText('Correct');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Done. You missed 1 question the first time.')).toBeVisible();
+  await expect(page.getByTestId('missed-kanji').getByRole('link')).toHaveText(['明']);
+  await shot(page, testInfo, '122-kanji-test-done');
+
+  // Weakest first knows about the miss: it was saved.
+  const stats = (await (await request.get('/api/kanji-test')).json()) as { stats: Record<string, { misses: number }> };
+  expect(Object.values(stats.stats)).toEqual([{ misses: 1, rights: 0 }]);
+
+  await page.goto('/#/');
+  await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
+});
+
+test('look-alikes, writing and meanings', async ({ page, request }, testInfo) => {
+  await kanjiVocab(request);
+  await page.goto('/#/kanji-test');
+  await pickLessons(page, [10]);
+  await pickKinds(page, ['Look-alikes']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const question = page.getByTestId('kanji-question');
+  await expect(question).toHaveAttribute('data-kind', 'lookalike');
+  await expect(question).toContainText('よる');
+  // The sample dictionary's only kanji sharing a part with 夜 is 校 (亠).
+  const choices = question.getByRole('group', { name: 'Spellings' }).getByRole('button');
+  await expect(choices).toHaveCount(2);
+  await choices.filter({ hasText: '校' }).click();
+  await expect(page.getByTestId('kanji-result')).toHaveText('It’s 夜');
+  await expect(question.getByRole('region', { name: 'The two kanji' })).toContainText('night');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '123-kanji-lookalike-miss');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await choices.filter({ hasText: '夜' }).click();
+  await expect(page.getByTestId('kanji-result')).toHaveText('Correct');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+
+  // Writing: the reading, then the kanji to check your paper against.
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(question).toHaveAttribute('data-kind', 'writing');
+  await expect(question).not.toContainText('夜');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(question.locator('.kanji-question__word')).toHaveText('夜');
+  await page.getByRole('button', { name: 'Knew it' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+
+  // Meaning: a kanji alone, then its meanings and readings.
+  await pickLessons(page, [16]);
+  await pickKinds(page, ['Meaning']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(question).toHaveAttribute('data-kind', 'meaning');
+  for (let i = 0; i < 10; i++) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    if ((await question.locator('.kanji-question__kanji').innerText()) === '物') {
+      await expect(question.getByTestId('kanji-strip')).toContainText('thing');
+      await shot(page, testInfo, '124-kanji-meaning');
+    }
+    await page.getByRole('button', { name: 'Knew it' }).click();
+  }
+  await expect(page.getByText('Done, all 10 questions right the first time.')).toBeVisible();
+});

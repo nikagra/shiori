@@ -272,12 +272,12 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
 8. **Kanji for the N4 test** (Mikita, 2 Dec; test on about 16 Dec;
    [kanji plan](https://claude.ai/artifact/TMYgh5UJDi79NaRoWZq7oS)):
    - ~~Phase 1: kanji pages and links.~~ Done (3 Dec).
-   - Phase 2 (by 8 Dec): test practice from your words, as the test asks
-     (the class's N4 L1–20 matome sheets): type a word's reading, write its
-     kanji on paper, pick the right kanji among look-alikes, recall a
-     kanji's meaning. A test set of about 200 kanji by lesson (Mikita
-     prepares the list), each Now or Later; questions come from the words
-     in Sakura Kanji Vocab that use a Now kanji. Nothing goes to FSRS.
+   - ~~Phase 2: test practice.~~ Done (3 Dec): `#/kanji-test` with the
+     class's 200 kanji by lesson, each Now or Later, and Reading (typed,
+     naming the trap), Writing (on paper), Look-alikes and Meaning
+     questions from the words in Sakura Kanji Vocab. Nothing goes to FSRS.
+     Next: Mikita uses it until the test, and imports the rest of the
+     class kanji vocab into that list.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 ### v0.3: deeper word knowledge

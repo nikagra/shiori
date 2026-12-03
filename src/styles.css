@@ -1292,3 +1292,137 @@ a.kanji-strip__item:hover {
   font-size: 1.1rem;
   margin-right: 8px;
 }
+
+/* Kanji test practice (#/kanji-test) */
+.kanji-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanji-lesson {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.kanji-lesson__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.kanji-lesson__kanji,
+.kanji-missed {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+
+@media (min-width: 560px) {
+  .kanji-lesson__kanji,
+  .kanji-missed {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.plain-fieldset legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.kanji-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-family: var(--font-jp);
+  font-size: 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.kanji-chip.is-later {
+  color: var(--ink-soft);
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.kanji-question__word,
+.kanji-question__kanji {
+  font-family: var(--font-jp);
+  font-size: 3rem;
+  line-height: 1.15;
+  margin: 0;
+  text-align: center;
+}
+
+.kanji-question__kanji {
+  font-size: 4.5rem;
+}
+
+.kanji-question__kana {
+  font-family: var(--font-jp);
+  font-size: 1.6rem;
+  margin: 0;
+  text-align: center;
+}
+
+.kanji-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.kanji-choice {
+  appearance: none;
+  min-height: 64px;
+  font: inherit;
+  font-family: var(--font-jp);
+  font-size: 1.8rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.kanji-choice.is-right {
+  border-color: var(--good);
+  color: var(--good);
+  border-width: 2px;
+}
+
+.kanji-choice.is-wrong {
+  border-color: var(--again);
+  color: var(--again);
+  border-width: 2px;
+}

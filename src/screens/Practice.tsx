@@ -3,6 +3,7 @@ import { api, type MissedWord, type PageDetail, type PageSummary } from '../api'
 import { inReview } from '../../shared/study';
 import { LeechLinks } from '../components/Leeches';
 import { ReviewFirst } from '../components/ReviewFirst';
+import { KanjiTestCard } from '../components/KanjiTestCard';
 import { Notice, plural } from '../components/ui';
 import { navigate } from '../nav';
 import { startDrill, type DrillState } from '../../shared/pageSession';
@@ -55,6 +56,7 @@ function PracticePicker() {
         Pick learned pages to go through again, shuffled, both directions mixed. It isn't counted: review and its schedule stay as they are.
       </p>
       <ReviewFirst />
+      <KanjiTestCard />
       {missed > 0 && (
         <section className="card stack stack--tight" aria-label="Today's misses">
           <p data-testid="missed-today">

@@ -6,6 +6,7 @@ import { kanjiCharacters } from '../shared/furigana';
 import { KANJI_PER_LOOKUP } from '../shared/kanjiEntry';
 import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
+import { kanjiTestData } from './kanjiTest';
 import { dictStatus, entryBySeq, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
@@ -243,6 +244,24 @@ app.put('/kanji/:literal/hook', async (c) => {
   const literal = db.kanjiParam(c.req.param('literal'));
   const body = await c.req.json<{ hook?: unknown }>();
   return c.json({ hook: await db.setKanjiHook(c.env.DB, literal, body.hook ?? null, new Date()) });
+});
+
+// Kanji test practice: the lessons, your words that ask about them, and how each question went.
+app.get('/kanji-test', async (c) => c.json(await kanjiTestData(c.env.DB, c.env.DICT)));
+
+app.get('/kanji-test/settings', async (c) => c.json(await db.kanjiTestSettings(c.env.DB)));
+
+app.put('/kanji-test/settings', async (c) => c.json(await db.setKanjiTestSettings(c.env.DB, await c.req.json(), new Date())));
+
+app.put('/kanji-test/later', async (c) => {
+  const body = await c.req.json<{ kanji?: unknown; later?: unknown }>();
+  return c.json({ later: await db.setKanjiLater(c.env.DB, body.kanji, body.later, new Date()) });
+});
+
+app.post('/kanji-test/answer', async (c) => {
+  const body = await c.req.json<{ question?: unknown; right?: unknown }>();
+  await db.recordKanjiAnswer(c.env.DB, body.question, body.right, new Date());
+  return c.json({ ok: true });
 });
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));

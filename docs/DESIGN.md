@@ -262,6 +262,38 @@ word is written with, so nothing has to be kept in sync.
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
   the kanji.
 
+### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
+
+Practice for the class's N4 kanji test (about 16 Dec 2026), the way it
+asks: part 1 gives a word in kanji and asks its reading, part 2 gives the
+reading and asks for the kanji, and the class practises picking the right
+kanji among look-alikes. It sits beside review, not in it: nothing goes to
+FSRS (kanji cards come after the test).
+
+- **The test set** is the class's 200 kanji, ten a lesson over twenty
+  lessons (`KANJI_LESSONS`, from Mikita's handouts). Each kanji is Now or
+  Later (tap it; `kanji.later`); a whole lesson can be put off at once.
+- **Questions come from your words**: the list picked under "Words from"
+  (by default the first list with "kanji" in its name, Sakura Kanji Vocab),
+  its words written with a Now kanji of the lessons you pick. Each such
+  word gives a **Reading** question (typed and checked like review; a miss
+  names the detail the test's wrong choices turn on: dakuten, small っ,
+  small ゃゅょ, a long vowel, `readingTraps`), a **Writing** question (the
+  reading and meaning; write on paper, Show answer, mark yourself) and a
+  **Look-alikes** question (four spellings: the word, and the word with one
+  of its test kanji swapped for a kanji sharing the most parts with it,
+  `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a
+  **Meaning** question (self-checked). Since readings are only asked
+  through your words, readings you don't need stay out.
+- **A go**: the kinds you pick, shuffled or **weakest first** (most misses
+  over rights). A miss comes back after five others until it's right
+  (`retryAt`, as in review); only the first answer counts, kept per
+  question in `kanji_practice` on the server. The end lists the missed
+  kanji (each opens its page) with **Practise the missed ones**.
+- **Ways in**: a Kanji test card on Practise, and on Home while a test date
+  is set and not past ("Test in 13 days"). The date and list are settings
+  (`kanji_test`).
+
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
 - A new page takes 10, 12 or 15 words (`PAGE_SIZES`), all from one list
@@ -644,7 +676,10 @@ again (its deletes come first), or rewind with Time Travel.
 - `settings`: key-value pairs for settings that describe the learner
   (`furigana`, and `study` for new words a day).
 - `kanji_hints`: one row per furigana peek, per kanji.
-- `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji above).
+- `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji
+  above), and `later` for a test kanji put off (Kanji test practice).
+- `kanji_practice`: per test question (`reading:12`, `meaning:構`), its
+  misses and rights.
 
 ## Development and testing
 

@@ -38,6 +38,14 @@ export interface DrillState {
 /** Other cards before a missed step comes back. */
 export const MISS_GAP = 5;
 
+/**
+ * Where a card missed at `index` comes back in review or test practice:
+ * after MISS_GAP other cards, or at the end if fewer are left. Unlike the
+ * page drill (at least MISS_GAP away, among a fixed set), it stays soon: the
+ * session may end any time.
+ */
+export const retryAt = (index: number, length: number) => Math.min(index + 1 + MISS_GAP, length);
+
 export const stepKey = (s: Pick<DrillStep, 'wordId' | 'direction'>) => `${s.wordId}:${s.direction}`;
 
 export type Random = () => number;

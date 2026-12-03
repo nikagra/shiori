@@ -173,11 +173,13 @@ export async function kanjiEntries(dict: D1Database, literals: string[]): Promis
   const wanted = [...new Set(literals)];
   if (wanted.length === 0) return [];
   try {
-    const rows = await dict
-      .prepare(`SELECT data FROM kanji WHERE literal IN (${wanted.map(() => '?').join(', ')})`)
-      .bind(...wanted)
-      .all<{ data: string }>();
-    const found = new Map(rows.results.map((r) => {
+    // D1 takes at most 100 bound values a query.
+    const batches = [];
+    for (let i = 0; i < wanted.length; i += 90) batches.push(wanted.slice(i, i + 90));
+    const results = await Promise.all(
+      batches.map((b) => dict.prepare(`SELECT data FROM kanji WHERE literal IN (${b.map(() => '?').join(', ')})`).bind(...b).all<{ data: string }>()),
+    );
+    const found = new Map(results.flatMap((rows) => rows.results).map((r) => {
       const k = JSON.parse(r.data) as KanjiEntry;
       return [k.literal, k];
     }));
