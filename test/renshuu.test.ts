@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseBasicLine, parseCustomLine, parseMastery, parseRenshuuExport } from '../shared/renshuu';
+import { coreMeaning } from '../shared/meaning';
 
 const fixture = (name: string) => readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
 
@@ -73,6 +74,15 @@ describe('Renshuu Basic export', () => {
 });
 
 describe('line parsers', () => {
+  it("keeps a semicolon in a gloss's brackets in its sense", () => {
+    const word = parseBasicLine('閉館/へいかん - closing (for the day; of a library, museum, cinema, etc.); closing down (of a library, museum, cinema, etc.)', 1);
+    expect(word).toMatchObject({
+      kanji: '閉館',
+      senses: ['closing (for the day; of a library, museum, cinema, etc.)', 'closing down (of a library, museum, cinema, etc.)'],
+    });
+    expect(coreMeaning('senses' in word ? word.senses : [])).toBe('closing (for the day; of a library, museum, cinema, etc.)');
+  });
+
   it('reports lines it cannot read instead of guessing', () => {
     expect(parseBasicLine('just some text', 3)).toMatchObject({ line: 3, reason: expect.any(String) });
     expect(parseCustomLine('かな 仮名 仮名/かな meaning noun', 4)).toMatchObject({ line: 4, reason: expect.stringContaining('mastery') });
