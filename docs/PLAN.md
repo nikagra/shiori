@@ -284,7 +284,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      こう #kanji in the Dictionary. Searching kanji by English meaning is
      still to come.
    - ~~Stroke order~~ (Mikita, 3 Dec): done (3 Dec) from KanjiVG, on the
-     kanji page and after a Writing question.
+     kanji page and after a Writing question, folded away until opened.
+   - ~~Drawing pad~~ (Mikita, 3 Dec): done (3 Dec), squares to write a
+     Writing question's kanji in with a finger.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji

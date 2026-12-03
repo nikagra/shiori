@@ -71,3 +71,24 @@ export function StrokeOrder({ literal, size = 'large' }: { literal: string; size
     </figure>
   );
 }
+
+/**
+ * Stroke order folded away until you open it (Mikita, 3 Dec: shown by
+ * default it gives the answer away and takes the screen). Each kanji is
+ * fetched and drawn when it opens.
+ */
+export function StrokeOrderDetails({ literals, size = 'large' }: { literals: readonly string[]; size?: 'large' | 'small' }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="more" onToggle={(e) => setOpen(e.currentTarget.open)} data-testid="stroke-order-details">
+      <summary>Stroke order</summary>
+      {open && (
+        <div className="stroke-order-row" role="group" aria-label="Stroke order">
+          {literals.map((c) => (
+            <StrokeOrder key={c} literal={c} size={size} />
+          ))}
+        </div>
+      )}
+    </details>
+  );
+}

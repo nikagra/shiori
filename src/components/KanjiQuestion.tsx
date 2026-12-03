@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
 import { readingTraps, TRAP_LABELS, writingPrompt, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
-import { StrokeOrder } from './StrokeOrder';
+import { StrokeOrderDetails } from './StrokeOrder';
+import { DrawingPad } from './DrawingPad';
 import { kanjiCharacters } from '../../shared/furigana';
 import { KanaInput, SpeakButton } from './ui';
 
@@ -117,9 +118,10 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   if (question.kind !== 'lookalike') {
     // The kanji to write are boxes under their reading; the word's other kanji are written out, so you know which to write.
     const prompt = writingPrompt(word, question.kanji);
+    const toWrite = prompt.filter((p) => p.blank).flatMap((p) => [...p.text]);
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="writing">
-        <p className="muted small">Write the boxed kanji on paper.</p>
+        <p className="muted small">Write the boxed kanji, below or on paper.</p>
         <p className="kanji-question__prompt" lang="ja" data-testid="writing-prompt" aria-label={prompt.map((p) => (p.blank ? `[${p.reading}]` : p.text)).join('')}>
           {prompt.map((p, i) =>
             p.reading === undefined ? (
@@ -133,14 +135,12 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
           )}
         </p>
         <p className="prompt-meaning">{word.coreMeaning}</p>
+        {/* Stays as you drew it after Show answer, to compare. */}
+        <DrawingPad count={toWrite.length} />
         {shown ? (
           <>
             {written}
-            <div className="stroke-order-row" role="group" aria-label="Stroke order">
-              {kanjiCharacters(word.kanji).map((c) => (
-                <StrokeOrder key={c} literal={c} size="small" />
-              ))}
-            </div>
+            <StrokeOrderDetails literals={kanjiCharacters(toWrite.join(''))} size="small" />
             {selfCheck}
           </>
         ) : (

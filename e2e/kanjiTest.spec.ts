@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { expectNoHorizontalScroll, resetDb, shot } from './helpers';
 
@@ -183,4 +185,46 @@ test('a Writing question boxes only the kanji asked about, and writes out the ot
   await expect(prompt.locator('rt')).toHaveText(['た', 'もの']);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '126-kanji-writing-prompt');
+});
+
+test('a Writing question has squares to draw the kanji in, kept after Show answer', async ({ page, request }, testInfo) => {
+  const svg = readFileSync(join(import.meta.dirname, '..', 'test', 'fixtures', 'kanjivg_05de5.svg'), 'utf8');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/import', { data: { text: '食べ物/たべもの - food', list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-test');
+  await pickLessons(page, [16]);
+  await pickKinds(page, ['Writing']);
+  await page.getByRole('button', { name: 'Start' }).click();
+  const pad = page.getByTestId('drawing-pad');
+  // One square: only 物 is to write.
+  const square = pad.getByRole('img', { name: /^Square 1 of 1/ });
+  await expect(square).toBeVisible();
+  const box = (await square.boundingBox())!;
+  const stroke = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + box.width * (from[0] + ((to[0] - from[0]) * i) / 5), box.y + box.height * (from[1] + ((to[1] - from[1]) * i) / 5));
+    await page.mouse.up();
+  };
+  await stroke([0.2, 0.3], [0.8, 0.3]);
+  await stroke([0.5, 0.1], [0.5, 0.9]);
+  await stroke([0.2, 0.7], [0.8, 0.7]);
+  await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 3 strokes');
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 2 strokes');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '127-kanji-drawing-pad');
+
+  // The drawing stays beside the answer; the stroke order is folded away until opened.
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 2 strokes');
+  const question = page.getByTestId('kanji-question');
+  await expect(question.getByTestId('stroke-order')).toHaveCount(0);
+  await question.getByText('Stroke order', { exact: true }).click();
+  await expect(question.getByTestId('stroke-order')).toHaveCount(1);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '128-kanji-drawing-answer');
+  await pad.getByRole('button', { name: 'Clear' }).click();
+  await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 0 strokes');
 });

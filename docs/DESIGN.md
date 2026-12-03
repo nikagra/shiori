@@ -271,7 +271,9 @@ word is written with, so nothing has to be kept in sync.
   credited in Settings), read from the jsDelivr CDN when shown, so nothing
   is loaded into a database. Its strokes are drawn one after another with
   their numbers, on the kanji page and (small, without numbers) after a
-  Writing question's Show answer. Without a connection it says so.
+  Writing question's Show answer, for the kanji to write. It's folded away
+  until opened (StrokeOrderDetails; Mikita, 3 Dec: shown by default it's
+  too much), and fetched only then. Without a connection it says so.
 
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
@@ -292,7 +294,10 @@ FSRS (kanji cards come after the test).
   small ゃゅょ, a long vowel, `readingTraps`), a **Writing** question (the
   word with the kanji asked about as boxes under their reading and its
   other kanji written out with theirs, `writingPrompt`, so you know which
-  to write (Mikita, 3 Dec); write on paper, Show answer, mark yourself) and a
+  to write (Mikita, 3 Dec); write in the drawing pad's squares, one per
+  kanji to write (DrawingPad: finger or mouse, Undo, Clear, kept after
+  Show answer to compare; Mikita, 3 Dec, for practice in bed with only the
+  phone), or on paper; Show answer, mark yourself) and a
   **Look-alikes** question (four spellings: the word, and the word with one
   of its test kanji swapped for a kanji sharing the most parts with it,
   `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a

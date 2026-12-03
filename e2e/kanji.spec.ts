@@ -70,12 +70,15 @@ test('a kanji page shows its readings and parts, your words with it, and words s
   await expect(page.getByRole('heading', { name: '明', level: 1 })).toBeVisible();
 });
 
-test('a kanji page draws its strokes in order, from KanjiVG', async ({ page }, testInfo) => {
+test('a kanji page draws its strokes in order, from KanjiVG, when you open them', async ({ page }, testInfo) => {
   // The CDN, as the phone reaches it: every kanji gets the sample file (工, three strokes).
   const svg = readFileSync(join(import.meta.dirname, '..', 'test', 'fixtures', 'kanjivg_05de5.svg'), 'utf8');
   await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
   await page.goto('/#/kanji/夜');
-  const strokes = page.getByRole('region', { name: 'Stroke order' }).getByTestId('stroke-order');
+  // Folded away until you open it.
+  await expect(page.getByTestId('stroke-order')).toHaveCount(0);
+  await page.getByText('Stroke order', { exact: true }).click();
+  const strokes = page.getByRole('group', { name: 'Stroke order' }).getByTestId('stroke-order');
   await expect(strokes.getByRole('img', { name: '夜: 3 strokes, in order' })).toBeVisible();
   await expect(strokes.locator('.stroke-order__numbers text')).toHaveText(['1', '2', '3']);
   await strokes.getByRole('button', { name: 'Replay' }).click();
@@ -87,6 +90,7 @@ test('a kanji page draws its strokes in order, from KanjiVG', async ({ page }, t
   await page.unroute('https://cdn.jsdelivr.net/**');
   await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort());
   await page.goto('/#/kanji/明');
+  await page.getByText('Stroke order', { exact: true }).click();
   await expect(page.getByText('The stroke order needs a connection.')).toBeVisible();
 });
 
