@@ -26,7 +26,9 @@ export function hasJapaneseVoice(): boolean {
 
 /** Call from a tap or key press: iOS only lets a page start speech from one. */
 export function speak(text: string): void {
-  if (!canSpeak()) return;
+  // A Shiori window you aren't looking at stays quiet (Mikita, 3 Dec: a
+  // cacophony of 抜ける while practising kanji in another window).
+  if (!canSpeak() || document.hidden) return;
   const synth = window.speechSynthesis;
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP';
@@ -39,4 +41,11 @@ export function speak(text: string): void {
   if (synth.speaking || synth.pending) synth.cancel();
   synth.resume();
   synth.speak(u);
+}
+
+// Hiding the window (another tab, minimised) stops what it was saying.
+if (typeof document !== 'undefined' && canSpeak()) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.speechSynthesis.cancel();
+  });
 }
