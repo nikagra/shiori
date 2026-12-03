@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chunkSql, toChunks, toEntry, toRuby, type FuriganaItem, type JmdictWord, type Ruby } from '../shared/dictEntry.ts';
 import sources from '../dict-sources.json' with { type: 'json' };
-import { kanjiChunkSql, kanjiSourcesVersion, toKanjiChunks, toKanjiEntry, type Kanjidic2Character, type Kradfile } from '../shared/kanjiEntry.ts';
+import { kanjiChunkSql, kanjiChunkWrites, kanjiSourcesVersion, toKanjiChunks, toKanjiEntry, type Kanjidic2Character, type Kradfile } from '../shared/kanjiEntry.ts';
 
 const args = process.argv.slice(2);
 const option = (name: string) => {
@@ -80,7 +80,7 @@ writeFileSync(
       entries: entries.length,
       common,
       kanji: kanji.length,
-      chunks: [...chunks.map((c) => ({ name: c.name, entries: c.entries.length })), ...kanjiChunks.map((c) => ({ name: c.name, entries: c.kanji.length }))],
+      chunks: [...chunks.map((c) => ({ name: c.name, entries: c.entries.length })), ...kanjiChunks.map((c) => ({ name: c.name, entries: c.kanji.length, writes: kanjiChunkWrites(c) }))],
     },
     null,
     2,

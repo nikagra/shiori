@@ -168,6 +168,13 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   the night); on the laptop `npm run dict:download && npm run dict:build
   && npm run dict:load`. Migration `0007_kanji` (hooks): run
   `npm run db:migrate:local` after pulling.
+- **Kanji by reading** (3 Dec, Mikita): `#kanji` with a reading instead of
+  kanji (こう #kanji, kou #kanji, kamaeru #kanji) lists the kanji read that
+  way, on or kun, most used first. A new dictionary table
+  (`dict-migrations/0003_kanji_readings`) loads with the kanji, so the
+  kanji load once more: the Dictionary workflow does it by itself the night
+  after the merge (or run it by hand); on the laptop `npm run dict:build
+  && npm run dict:load`.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

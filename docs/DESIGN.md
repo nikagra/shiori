@@ -238,13 +238,20 @@ word is written with, so nothing has to be kept in sync.
 - **Loading.** `dict:download` fetches both, `dict:build` writes kanji
   chunks `k001`, `k002`, … (most used first) after the word chunks, and
   `dict:load` loads them like the others: about two row writes per kanji
-  (the row and its key). `meta` counts them apart (`kanji_chunks`), so the
+  (the row and its key), and one per reading (below), about 57,000 in all,
+  counted per chunk in the manifest (`kanjiChunkWrites`), so they fit one
+  night. `meta` counts them apart (`kanji_chunks`), so the
   words count as complete (`dict_checked`, Settings) while kanji load.
   `kanji_version` names the KANJIDIC2 and KRADFILE releases
+  and what a kanji chunk loads (`KANJI_FORMAT`, now "with readings")
   (`kanjiSourcesVersion`); until the ones pinned in `dict-sources.json` are
   all in, `--status` says incomplete, so the nightly workflow loads them by
-  itself, and a new release of either loads the kanji again without the
-  words.
+  itself, and a new release of either, or a new format, loads the kanji
+  again without the words.
+- **Readings** (`dict-migrations/0003_kanji_readings.sql`): each kanji's
+  readings in hiragana, a row each (`readingKeys`): on readings (コウ →
+  こう), and each kun reading as its stem and whole (かま.える → かま,
+  かまえる). About 36,000 rows, without rowid, so one write each.
 - **The kanji page** (`#/kanji/構`): the kanji large with its meanings,
   N5 or N4 from Shiori's own lists; kun readings (each a search for its word,
   かま.える → 構える) and on readings, each with audio; strokes, radical and
@@ -260,7 +267,10 @@ word is written with, so nothing has to be kept in sync.
   panel (on a page, or after a review miss). On a review answer it shows
   without links, since a tap would leave the review. A search with kanji in
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
-  the kanji.
+  the kanji. With no kanji, `#kanji` looks the kanji up by reading, typed
+  in kana or romaji (こう #kanji, kou #kanji, kamaeru #kanji;
+  `kanjiQuery().reading`, `GET /api/kanji-by-reading`): the 60 most used
+  (こう reads over 500), with how many there are (Mikita, 3 Dec).
 
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 

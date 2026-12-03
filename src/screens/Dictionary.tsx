@@ -3,7 +3,7 @@ import { api, type MyEntryWord } from '../api';
 import { DictResults, DictSearchBox, otherForms, SenseList, useDictSearch } from '../components/DictSearch';
 import { AddToList } from '../components/AddToList';
 import { WordParts } from '../components/HookEditor';
-import { KanjiStrip } from '../components/KanjiStrip';
+import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
 import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
@@ -32,16 +32,53 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
       {!search.searched && (
         <p className="muted small">
           Type a word as you met it: <span lang="ja">食べた</span> finds <span lang="ja">食べる</span>. Open a result to read the whole entry and add it to a list. Add{' '}
-          <code>#kanji</code> for only the kanji in what you type.
+          <code>#kanji</code> for only the kanji: those in what you type, or those read as you type (<span lang="ja">こう</span> #kanji, kamaeru #kanji).
         </p>
       )}
       {kanji.kanji && <KanjiStrip text={kanji.kanji} />}
       {kanji.only ? (
-        !kanji.kanji && search.searched && <p className="muted">Type the kanji to look up with #kanji, as in “構 #kanji”.</p>
+        kanji.reading ? (
+          <KanjiByReading key={kanji.reading} reading={kanji.reading} />
+        ) : (
+          !kanji.kanji &&
+          search.searched && <p className="muted">Type the kanji or a reading to look up with #kanji, as in “構 #kanji” or “kou #kanji”.</p>
+        )
       ) : (
         <DictResults results={search.results} href={(e) => entryHref(e.seq, ctx)} mineLabel={(m) => (m.listName ? `in ${m.listName}` : 'yours')} />
       )}
     </div>
+  );
+}
+
+/** The kanji read as you typed (こう #kanji): on readings, kun stems and whole kun words, most used first. */
+function KanjiByReading({ reading }: { reading: string }) {
+  const [found, setFound] = useState<{ kanji: string; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.kanjiByReading(reading).then(
+      ({ kanji, total }) => {
+        rememberKanji(kanji);
+        if (live) setFound({ kanji: kanji.map((k) => k.literal).join(''), total });
+      },
+      (e: Error) => live && setError(e.message),
+    );
+    return () => {
+      live = false;
+    };
+  }, [reading]);
+  const read = <span lang="ja">{reading}</span>;
+  if (error) return <Notice kind="error">{error}</Notice>;
+  if (found === null) return <p className="muted">Looking up kanji read {read}…</p>;
+  if (!found.kanji) return <p className="muted">No kanji read {read} (or the kanji aren't loaded yet).</p>;
+  const shown = [...found.kanji].length;
+  return (
+    <>
+      <p className="muted small">
+        {shown < found.total ? `The ${shown} most used of ${found.total} kanji` : `${found.total} kanji`} read {read}:
+      </p>
+      <KanjiStrip text={found.kanji} label={`Kanji read ${reading}`} />
+    </>
   );
 }
 

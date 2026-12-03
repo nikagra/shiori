@@ -131,6 +131,29 @@ export function kunWord(literal: string, kun: string): string {
 /** The reading of a kun reading's word: かま.える → かまえる. */
 export const kunReading = (kun: string) => kun.replace(/[.-]/g, '');
 
+/** Katakana as hiragana (コウ → こう); everything else as it is. */
+export const asHiragana = (text: string) => text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+
+/**
+ * What a kanji can be found by when you type a reading (kanji_readings): its
+ * on readings in hiragana, and each kun reading as its stem and as a whole
+ * word (かま.える: かま and かまえる; -び: び).
+ */
+export function readingKeys(k: KanjiEntry): string[] {
+  const keys = new Set(k.on.map(asHiragana));
+  for (const kun of k.kun) {
+    const bare = asHiragana(kun.replace(/^-|-$/g, ''));
+    keys.add(bare.split('.')[0]);
+    keys.add(bare.replace('.', ''));
+  }
+  keys.delete('');
+  return [...keys];
+}
+
+/** Most used first, then by school grade, then by strokes: the order kanji load and are listed in. */
+export const kanjiOrder = (a: KanjiEntry, b: KanjiEntry) => orderKey(a) - orderKey(b) || a.literal.localeCompare(b.literal);
+const orderKey = (k: KanjiEntry) => k.freq ?? 10_000 + (k.grade ?? 11) * 100 + k.strokes;
+
 // ---------------------------------------------------------------- loading
 
 /** Kanji looked up at once (GET /api/kanji?c=…): enough for any word or search. */
@@ -138,11 +161,14 @@ export const KANJI_PER_LOOKUP = 20;
 
 /**
  * What the kanji were built from: the KANJIDIC2 and KRADFILE releases in
- * dict-sources.json. A new one of either loads the kanji again (see
- * scripts/dict-load.ts).
+ * dict-sources.json, and KANJI_FORMAT. A new one of either loads the kanji
+ * again (see scripts/dict-load.ts).
  */
 export const kanjiSourcesVersion = (sources: { kanjidic: { asset: string }; kradfile: { asset: string } }) =>
-  `${sources.kanjidic.asset} + ${sources.kradfile.asset}`;
+  `${sources.kanjidic.asset} + ${sources.kradfile.asset}, ${KANJI_FORMAT}`;
+
+/** What a kanji chunk loads besides the kanji; a change here loads the kanji again, like a new release. */
+const KANJI_FORMAT = 'with readings';
 
 export interface KanjiChunk {
   /** "k001": loaded after the word chunks, in name order. */
@@ -152,8 +178,7 @@ export interface KanjiChunk {
 
 /** Kanji in chunks of `size`, most used first (then by school grade), so the ones you meet come in first. */
 export function toKanjiChunks(kanji: KanjiEntry[], size: number): KanjiChunk[] {
-  const order = (k: KanjiEntry) => k.freq ?? 10_000 + (k.grade ?? 11) * 100 + k.strokes;
-  const ordered = [...kanji].sort((a, b) => order(a) - order(b) || a.literal.localeCompare(b.literal));
+  const ordered = [...kanji].sort(kanjiOrder);
   const out: KanjiChunk[] = [];
   for (let i = 0; i < ordered.length; i += size) out.push({ name: `k${String(out.length + 1).padStart(3, '0')}`, kanji: ordered.slice(i, i + size) });
   return out;
@@ -164,7 +189,8 @@ export function toKanjiChunks(kanji: KanjiEntry[], size: number): KanjiChunk[] {
  * halfway can simply run again, and the chunk is recorded in meta last, so
  * only a whole chunk counts as loaded. `chunks` is how many kanji chunks
  * there are (kept apart from the word chunks, so the words count as complete
- * while kanji load); `version` is kanjiSourcesVersion().
+ * while kanji load); `version` is kanjiSourcesVersion(). Each kanji's
+ * readings go into kanji_readings with it.
  */
 export function kanjiChunkSql(chunk: KanjiChunk, version: string, chunks: number): string {
   return [
@@ -172,7 +198,14 @@ export function kanjiChunkSql(chunk: KanjiChunk, version: string, chunks: number
       'INSERT OR REPLACE INTO kanji (literal, data) VALUES',
       chunk.kanji.map((k) => `(${sqlText(k.literal)}, ${sqlText(JSON.stringify(k))})`),
     ),
+    ...sqlInserts(
+      'INSERT OR IGNORE INTO kanji_readings (reading, literal) VALUES',
+      chunk.kanji.flatMap((k) => readingKeys(k).map((r) => `(${sqlText(r)}, ${sqlText(k.literal)})`)),
+    ),
     `INSERT OR REPLACE INTO meta (key, value) VALUES ('kanji_version', ${sqlText(version)}), ('kanji_chunks', '${chunks}'), ('loaded:${chunk.name}', '${chunk.kanji.length}');`,
     '',
   ].join('\n');
 }
+
+/** About how many row writes a kanji chunk costs: each kanji and its key, and its readings. */
+export const kanjiChunkWrites = (chunk: KanjiChunk) => chunk.kanji.reduce((n, k) => n + 2 + readingKeys(k).length, 10);

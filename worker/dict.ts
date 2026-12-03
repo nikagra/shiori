@@ -17,7 +17,7 @@ import {
 } from '../shared/dictionary';
 import { saveDictInfo, wordsToLookUp } from './db';
 import { partCandidates, partInfo, splitParts, type WordPart } from '../shared/wordParts';
-import type { KanjiEntry } from '../shared/kanjiEntry';
+import { kanjiOrder, type KanjiEntry } from '../shared/kanjiEntry';
 
 // Reading the dictionary database (DICT). It holds JMdict and KANJIDIC2, so nothing
 // here writes to it; scripts/dict-load.ts fills it.
@@ -187,6 +187,25 @@ export async function kanjiEntries(dict: D1Database, literals: string[]): Promis
   } catch (e) {
     // The kanji table isn't there yet (its migration hasn't run).
     if (String(e).includes('no such table')) return [];
+    throw e;
+  }
+}
+
+/** How many kanji a reading search lists: こう alone reads over 500 of them, so the most used. */
+export const KANJI_BY_READING = 60;
+
+/** The kanji read `reading` (hiragana: an on reading, a kun stem or a whole kun word), most used first, and how many there are. */
+export async function kanjiByReading(dict: D1Database, reading: string, limit = KANJI_BY_READING): Promise<{ kanji: KanjiEntry[]; total: number }> {
+  try {
+    const rows = await dict
+      .prepare('SELECT k.data FROM kanji_readings r JOIN kanji k ON k.literal = r.literal WHERE r.reading = ?')
+      .bind(reading)
+      .all<{ data: string }>();
+    const kanji = rows.results.map((r) => JSON.parse(r.data) as KanjiEntry).sort(kanjiOrder);
+    return { kanji: kanji.slice(0, limit), total: kanji.length };
+  } catch (e) {
+    // The readings aren't there yet (their migration hasn't run).
+    if (String(e).includes('no such table')) return { kanji: [], total: 0 };
     throw e;
   }
 }

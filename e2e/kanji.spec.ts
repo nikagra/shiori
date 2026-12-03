@@ -107,6 +107,30 @@ test('#kanji searches only the kanji', async ({ page }, testInfo) => {
   await shot(page, testInfo, '113-dict-kanji-only');
 });
 
+test('#kanji finds kanji by reading, typed in kana or romaji', async ({ page }, testInfo) => {
+  await page.goto('/#/dict');
+  const search = page.getByLabel('Search the dictionary');
+  await search.fill('kou #kanji');
+  await search.press('Enter');
+  const strip = page.getByRole('region', { name: 'Kanji read こう' });
+  await expect(strip.getByRole('link')).toHaveText([/^校/, /^構/]);
+  await expect(page.getByText('2 kanji read こう:')).toBeVisible();
+  await expect(page.getByTestId('dict-row')).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '114-dict-kanji-by-reading');
+
+  // A kun reading, whole or as its stem, opens the kanji's page.
+  await search.fill('よる #kanji');
+  await search.press('Enter');
+  await page.getByRole('region', { name: 'Kanji read よる' }).getByRole('link', { name: /^Kanji 夜/ }).click();
+  await expect(page).toHaveURL(/#\/kanji\/%E5%A4%9C$/);
+
+  await page.goto('/#/dict');
+  await search.fill('nu #kanji');
+  await search.press('Enter');
+  await expect(page.getByText('No kanji read ぬ')).toBeVisible();
+});
+
 test('a review answer shows the kanji, without leaving the review', async ({ page, request }) => {
   await nightWords(request);
   await graduatePage(request, 2);

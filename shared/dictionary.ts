@@ -21,9 +21,17 @@ const LATIN = /[a-z]/i;
 const HAN = /\p{Script=Han}/u;
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々]/u;
 
-/** `#kanji` in a search asks for the kanji in it only (構 #kanji, #kanji 構える), as on jisho. `kanji`: each kanji in the search, once. */
-export function kanjiQuery(query: string): { kanji: string; only: boolean } {
-  return { kanji: kanjiCharacters(query.replace(/#kanji\b/gi, '')).join(''), only: /#kanji\b/i.test(query) };
+/**
+ * `#kanji` in a search asks for kanji only, as on jisho: the kanji in it (構 #kanji,
+ * #kanji 構える), or with no kanji, those read as typed (こう #kanji, kamaeru #kanji).
+ * `kanji`: each kanji in the search, once; `reading`: what to look the kanji up by, in hiragana.
+ */
+export function kanjiQuery(query: string): { kanji: string; only: boolean; reading: string } {
+  const only = /#kanji\b/i.test(query);
+  const rest = query.replace(/#kanji\b/gi, '');
+  const kanji = kanjiCharacters(rest).join('');
+  const typed = only && !kanji ? normalizeKana(rest) : '';
+  return { kanji, only, reading: /^[\u3041-\u3096ー]{1,12}$/.test(typed) ? typed : '' };
 }
 
 /** Shortest English word searched as a prefix: "ca" would match most of the dictionary. */

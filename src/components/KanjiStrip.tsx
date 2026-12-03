@@ -12,6 +12,11 @@ import { KANJI_PER_LOOKUP, type KanjiEntry } from '../../shared/kanjiEntry';
 /** Kanji entries already fetched, so a word seen again shows its kanji at once. */
 const known = new Map<string, KanjiEntry | null>();
 
+/** Kanji fetched some other way (by reading), so a strip of them shows at once. */
+export function rememberKanji(entries: KanjiEntry[]) {
+  for (const k of entries) known.set(k.literal, k);
+}
+
 /** The kanji entries for the kanji in `text` (each null while the kanji aren't loaded). */
 export function useKanji(text: string | null): { literal: string; entry: KanjiEntry | null }[] {
   const chars = kanjiCharacters(text ?? '').join('');

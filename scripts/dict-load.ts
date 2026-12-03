@@ -12,9 +12,11 @@
 //   --status                only print complete=true or complete=false
 //                           (for the nightly workflow)
 // Each chunk costs about two row writes per entry: the entry and its search
-// row (a kanji chunk: the row and its key). Kanji chunks (k001, …) load like
-// the others; a new KANJIDIC2 or KRADFILE in dict-sources.json loads them
-// again on its own, without the words (--status says incomplete until then). A chunk that fails (the day's limit, say) leaves nothing marked as
+// row (a kanji chunk: the row and its key, and a row per reading, which the
+// manifest counts). Kanji chunks (k001, …) load like the others; a new
+// KANJIDIC2 or KRADFILE in dict-sources.json, or a new KANJI_FORMAT, loads
+// them again on its own, without the words (--status says incomplete until
+// then). A chunk that fails (the day's limit, say) leaves nothing marked as
 // loaded, so running again later redoes it.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -22,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chunkSql, toChunks, type DictEntry } from '../shared/dictEntry.ts';
 import sources from '../dict-sources.json' with { type: 'json' };
-import { kanjiChunkSql, kanjiSourcesVersion, toKanjiChunks, type KanjiEntry } from '../shared/kanjiEntry.ts';
+import { kanjiChunkSql, kanjiChunkWrites, kanjiSourcesVersion, toKanjiChunks, type KanjiEntry } from '../shared/kanjiEntry.ts';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {
@@ -76,6 +78,8 @@ if (statusOnly) {
 interface ChunkFile {
   name: string;
   entries: number;
+  /** Row writes it costs, when not about two per entry (a kanji chunk, with its readings). */
+  writes?: number;
   file: string;
 }
 let version: string;
@@ -98,11 +102,11 @@ if (json) {
     ...kanjiMade.map((c) => {
       const file = join(tmp, `${c.name}.sql`);
       writeFileSync(file, kanjiChunkSql(c, kanjiVersion!, kanjiMade.length));
-      return { name: c.name, entries: c.kanji.length, file };
+      return { name: c.name, entries: c.kanji.length, writes: kanjiChunkWrites(c), file };
     }),
   ];
 } else {
-  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { version: string; kanjiVersion?: string; chunks: { name: string; entries: number }[] };
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as { version: string; kanjiVersion?: string; chunks: { name: string; entries: number; writes?: number }[] };
   version = manifest.version;
   kanjiVersion = manifest.kanjiVersion;
   chunks = manifest.chunks.map((c) => ({ ...c, file: join(dir, `${c.name}.sql`) }));
@@ -114,7 +118,7 @@ if (fresh) {
   // The tables again as the migration makes them (meta is only emptied).
   const schema = readFileSync(join(import.meta.dirname, '..', 'dict-migrations', '0001_dictionary.sql'), 'utf8').replace(/CREATE TABLE meta[^;]*;/, '');
   const file = join(mkdtempSync(join(tmpdir(), 'shiori-dict-')), 'fresh.sql');
-  writeFileSync(file, `DELETE FROM meta;\nDELETE FROM kanji;\nDROP TABLE IF EXISTS entries_fts;\nDROP TABLE IF EXISTS entries;\n${schema}`);
+  writeFileSync(file, `DELETE FROM meta;\nDELETE FROM kanji;\nDELETE FROM kanji_readings;\nDROP TABLE IF EXISTS entries_fts;\nDROP TABLE IF EXISTS entries;\n${schema}`);
   wrangler('execute', 'shiori-dict', '--file', file, ...(remote ? ['--yes'] : []));
 }
 
@@ -137,7 +141,7 @@ let spent = 0;
 let loaded = chunks.filter((c) => meta.has(`loaded:${c.name}`)).length;
 for (const chunk of chunks) {
   if (meta.has(`loaded:${chunk.name}`)) continue;
-  const cost = chunk.entries * 2 + 10;
+  const cost = chunk.writes ?? chunk.entries * 2 + 10;
   if (remote && spent + cost > budget) break;
   console.error(`Loading chunk ${chunk.name} (${chunk.entries} entries)…`);
   wrangler('execute', 'shiori-dict', '--file', chunk.file, ...(remote ? ['--yes'] : []));

@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   gradeLabel,
   kanjiChunkSql,
+  kanjiChunkWrites,
   kanjiSourcesVersion,
   kunReading,
   kunWord,
   radicalChar,
+  readingKeys,
   toKanjiChunks,
   toKanjiEntry,
   type KanjiEntry,
@@ -18,7 +20,7 @@ import {
 import { headPair, kanjiQuery } from '../shared/dictionary';
 import { parseRenshuuExport } from '../shared/renshuu';
 import * as repo from '../worker/db';
-import { kanjiEntries, wordsStartingWith } from '../worker/dict';
+import { kanjiByReading, kanjiEntries, wordsStartingWith } from '../worker/dict';
 import { kanjiTestData } from '../worker/kanjiTest';
 import { createDictDb, createTestDb } from './d1';
 
@@ -76,6 +78,9 @@ describe('building kanji entries', () => {
     db.exec(sql);
     db.exec(sql);
     expect(db.prepare('SELECT COUNT(*) AS n FROM kanji').get()).toEqual({ n: 4 });
+    const readings = chunks[0].kanji.reduce((n, k) => n + readingKeys(k).length, 0);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM kanji_readings').get()).toEqual({ n: readings });
+    expect(kanjiChunkWrites(chunks[0])).toBe(10 + 4 * 2 + readings);
     // Long chunks are split into statements D1 accepts (under 100 KB).
     const long = kanjiChunkSql({ name: 'k009', kanji: Array.from({ length: 400 }, (_, i) => ({ ...chunks[0].kanji[0], literal: String.fromCodePoint(0x4e00 + i), meanings: ['x'.repeat(200)] })) }, 'v', 9);
     const statements = long.split(/;\n/).filter((s) => s.startsWith('INSERT OR REPLACE INTO kanji'));
@@ -107,10 +112,16 @@ describe('reading a kanji entry', () => {
     expect(kunReading('-あ.け')).toBe('あけ');
   });
 
+  it('finds a kanji by its on readings, kun stems and whole kun words, in hiragana', () => {
+    expect(readingKeys(toKanjiEntry(raw('構')))).toEqual(['こう', 'かま', 'かまえる', 'かまう']);
+    expect(readingKeys(toKanjiEntry(raw('明')))).toContain('あけ');
+    expect(readingKeys({ literal: '吋', meanings: [], on: ['スン'], kun: ['インチ'], strokes: 6, radical: 30 })).toEqual(['すん', 'いんち']);
+  });
+
   it('names the kanji releases it was built from', () => {
     const asset = (name: string) => ({ repo: 'r', tag: 't', asset: name });
     expect(kanjiSourcesVersion({ kanjidic: asset('kanjidic2-en-1.json.zip'), kradfile: asset('kradfile-2.json.zip') })).toBe(
-      'kanjidic2-en-1.json.zip + kradfile-2.json.zip',
+      'kanjidic2-en-1.json.zip + kradfile-2.json.zip, with readings',
     );
   });
 
@@ -122,13 +133,25 @@ describe('reading a kanji entry', () => {
   });
 
   it('reads #kanji in a search', () => {
-    expect(kanjiQuery('構 #kanji')).toEqual({ kanji: '構', only: true });
-    expect(kanjiQuery('#Kanji 構える')).toEqual({ kanji: '構', only: true });
-    expect(kanjiQuery('食べ物')).toEqual({ kanji: '食物', only: false });
-    expect(kanjiQuery('たべる')).toEqual({ kanji: '', only: false });
-    expect(kanjiQuery('#kanjis')).toEqual({ kanji: '', only: false });
+    expect(kanjiQuery('構 #kanji')).toEqual({ kanji: '構', only: true, reading: '' });
+    expect(kanjiQuery('#Kanji 構える')).toEqual({ kanji: '構', only: true, reading: '' });
+    expect(kanjiQuery('食べ物')).toEqual({ kanji: '食物', only: false, reading: '' });
+    expect(kanjiQuery('たべる')).toEqual({ kanji: '', only: false, reading: '' });
+    expect(kanjiQuery('#kanjis')).toEqual({ kanji: '', only: false, reading: '' });
     // 々 and ヶ only repeat or shorten: no entry of their own.
-    expect(kanjiQuery('人々 一ヶ月 #kanji')).toEqual({ kanji: '人一月', only: true });
+    expect(kanjiQuery('人々 一ヶ月 #kanji')).toEqual({ kanji: '人一月', only: true, reading: '' });
+  });
+
+  it('reads a reading with #kanji, typed in kana or romaji', () => {
+    expect(kanjiQuery('こう #kanji').reading).toBe('こう');
+    expect(kanjiQuery('#kanji コウ').reading).toBe('こう');
+    expect(kanjiQuery('kou #kanji').reading).toBe('こう');
+    expect(kanjiQuery('Kamaeru #KANJI').reading).toBe('かまえる');
+    // Only with #kanji, only without kanji, and only what reads as kana.
+    expect(kanjiQuery('kou').reading).toBe('');
+    expect(kanjiQuery('構え #kanji').reading).toBe('');
+    expect(kanjiQuery('night #kanji').reading).toBe('');
+    expect(kanjiQuery('#kanji').reading).toBe('');
   });
 });
 
@@ -150,6 +173,21 @@ describe('kanji in the dictionary database', () => {
     expect(heads).toEqual(['食べる', '食べ物']);
     expect((await wordsStartingWith(dict, '構')).map((e) => headPair(e)[0])).toEqual(['構う']);
     expect(await wordsStartingWith(dict, '鬱')).toEqual([]);
+  });
+
+  it('finds kanji by reading, most used first', async () => {
+    const read = async (r: string) => (await kanjiByReading(dict, r)).kanji.map((k) => k.literal);
+    expect(await read('よる')).toEqual(['夜']);
+    expect(await read('かま')).toEqual(['構']);
+    expect(await read('かまえる')).toEqual(['構']);
+    expect(await read('ぬ')).toEqual([]);
+    // 校 (294th most used) before 構 (316th).
+    expect(await read('こう')).toEqual(['校', '構']);
+    // Only the most used, with how many there are.
+    expect(await kanjiByReading(dict, 'こう', 1)).toMatchObject({ kanji: [{ literal: '校' }], total: 2 });
+    // Not loaded yet: none.
+    const empty = createDictDb(1000, Infinity, false);
+    expect(await kanjiByReading(empty, 'よる')).toEqual({ kanji: [], total: 0 });
   });
 });
 
