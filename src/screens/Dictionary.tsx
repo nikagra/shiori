@@ -51,14 +51,14 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
 
 /** Kanji read a reading (on or kun; kou #kanji), most used first. */
 function KanjiByReading({ reading }: { reading: string }) {
-  const [found, setFound] = useState<string | null>(null);
+  const [found, setFound] = useState<{ total: number; kanji: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     api.kanjiByReading(reading).then(
-      (entries) => {
-        rememberKanji(entries);
-        if (live) setFound(entries.map((e) => e.literal).join(''));
+      ({ total, kanji }) => {
+        rememberKanji(kanji);
+        if (live) setFound({ total, kanji: kanji.map((e) => e.literal).join('') });
       },
       (e: Error) => live && setError(e.message),
     );
@@ -68,13 +68,15 @@ function KanjiByReading({ reading }: { reading: string }) {
   }, [reading]);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (found === null) return <p className="muted">Looking…</p>;
-  if (!found) return <p className="muted">No kanji is read <span lang="ja">{reading}</span>.</p>;
+  if (!found.kanji) return <p className="muted">No kanji is read <span lang="ja">{reading}</span> (or the kanji aren’t loaded yet).</p>;
+  const shown = [...found.kanji].length;
   return (
     <>
       <p className="muted small" data-testid="kanji-by-reading">
-        {plural([...found].length, 'kanji', 'kanji')} read <span lang="ja">{reading}</span>, most used first.
+        {shown < found.total ? `The ${shown} most used of ${found.total} kanji` : plural(found.total, 'kanji', 'kanji')} read <span lang="ja">{reading}</span>
+        {shown < found.total ? '.' : ', most used first.'}
       </p>
-      <KanjiStrip text={found} label={`Kanji read ${reading}`} />
+      <KanjiStrip text={found.kanji} label={`Kanji read ${reading}`} />
     </>
   );
 }

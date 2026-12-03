@@ -201,21 +201,21 @@ export const KANJI_BY_READING = 60;
  * in the stored JSON (on readings in katakana, kun readings without their
  * dots), and readsAs keeps the exact matches.
  */
-export async function kanjiByReading(dict: D1Database, reading: string): Promise<KanjiEntry[]> {
-  if (!reading) return [];
+export async function kanjiByReading(dict: D1Database, reading: string): Promise<{ total: number; kanji: KanjiEntry[] }> {
+  if (!reading) return { total: 0, kanji: [] };
   try {
     const rows = await dict
       .prepare("SELECT data FROM kanji WHERE data LIKE ? OR replace(replace(data, '.', ''), '-', '') LIKE ?")
       .bind(`%"${toKatakana(reading)}"%`, `%${reading}%`)
       .all<{ data: string }>();
     const order = (k: KanjiEntry) => k.freq ?? 10_000 + k.strokes;
-    return rows.results
+    const found = rows.results
       .map((r) => JSON.parse(r.data) as KanjiEntry)
       .filter((k) => readsAs(k, reading))
-      .sort((a, b) => order(a) - order(b))
-      .slice(0, KANJI_BY_READING);
+      .sort((a, b) => order(a) - order(b));
+    return { total: found.length, kanji: found.slice(0, KANJI_BY_READING) };
   } catch (e) {
-    if (String(e).includes('no such table')) return [];
+    if (String(e).includes('no such table')) return { total: 0, kanji: [] };
     throw e;
   }
 }

@@ -165,11 +165,11 @@ describe('kanji in the dictionary database', () => {
   });
 
   it('finds kanji by reading, most used first', async () => {
-    expect((await kanjiByReading(dict, 'こう')).map((k) => k.literal)).toEqual(['校', '構']);
-    expect((await kanjiByReading(dict, 'よる')).map((k) => k.literal)).toEqual(['夜']);
-    expect((await kanjiByReading(dict, 'かまえる')).map((k) => k.literal)).toEqual(['構']);
-    expect(await kanjiByReading(dict, 'ぬえ')).toEqual([]);
-    expect(await kanjiByReading(createDictDb(1000, Infinity, false), 'こう')).toEqual([]);
+    expect(await kanjiByReading(dict, 'こう')).toMatchObject({ total: 2, kanji: [{ literal: '校' }, { literal: '構' }] });
+    expect((await kanjiByReading(dict, 'よる')).kanji.map((k) => k.literal)).toEqual(['夜']);
+    expect((await kanjiByReading(dict, 'かまえる')).kanji.map((k) => k.literal)).toEqual(['構']);
+    expect(await kanjiByReading(dict, 'ぬえ')).toEqual({ total: 0, kanji: [] });
+    expect(await kanjiByReading(createDictDb(1000, Infinity, false), 'こう')).toEqual({ total: 0, kanji: [] });
   });
 });
 

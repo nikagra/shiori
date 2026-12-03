@@ -249,7 +249,7 @@ export const api = {
   wordParts: (written: string) => call<WordPart[]>('GET', `/dict/parts?w=${encodeURIComponent(written)}`),
   /** The kanji entries for the kanji in `text`, in order. */
   kanjiIn: (text: string) => call<KanjiEntry[]>('GET', `/kanji?c=${encodeURIComponent(text)}`),
-  kanjiByReading: (reading: string) => call<KanjiEntry[]>('GET', `/kanji-by-reading?r=${encodeURIComponent(reading)}`),
+  kanjiByReading: (reading: string) => call<{ total: number; kanji: KanjiEntry[] }>('GET', `/kanji-by-reading?r=${encodeURIComponent(reading)}`),
   kanjiPage: (literal: string) => call<KanjiPageData>('GET', `/kanji/${encodeURIComponent(literal)}`),
   setKanjiHook: (literal: string, hook: string | null) => call<{ hook: string | null }>('PUT', `/kanji/${encodeURIComponent(literal)}/hook`, { hook }),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),

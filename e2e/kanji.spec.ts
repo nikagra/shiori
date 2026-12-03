@@ -118,7 +118,7 @@ test('#kanji searches only the kanji', async ({ page }, testInfo) => {
   await expect(page.getByRole('region', { name: 'Kanji read かまえる' }).getByRole('link')).toHaveText([/^構/]);
   await search.fill('nue #kanji');
   await search.press('Enter');
-  await expect(page.getByText('No kanji is read ぬえ.')).toBeVisible();
+  await expect(page.getByText('No kanji is read ぬえ (or the kanji aren’t loaded yet).')).toBeVisible();
 });
 
 test('a review answer shows the kanji, without leaving the review', async ({ page, request }) => {
