@@ -36,7 +36,8 @@ export async function dictStatus(dict: D1Database): Promise<DictStatus> {
     const rows = await dict.prepare('SELECT key, value FROM meta').all<{ key: string; value: string }>();
     const meta = new Map(rows.results.map((r) => [r.key, r.value]));
     const chunks = Number(meta.get('chunks') ?? 0);
-    const loaded = [...meta.keys()].filter((k) => k.startsWith('loaded:')).length;
+    // Word chunks only: kanji chunks (loaded:k001, …) don't decide whether a word is in JMdict.
+    const loaded = [...meta.keys()].filter((k) => k.startsWith('loaded:') && !k.startsWith('loaded:k')).length;
     return { version: meta.get('version') ?? null, chunks, loaded, complete: chunks > 0 && loaded >= chunks };
   } catch {
     // The dictionary database has no tables yet (its migration hasn't run).

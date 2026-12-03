@@ -86,6 +86,11 @@ test("a word's kanji open their pages from its dictionary entry", async ({ page 
   await expect(page.getByRole('heading', { name: '日', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: '← Back' }).click();
   await expect(page.getByRole('heading', { name: '明', level: 1 })).toBeVisible();
+  // Parts without a page of their own (亻 isn't in the sample dictionary) aren't links.
+  await page.goto('/#/kanji/夜');
+  await expect(page.getByTestId('kanji-parts').getByRole('link')).toHaveCount(0);
+  // 々 only repeats a kanji: no page.
+  expect((await page.request.get('/api/kanji/%E3%80%85')).status()).toBe(400);
   // A kanji the dictionary doesn't have still has a page, for your words.
   await page.goto('/#/kanji/良');
   await expect(page.getByText("This kanji isn't in the dictionary (or the kanji aren't loaded yet).")).toBeVisible();

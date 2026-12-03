@@ -2,7 +2,9 @@
 // readings, strokes, grade, frequency) with its parts from KRADFILE, both
 // from jmdict-simplified. A kanji is its own kind of entry, beside JMdict's
 // words; words and kanji are linked through the characters a word is written
-// with. No imports, so the loader scripts run it in Node directly.
+// with. The loader scripts run it in Node directly, so imports name the .ts file.
+
+import { sqlInserts, sqlText } from './dictEntry.ts';
 
 export interface KanjiEntry {
   literal: string;
@@ -10,7 +12,7 @@ export interface KanjiEntry {
   meanings: string[];
   /** On readings in katakana (コウ). */
   on: string[];
-  /** Kun readings in hiragana, okurigana after a dot (かま.える). */
+  /** Kun readings in hiragana (a few in katakana: インチ), okurigana after a dot (かま.える). */
   kun: string[];
   strokes: number;
   /** The classical (Kangxi) radical's number, 1 to 214. */
@@ -19,7 +21,7 @@ export interface KanjiEntry {
   grade?: number;
   /** Rank among the 2,500 kanji most used in newspapers. */
   freq?: number;
-  /** The parts it's drawn with (KRADFILE, as they look: 亻 rather than KRADFILE's 化), fewest strokes first. */
+  /** The parts it's drawn with, in KRADFILE's order, as they look (亻 rather than KRADFILE's 化). */
   parts?: string[];
 }
 
@@ -71,6 +73,9 @@ export const KRAD_STAND_INS: Record<string, string> = {
   疔: '疒',
   初: '衤',
   買: '罒',
+  乞: '𠂉',
+  禹: '禸',
+  滴: '啇',
 };
 
 /** A part as it looks, rather than KRADFILE's stand-in. */
@@ -78,8 +83,11 @@ export const partForm = (part: string) => KRAD_STAND_INS[part] ?? part;
 
 /** The compact entry stored in the dictionary database. */
 export function toKanjiEntry(c: Kanjidic2Character, krad?: string[]): KanjiEntry {
-  // A kanji that is a part itself lists only itself (食: 食): no parts to show.
-  const parts = [...new Set((krad ?? []).filter((p) => p !== c.literal).map(partForm))];
+  // A kanji lists itself when it is a part as a whole (食: 食), which isn't
+  // worth showing, but a stand-in lists itself for the part it stands for
+  // (化: 化 匕, with 化 meaning 亻).
+  const own = KRAD_STAND_INS[c.literal];
+  const parts = [...new Set((krad ?? []).flatMap((p) => (p !== c.literal ? [partForm(p)] : own ? [own] : [])))];
   const groups = c.readingMeaning?.groups ?? [];
   const readings = (type: string) => [...new Set(groups.flatMap((g) => g.readings.filter((r) => r.type === type).map((r) => r.value)))];
   const entry: KanjiEntry = {
@@ -113,7 +121,7 @@ export function gradeLabel(grade: number | undefined): string | null {
   return null;
 }
 
-/** The word a kun reading stands for: かま.える → 構える, -すぎ → 過ぎ (the dash is where it joins). */
+/** The word a kun reading stands for: かま.える → 構える, -す.ぎ → 過ぎ (the dash is where it joins). */
 export function kunWord(literal: string, kun: string): string {
   const bare = kun.replace(/^-|-$/g, '');
   const dot = bare.indexOf('.');
@@ -125,10 +133,16 @@ export const kunReading = (kun: string) => kun.replace(/[.-]/g, '');
 
 // ---------------------------------------------------------------- loading
 
-/** A SQL string literal. */
-const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
-/** D1 refuses statements over 100 KB, so inserts go in batches well under it (in UTF-8 bytes). */
-const MAX_STATEMENT = 50_000;
+/** Kanji looked up at once (GET /api/kanji?c=…): enough for any word or search. */
+export const KANJI_PER_LOOKUP = 20;
+
+/**
+ * What the kanji were built from: the KANJIDIC2 and KRADFILE releases in
+ * dict-sources.json. A new one of either loads the kanji again (see
+ * scripts/dict-load.ts).
+ */
+export const kanjiSourcesVersion = (sources: { kanjidic: { asset: string }; kradfile: { asset: string } }) =>
+  `${sources.kanjidic.asset} + ${sources.kradfile.asset}`;
 
 export interface KanjiChunk {
   /** "k001": loaded after the word chunks, in name order. */
@@ -148,29 +162,17 @@ export function toKanjiChunks(kanji: KanjiEntry[], size: number): KanjiChunk[] {
 /**
  * The SQL that loads one chunk of kanji. Rows are replaced, so a load cut off
  * halfway can simply run again, and the chunk is recorded in meta last, so
- * only a whole chunk counts as loaded. `chunks` is every chunk, words and
- * kanji together; `version` is the KANJIDIC2 version.
+ * only a whole chunk counts as loaded. `chunks` is how many kanji chunks
+ * there are (kept apart from the word chunks, so the words count as complete
+ * while kanji load); `version` is kanjiSourcesVersion().
  */
 export function kanjiChunkSql(chunk: KanjiChunk, version: string, chunks: number): string {
-  const head = 'INSERT OR REPLACE INTO kanji (literal, data) VALUES';
-  const statements: string[] = [];
-  let batch: string[] = [];
-  let size = 0;
-  for (const k of chunk.kanji) {
-    const row = `(${sqlText(k.literal)}, ${sqlText(JSON.stringify(k))})`;
-    const length = new TextEncoder().encode(row).length;
-    if (batch.length && size + length > MAX_STATEMENT) {
-      statements.push(`${head}\n${batch.join(',\n')};`);
-      batch = [];
-      size = 0;
-    }
-    batch.push(row);
-    size += length + 2;
-  }
-  if (batch.length) statements.push(`${head}\n${batch.join(',\n')};`);
   return [
-    ...statements,
-    `INSERT OR REPLACE INTO meta (key, value) VALUES ('kanji_version', ${sqlText(version)}), ('chunks', '${chunks}'), ('loaded:${chunk.name}', '${chunk.kanji.length}');`,
+    ...sqlInserts(
+      'INSERT OR REPLACE INTO kanji (literal, data) VALUES',
+      chunk.kanji.map((k) => `(${sqlText(k.literal)}, ${sqlText(JSON.stringify(k))})`),
+    ),
+    `INSERT OR REPLACE INTO meta (key, value) VALUES ('kanji_version', ${sqlText(version)}), ('kanji_chunks', '${chunks}'), ('loaded:${chunk.name}', '${chunk.kanji.length}');`,
     '',
   ].join('\n');
 }

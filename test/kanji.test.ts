@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   gradeLabel,
   kanjiChunkSql,
+  kanjiSourcesVersion,
   kunReading,
   kunWord,
   radicalChar,
@@ -44,6 +45,13 @@ describe('building kanji entries', () => {
   it("shows KRADFILE's stand-in parts as they look, and no parts for a kanji that is its own part", () => {
     expect(toKanjiEntry(raw('夜'), kradfile.kanji['夜']).parts).toEqual(['亻', '夕', '亠']);
     expect(toKanjiEntry(raw('食'), kradfile.kanji['食'])).not.toHaveProperty('parts');
+    // KRADFILE's real stand-ins: 気 is 气 丶 ノ 乞, with 乞 meaning 𠂉.
+    const as = (literal: string, krad: string[]) => toKanjiEntry({ ...raw('食'), literal }, krad).parts;
+    expect(as('気', ['气', '丶', 'ノ', '乞'])).toEqual(['气', '丶', 'ノ', '𠂉']);
+    expect(as('偶', ['化', '田', '冂', '厶', '禹'])).toEqual(['亻', '田', '冂', '厶', '禸']);
+    // A stand-in's own entry lists itself for the part it stands for.
+    expect(as('化', ['化', '匕'])).toEqual(['亻', '匕']);
+    expect(as('刈', ['刈'])).toEqual(['刂']);
   });
 
   it('leaves out what a kanji has none of', () => {
@@ -61,14 +69,19 @@ describe('building kanji entries', () => {
     expect(chunks.at(-1)!.kanji.at(-1)!.literal).toBe('〇');
 
     const db = new DatabaseSync(':memory:');
-    db.exec(readFileSync(join(import.meta.dirname, '..', 'dict-migrations', '0001_dictionary.sql'), 'utf8'));
-    db.exec(readFileSync(join(import.meta.dirname, '..', 'dict-migrations', '0002_kanji.sql'), 'utf8'));
-    const sql = kanjiChunkSql(chunks[0], "KANJIDIC2 'test'", 5);
+    const migrations = join(import.meta.dirname, '..', 'dict-migrations');
+    for (const f of readdirSync(migrations).sort()) db.exec(readFileSync(join(migrations, f), 'utf8'));
+    const sql = kanjiChunkSql(chunks[0], "KANJIDIC2 'test'", 3);
     db.exec(sql);
     db.exec(sql);
     expect(db.prepare('SELECT COUNT(*) AS n FROM kanji').get()).toEqual({ n: 4 });
+    // Long chunks are split into statements D1 accepts (under 100 KB).
+    const long = kanjiChunkSql({ name: 'k009', kanji: Array.from({ length: 400 }, (_, i) => ({ ...chunks[0].kanji[0], literal: String.fromCodePoint(0x4e00 + i), meanings: ['x'.repeat(200)] })) }, 'v', 9);
+    const statements = long.split(/;\n/).filter((s) => s.startsWith('INSERT OR REPLACE INTO kanji'));
+    expect(statements.length).toBeGreaterThan(1);
+    for (const s of statements) expect(new TextEncoder().encode(s).length).toBeLessThan(100_000);
     expect(db.prepare("SELECT key, value FROM meta ORDER BY key").all()).toEqual([
-      { key: 'chunks', value: '5' },
+      { key: 'kanji_chunks', value: '3' },
       { key: 'kanji_version', value: "KANJIDIC2 'test'" },
       { key: 'loaded:k001', value: '4' },
     ]);
@@ -93,6 +106,13 @@ describe('reading a kanji entry', () => {
     expect(kunReading('-あ.け')).toBe('あけ');
   });
 
+  it('names the kanji releases it was built from', () => {
+    const asset = (name: string) => ({ repo: 'r', tag: 't', asset: name });
+    expect(kanjiSourcesVersion({ kanjidic: asset('kanjidic2-en-1.json.zip'), kradfile: asset('kradfile-2.json.zip') })).toBe(
+      'kanjidic2-en-1.json.zip + kradfile-2.json.zip',
+    );
+  });
+
   it('says what a grade means', () => {
     expect(gradeLabel(5)).toBe('Jōyō kanji, taught in grade 5');
     expect(gradeLabel(8)).toBe('Jōyō kanji, taught in secondary school');
@@ -106,6 +126,8 @@ describe('reading a kanji entry', () => {
     expect(kanjiQuery('食べ物')).toEqual({ kanji: '食物', only: false });
     expect(kanjiQuery('たべる')).toEqual({ kanji: '', only: false });
     expect(kanjiQuery('#kanjis')).toEqual({ kanji: '', only: false });
+    // 々 and ヶ only repeat or shorten: no entry of their own.
+    expect(kanjiQuery('人々 一ヶ月 #kanji')).toEqual({ kanji: '人一月', only: true });
   });
 });
 
@@ -161,6 +183,7 @@ describe('your words and kanji', () => {
 
   it('takes exactly one kanji from the address', () => {
     expect(repo.kanjiParam('構')).toBe('構');
-    for (const bad of [undefined, '', 'か', '構う', 'a']) expect(() => repo.kanjiParam(bad)).toThrow('not a kanji');
+    expect(repo.kanjiParam('亻')).toBe('亻');
+    for (const bad of [undefined, '', 'か', '構う', 'a', '々', 'ヶ']) expect(() => repo.kanjiParam(bad)).toThrow('not a kanji');
   });
 });

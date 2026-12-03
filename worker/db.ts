@@ -20,7 +20,7 @@ import {
 import { graduationGrade, MAX_PAGE_WORDS, PAGE_READY, type PageStage } from '../shared/pageSession';
 import { BACKUP_FORMAT, BACKUP_SCHEMA, BACKUP_TABLES, LISTS_FROM_LABELS, type Backup, type BackupRow, type BackupTable } from '../shared/backup';
 import type { WordState as WordStatus } from '../shared/wordSearch';
-import { DEFAULT_PREFS, HINTS_TO_LEARNING, isKanji, knownKanjiSet, markLearning, uniqueKanji, type FuriganaPrefs, type Ruby } from '../shared/furigana';
+import { DEFAULT_PREFS, HINTS_TO_LEARNING, isKanji, isKanjiCharacter, knownKanjiSet, markLearning, uniqueKanji, type FuriganaPrefs, type Ruby } from '../shared/furigana';
 import { DEFAULT_STUDY, MAX_HOOK, NEW_WORDS_RANGE, type GradeIntervals, type StudyPrefs } from '../shared/study';
 import { dictInfo, entryCoreMeaning, pairs, posLabel, senseStrings, sensesFor, type DictEntry, type WordDictInfo } from '../shared/dictionary';
 
@@ -1651,7 +1651,7 @@ const KANJI_WORDS = 200;
 /** The kanji in the address: exactly one. */
 export function kanjiParam(value: string | undefined): string {
   const chars = [...(value ?? '')];
-  if (chars.length !== 1 || !isKanji(chars[0])) throw new AppError(400, 'not a kanji');
+  if (chars.length !== 1 || !isKanjiCharacter(chars[0])) throw new AppError(400, 'not a kanji');
   return chars[0];
 }
 

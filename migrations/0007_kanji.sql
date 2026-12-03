@@ -1,4 +1,4 @@
--- Kanji you have made your own: one row per kanji you've given a memory hook
+-- Kanji you have made your own: a row per kanji you've given a memory hook (kept, NULL, when cleared)
 -- (what a kanji is, its readings and meanings, is in the dictionary database).
 -- Words and kanji are linked through the characters a word is written with.
 CREATE TABLE kanji (

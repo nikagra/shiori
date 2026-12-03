@@ -11,7 +11,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chunkSql, toChunks, toEntry, toRuby, type FuriganaItem, type JmdictWord, type Ruby } from '../shared/dictEntry.ts';
-import { kanjiChunkSql, toKanjiChunks, toKanjiEntry, type Kanjidic2Character, type Kradfile } from '../shared/kanjiEntry.ts';
+import sources from '../dict-sources.json' with { type: 'json' };
+import { kanjiChunkSql, kanjiSourcesVersion, toKanjiChunks, toKanjiEntry, type Kanjidic2Character, type Kradfile } from '../shared/kanjiEntry.ts';
 
 const args = process.argv.slice(2);
 const option = (name: string) => {
@@ -46,7 +47,7 @@ if (forms) {
 const entries = words.map((w) => toEntry(w, (written, reading) => rubies.get(`${written}|${reading}`)));
 const version = `JMdict ${jmdict.dictDate} (jmdict-simplified ${jmdict.version})`;
 
-const kanjidic = JSON.parse(readFileSync(kanjidicFile, 'utf8')) as { version: string; dictDate: string; characters: Kanjidic2Character[] };
+const kanjidic = JSON.parse(readFileSync(kanjidicFile, 'utf8')) as { characters: Kanjidic2Character[] };
 const kradfile = JSON.parse(readFileSync(kradfileFile, 'utf8')) as Kradfile;
 let characters = kanjidic.characters;
 if (forms) {
@@ -54,7 +55,7 @@ if (forms) {
   characters = characters.filter((c) => used.has(c.literal));
 }
 const kanji = characters.map((c) => toKanjiEntry(c, kradfile.kanji[c.literal]));
-const kanjiVersion = `KANJIDIC2 ${kanjidic.dictDate} (jmdict-simplified ${kanjidic.version})`;
+const kanjiVersion = kanjiSourcesVersion(sources);
 
 if (forms) {
   writeFileSync(out, `${JSON.stringify({ version, entries, kanjiVersion, kanji }, null, 1)}\n`);
@@ -67,8 +68,8 @@ const kanjiChunks = toKanjiChunks(kanji, size);
 const total = chunks.length + kanjiChunks.length;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const chunk of chunks) writeFileSync(join(out, `${chunk.name}.sql`), chunkSql(chunk, version, total));
-for (const chunk of kanjiChunks) writeFileSync(join(out, `${chunk.name}.sql`), kanjiChunkSql(chunk, kanjiVersion, total));
+for (const chunk of chunks) writeFileSync(join(out, `${chunk.name}.sql`), chunkSql(chunk, version, chunks.length));
+for (const chunk of kanjiChunks) writeFileSync(join(out, `${chunk.name}.sql`), kanjiChunkSql(chunk, kanjiVersion, kanjiChunks.length));
 const common = entries.filter((e) => e.common).length;
 writeFileSync(
   join(out, 'manifest.json'),

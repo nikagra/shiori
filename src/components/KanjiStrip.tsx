@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { kanjiHref } from '../nav';
-import { uniqueKanji } from '../../shared/furigana';
-import type { KanjiEntry } from '../../shared/kanjiEntry';
+import { kanjiCharacters } from '../../shared/furigana';
+import { KANJI_PER_LOOKUP, type KanjiEntry } from '../../shared/kanjiEntry';
 
 // The kanji a word is written with, each with its first meanings and
 // readings, as jisho shows them beside a word. A tap opens the kanji's page
@@ -14,20 +14,24 @@ const known = new Map<string, KanjiEntry | null>();
 
 /** The kanji entries for the kanji in `text` (each null while the kanji aren't loaded). */
 export function useKanji(text: string | null): { literal: string; entry: KanjiEntry | null }[] {
-  const chars = uniqueKanji(text ?? '');
+  const chars = kanjiCharacters(text ?? '').join('');
   const [, setLoaded] = useState(0);
   useEffect(() => {
     const missing = [...chars].filter((c) => !known.has(c));
     if (missing.length === 0) return;
     let live = true;
-    // Only a help: when the lookup fails, the kanji show without their meanings.
-    api.kanjiIn(missing.join('')).then(
-      (entries) => {
-        for (const c of missing) known.set(c, entries.find((e) => e.literal === c) ?? null);
-        if (live) setLoaded((n) => n + 1);
-      },
-      () => undefined,
-    );
+    // In batches the server answers whole, so a kanji it wasn't asked about isn't taken as missing.
+    for (let i = 0; i < missing.length; i += KANJI_PER_LOOKUP) {
+      const batch = missing.slice(i, i + KANJI_PER_LOOKUP);
+      // Only a help: when the lookup fails, the kanji show without their meanings.
+      api.kanjiIn(batch.join('')).then(
+        (entries) => {
+          for (const c of batch) known.set(c, entries.find((e) => e.literal === c) ?? null);
+          if (live) setLoaded((n) => n + 1);
+        },
+        () => undefined,
+      );
+    }
     return () => {
       live = false;
     };
@@ -35,7 +39,7 @@ export function useKanji(text: string | null): { literal: string; entry: KanjiEn
   return [...chars].map((literal) => ({ literal, entry: known.get(literal) ?? null }));
 }
 
-/** "posture, build, pretend": a kanji's first meanings. */
+/** "posture, stance, appearance": a kanji's first meanings. */
 export const kanjiMeanings = (k: KanjiEntry, max = 3) => k.meanings.slice(0, max).join(', ');
 
 export function KanjiStrip({

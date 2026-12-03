@@ -262,13 +262,14 @@ export function entryCoreMeaning(senses: DictSense[], maxGlosses = 3): string {
 // ---------------------------------------------------------------- loading
 
 /** A SQL string literal. */
-const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
+export const sqlText = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /** D1 refuses statements over 100 KB; multi-row inserts stay well under it (in UTF-8 bytes). */
 const MAX_STATEMENT = 50_000;
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 
-function inserts(head: string, rows: string[]): string[] {
+/** Rows inserted in as few statements as fit under D1's limit. */
+export function sqlInserts(head: string, rows: string[]): string[] {
   const out: string[] = [];
   let batch: string[] = [];
   let size = 0;
@@ -305,11 +306,11 @@ export function chunkSql(chunk: Chunk, version: string, chunks: number): string 
   return [
     `DELETE FROM entries_fts WHERE rowid BETWEEN ${chunk.first} AND ${last};`,
     `DELETE FROM entries WHERE id BETWEEN ${chunk.first} AND ${last};`,
-    ...inserts(
+    ...sqlInserts(
       'INSERT INTO entries (id, seq, data) VALUES',
       ids.map(({ id, e }) => `(${id}, ${e.seq}, ${sqlText(JSON.stringify(e))})`),
     ),
-    ...inserts(
+    ...sqlInserts(
       'INSERT INTO entries_fts (rowid, forms, glosses, seq) VALUES',
       ids.map(({ id, e }) => {
         const t = indexText(e);

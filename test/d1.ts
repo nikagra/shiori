@@ -95,8 +95,8 @@ export function createDictDb(chunkSize = 1000, loaded = Infinity, kanji = true):
   };
   const chunks = toChunks(sample.entries, chunkSize);
   const kanjiChunks = toKanjiChunks(sample.kanji, chunkSize);
-  const total = chunks.length + kanjiChunks.length;
-  for (const chunk of chunks.slice(0, loaded)) db.exec(chunkSql(chunk, sample.version, total));
-  if (kanji) for (const chunk of kanjiChunks) db.exec(kanjiChunkSql(chunk, sample.kanjiVersion, total));
+  for (const chunk of chunks.slice(0, loaded)) db.exec(chunkSql(chunk, sample.version, chunks.length));
+  // Kanji load after the words, as dict:load does.
+  if (kanji && loaded >= chunks.length) for (const chunk of kanjiChunks) db.exec(kanjiChunkSql(chunk, sample.kanjiVersion, kanjiChunks.length));
   return new FakeD1(db) as unknown as D1Database;
 }

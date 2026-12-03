@@ -4,8 +4,8 @@ import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, kanjiHref, wordHref } from '../nav';
-import { gradeLabel, KRAD_STAND_INS, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
-import { isKanji, N4_KANJI, N5_KANJI } from '../../shared/furigana';
+import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
+import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
 // A kanji's own page, like jisho's (#/kanji/構): what it means, how it's
@@ -13,9 +13,6 @@ import { STATE_LABELS } from '../../shared/wordSearch';
 // then dictionary words starting with it. Kanji are their own kind of entry,
 // linked to words through the characters a word is written with (Mikita,
 // 2 Dec).
-
-/** Parts that are only parts (亻, 氵): no page to open. */
-const PART_FORMS = new Set(Object.values(KRAD_STAND_INS));
 
 /** "N4" when the kanji is on Shiori's N5 or N4 list (the lists furigana use). */
 const levelOf = (literal: string) => (N5_KANJI.includes(literal) ? 'N5' : N4_KANJI.includes(literal) ? 'N4' : null);
@@ -57,7 +54,7 @@ export function KanjiPage({ literal }: { literal: string }) {
         </div>
       </section>
 
-      {kanji && <KanjiFacts kanji={kanji} />}
+      {kanji && <KanjiFacts kanji={kanji} partPages={data.partPages} />}
 
       <section className="card stack stack--tight" aria-label="Memory hook">
         <HookField
@@ -138,11 +135,12 @@ export function KanjiPage({ literal }: { literal: string }) {
 }
 
 /** Readings, strokes, radical, parts and how common it is, as on jisho. */
-function KanjiFacts({ kanji }: { kanji: KanjiEntry }) {
+function KanjiFacts({ kanji, partPages }: { kanji: KanjiEntry; partPages: string[] }) {
   const radical = radicalChar(kanji.radical);
   const grade = gradeLabel(kanji.grade);
-  const char = (c: string) =>
-    isKanji(c) && c !== kanji.literal && !PART_FORMS.has(c) ? (
+  // The radical is always a kanji of its own (木, 夕); a part only when it has a page (日 does, ⺌ doesn't).
+  const char = (c: string, linked: boolean) =>
+    linked && c !== kanji.literal ? (
       <a key={c} href={kanjiHref(c)} lang="ja">
         {c}
       </a>
@@ -181,13 +179,13 @@ function KanjiFacts({ kanji }: { kanji: KanjiEntry }) {
         <strong>{kanji.strokes}</strong> strokes
         {radical && (
           <>
-            {' · '}radical {char(radical)} <span className="muted">(no. {kanji.radical})</span>
+            {' · '}radical {char(radical, true)} <span className="muted">(no. {kanji.radical})</span>
           </>
         )}
       </p>
       {kanji.parts && kanji.parts.length > 0 && (
         <p className="small kanji-facts__parts" data-testid="kanji-parts">
-          Parts: {kanji.parts.map(char)}
+          Parts: {kanji.parts.map((p) => char(p, partPages.includes(p)))}
         </p>
       )}
       {(grade || kanji.freq) && (

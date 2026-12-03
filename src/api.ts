@@ -162,6 +162,8 @@ export interface KanjiPageData {
   dictWords: DictEntry[];
   /** Your words linked to those dictionary words. */
   mine: MyEntryWord[];
+  /** The kanji's parts that have kanji pages of their own. */
+  partPages: string[];
 }
 
 export interface ImportResult {

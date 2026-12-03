@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
 import { shortPos, writtenForm, type Word } from '../api';
 import { checkReading } from '../../shared/kana';
-import { furigana as furiganaSegments, hiddenKanji, isKanji } from '../../shared/furigana';
+import { furigana as furiganaSegments, hiddenKanji, isKanjiCharacter } from '../../shared/furigana';
 import { useFurigana } from '../furigana';
 import { speak } from '../speech';
 import { kanjiHref } from '../nav';
@@ -122,7 +122,7 @@ function KanjiLinks({ text }: { text: string }) {
   return (
     <>
       {[...text].map((ch, i) =>
-        isKanji(ch) ? (
+        isKanjiCharacter(ch) ? (
           <a key={i} href={kanjiHref(ch)} className="kanji-link">
             {ch}
           </a>

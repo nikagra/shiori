@@ -228,21 +228,27 @@ word is written with, so nothing has to be kept in sync.
   classical radical, school grade, newspaper frequency) and KRADFILE (the
   parts a kanji is drawn with), both from jmdict-simplified's release
   pinned in `dict-sources.json`, EDRDG licence (CC BY-SA 4.0), credited in
-  Settings › Dictionary. About 13,000 kanji, one JSON row each
+  Settings › Dictionary. About 10,400 kanji, one JSON row each
   (`KanjiEntry`) in `shiori-dict`'s `kanji` table (`dict-migrations/0002_kanji.sql`).
   The radical shows as the kanji it stands for (75 → 木, from the Kangxi
-  radicals block); there's no radical name table.
+  radicals block); there's no radical name table. KRADFILE writes some
+  parts as a kanji containing them (化 for 亻, 乞 for 𠂉); they show as the
+  part (`KRAD_STAND_INS`), also on the stand-in's own page (化: 亻 匕).
+  々, 〆 and ヶ aren't kanji here (`isKanjiCharacter`): they have no entry.
 - **Loading.** `dict:download` fetches both, `dict:build` writes kanji
   chunks `k001`, `k002`, … (most used first) after the word chunks, and
-  `dict:load` loads them like the others: one row write per kanji. A
-  dictionary loaded before kanji counts as incomplete (`--status`) until
-  they're in, so the nightly workflow loads them by itself. `meta`'s
-  `kanji_version` names the KANJIDIC2 loaded; a new one loads the kanji
-  chunks again without the words.
+  `dict:load` loads them like the others: about two row writes per kanji
+  (the row and its key). `meta` counts them apart (`kanji_chunks`), so the
+  words count as complete (`dict_checked`, Settings) while kanji load.
+  `kanji_version` names the KANJIDIC2 and KRADFILE releases
+  (`kanjiSourcesVersion`); until the ones pinned in `dict-sources.json` are
+  all in, `--status` says incomplete, so the nightly workflow loads them by
+  itself, and a new release of either loads the kanji again without the
+  words.
 - **The kanji page** (`#/kanji/構`): the kanji large with its meanings,
   N5 or N4 from Shiori's own lists; kun readings (each a search for its word,
   かま.える → 構える) and on readings, each with audio; strokes, radical and
-  parts (each a link when it's a kanji); grade and frequency. Then your own
+  parts (each a link when it has a page: 日 does, ⺌ doesn't); grade and frequency. Then your own
   memory hook for the kanji (study table `kanji`, migration `0007_kanji`,
   in backups), **your words written with it** (learned first, with list and
   state; a tap opens the word in its list), and **dictionary words starting
