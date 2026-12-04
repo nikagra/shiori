@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
-import { readingTraps, TRAP_LABELS, writingPrompt, type Question } from '../../shared/kanjiTest';
+import { kanjiToWrite, readingTraps, TRAP_LABELS, writingPrompt, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
 import { StrokeOrderDetails } from './StrokeOrder';
 import { DrawingPad } from './DrawingPad';
 import { kanjiCharacters } from '../../shared/furigana';
 import { KanaInput, SpeakButton } from './ui';
+import { useFurigana } from '../furigana';
 
 // One kanji test question (shared/kanjiTest.ts), as the N4 test asks it:
 // read a word in kanji (typed and checked, naming the detail you missed),
@@ -21,6 +22,7 @@ export type TestKanjiPlace = ReadonlyMap<string, { lesson: number; later: boolea
 export function KanjiQuestion({ question, test, onAnswer }: { question: Question; test: TestKanjiPlace; onAnswer: (right: boolean) => void }) {
   const [result, setResult] = useState<{ right: boolean; note?: string } | null>(null);
   const [shown, setShown] = useState(false);
+  const { known } = useFurigana();
   const answer = (right: boolean, note?: string) => setResult({ right, note });
 
   const next = result && (
@@ -117,7 +119,8 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
 
   if (question.kind !== 'lookalike') {
     // The kanji to write are boxes under their reading; the word's other kanji are written out, so you know which to write.
-    const prompt = writingPrompt(word, question.kanji);
+    // Every kanji you should know is boxed, not only the ones asked about.
+    const prompt = writingPrompt(word, kanjiToWrite(word.kanji, question.kanji, test, known));
     const toWrite = prompt.filter((p) => p.blank).flatMap((p) => [...p.text]);
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="writing">

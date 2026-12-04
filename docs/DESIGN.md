@@ -292,8 +292,11 @@ FSRS (kanji cards come after the test).
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,
   small ゃゅょ, a long vowel, `readingTraps`), a **Writing** question (the
-  word with the kanji asked about as boxes under their reading and its
-  other kanji written out with theirs, `writingPrompt`, so you know which
+  word with the kanji you should know as boxes under their reading and
+  its other kanji written out with theirs (`kanjiToWrite`: the kanji
+  asked, the test's Now kanji from any lesson, and, for kanji not on the
+  test, the ones you know in Settings › Furigana; the test's Now/Later
+  wins over that, Mikita, 3 Dec), `writingPrompt`, so you know which
   to write (Mikita, 3 Dec); write in the drawing pad's squares, one per
   kanji to write (DrawingPad: finger or mouse, Undo, Clear, kept after
   Show answer to compare; Mikita, 3 Dec, for practice in bed with only the
