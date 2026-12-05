@@ -22,6 +22,8 @@ export function KanjiTest() {
   const [kinds, setKinds] = useState<Set<QuestionKind>>(new Set(QUESTION_KINDS));
   const [order, setOrder] = useState<Order>('shuffled');
   const [session, setSession] = useState<Question[] | null>(null);
+  /** Counts the goes, so a go at the missed ones starts afresh rather than on the last one's end. */
+  const [round, setRound] = useState(0);
 
   const load = () =>
     api.kanjiTest().then((d) => {
@@ -43,9 +45,11 @@ export function KanjiTest() {
   if (session) {
     return (
       <KanjiSession
+        key={round}
         questions={session}
         test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: l.lesson, later: k.later }] as const)))}
         onEnd={(again) => {
+          setRound((r) => r + 1);
           setSession(again.length ? orderQuestions(again, 'shuffled', {}, Math.random) : null);
           if (!again.length) load();
         }}
