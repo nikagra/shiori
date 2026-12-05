@@ -93,6 +93,15 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   const stats = (await (await request.get('/api/kanji-test')).json()) as { stats: Record<string, { misses: number }> };
   expect(Object.values(stats.stats)).toEqual([{ misses: 1, rights: 0 }]);
 
+  // The missed ones, again: a new go, from the first question.
+  await page.getByRole('button', { name: 'Practise the missed ones' }).click();
+  await expect(question).toHaveAttribute('data-kind', 'reading');
+  await expect(question).toContainText('明るい');
+  await page.getByLabel('Answer in kana').fill('akarui');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Done, all 1 question right the first time.')).toBeVisible();
+
   await page.goto('/#/');
   await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
 });
