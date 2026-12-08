@@ -290,6 +290,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      only the ones asked.
    - ~~Drawing pad~~ (Mikita, 3 Dec): done (3 Dec), squares to write a
      Writing question's kanji in with a finger.
+   - ~~Shorter goes, and Continue~~ (Mikita, 8 Dec): done (8 Dec), 20, 40
+     or all questions per go, and an unfinished go carries on after a
+     reload.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji
