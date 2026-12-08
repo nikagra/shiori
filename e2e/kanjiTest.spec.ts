@@ -41,7 +41,7 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await expect(page).toHaveURL(/#\/kanji-test$/);
   await expect(page.getByTestId('kanji-lesson')).toHaveCount(20);
   await expect(page.getByLabel('Words from')).toHaveValue(/\d+/);
-  await expect(page.getByText('2 words in Sakura Kanji Vocab written with kanji.')).toBeVisible();
+  await expect(page.getByText('2 words written with kanji, in Sakura Kanji Vocab or linked to a lesson.')).toBeVisible();
 
   // The test date counts down, here and on Home.
   const date = new Date();

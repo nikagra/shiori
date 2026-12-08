@@ -8,6 +8,7 @@ import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
+import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
 import { createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');
@@ -61,6 +62,11 @@ async function studySomething() {
   await repo.setKanjiHook(db, '構', "it's a tree's frame", now);
   await repo.setKanjiLater(db, ['遠'], true, now);
   await repo.recordKanjiAnswer(db, 'reading:1', false, now);
+  // A course of your own, with a lesson and a word linked to it.
+  const course = await createCourse(db, { name: "Mikita's N3", listId: MANGA }, now);
+  const lesson = await createLesson(db, course.id, { label: '1-1', title: '駐車場 Parking', group: 'Week 1' }, now);
+  await updateLesson(db, lesson.id, { kanji: withKanji.kanji! }, now);
+  await linkWords(db, [{ lessonId: lesson.id, wordId: withKanji.id }], now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),
@@ -141,6 +147,8 @@ describe('backup file', () => {
     const old = structuredClone(backup);
     old.schema = '0002_furigana';
     delete (old.tables as Partial<Backup['tables']>).lists;
+    // Nor kanji courses, which point at lists.
+    for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
     for (const row of [...old.tables.words, ...old.tables.pages]) delete row.list_id;
     // An import label that isn't one of the starting lists becomes a list of its own.
     old.tables.words.at(-1)!.source_list = 'Yotsuba';

@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { KANJI_LESSONS } from '../shared/kanjiLessons';
+import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, wordsForLessons, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
+const lessonOf = (literal: string) => KANJI_LESSONS.find((l) => l.kanji.includes(literal))?.lesson ?? null;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
 
 describe('the kanji test set', () => {
   it('has twenty lessons of ten kanji, none twice', () => {
     expect(KANJI_LESSONS).toHaveLength(20);
     for (const l of KANJI_LESSONS) expect([...l.kanji]).toHaveLength(10);
-    expect(new Set(TEST_KANJI).size).toBe(200);
-    expect(lessonOf('遠')).toBe(2);
-    expect(lessonOf('猫')).toBeNull();
+    expect(new Set(KANJI_LESSONS.flatMap((l) => [...l.kanji])).size).toBe(200);
   });
 });
 
@@ -131,5 +130,16 @@ describe('a go of some questions', () => {
   it('asks all of them without a size, or with one at least as big', () => {
     expect(pickGo(questions, 'shuffled', stats, null, fixed)).toHaveLength(5);
     expect(pickGo(questions, 'shuffled', stats, 20, fixed)).toHaveLength(5);
+  });
+});
+
+describe('the words of the lessons picked', () => {
+  const word = (id: number, lessons?: number[]): TestWord => ({ id, kanji: '明日', kana: 'あした', coreMeaning: 'tomorrow', furigana: null, lessons });
+  const words = [word(1), word(2, [2]), word(3, [10]), word(4, [])];
+
+  it('takes a linked word only with its lesson, and any other word by its kanji', () => {
+    expect(wordsForLessons(words, new Set([2])).map((w) => w.id)).toEqual([1, 2, 4]);
+    expect(wordsForLessons(words, new Set([2, 10])).map((w) => w.id)).toEqual([1, 2, 3, 4]);
+    expect(wordsForLessons(words, new Set()).map((w) => w.id)).toEqual([1, 4]);
   });
 });

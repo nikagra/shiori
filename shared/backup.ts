@@ -3,8 +3,26 @@
 // load into a fresh database. No imports, so Node can run that script directly.
 
 /** Tables in an order that satisfies the foreign keys when loading. */
-export const BACKUP_TABLES = ['lists', 'words', 'pages', 'page_words', 'cards', 'review_log', 'settings', 'kanji_hints', 'kanji', 'kanji_practice'] as const;
+export const BACKUP_TABLES = [
+  'lists',
+  'words',
+  'pages',
+  'page_words',
+  'cards',
+  'review_log',
+  'settings',
+  'kanji_hints',
+  'kanji',
+  'kanji_practice',
+  'kanji_courses',
+  'kanji_lessons',
+  'kanji_lesson_kanji',
+  'kanji_lesson_words',
+] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
+
+/** The kanji course tables (0009): a database starts with one course in them. */
+const COURSE_TABLES: readonly BackupTable[] = ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'];
 
 /** The migration that added each table: a backup from before it has no rows for it. */
 export const TABLE_SINCE: Record<BackupTable, string> = {
@@ -18,10 +36,14 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   kanji_hints: '0002_furigana',
   kanji: '0007_kanji',
   kanji_practice: '0008_kanji_test',
+  kanji_courses: '0009_kanji_courses',
+  kanji_lessons: '0009_kanji_courses',
+  kanji_lesson_kanji: '0009_kanji_courses',
+  kanji_lesson_words: '0009_kanji_courses',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0008_kanji_test';
+export const BACKUP_SCHEMA = '0009_kanji_courses';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -144,9 +166,24 @@ function literal(value: BackupValue): string {
  */
 export function backupToSql(backup: Backup, { replace = false } = {}): string {
   const lines = [`-- Shiori backup from ${backup.exportedAt}, schema ${backup.schema}`];
-  if (replace) for (const table of [...BACKUP_TABLES].reverse()) lines.push(`DELETE FROM ${table};`);
-  // A migrated database starts with the default lists; the backup brings its own.
-  else if (backup.schema >= TABLE_SINCE.lists) lines.push('DELETE FROM lists;');
+  // A migrated database starts with the default lists and the Sakura N4
+  // course. A backup with courses brings its own; one from before them keeps
+  // the courses and lessons already there (on a fresh database, the starting
+  // course), without word links or a list, as its words and lists replace
+  // them.
+  const hasCourses = backup.schema >= TABLE_SINCE.kanji_courses || backup.tables.kanji_courses.length > 0;
+  const keepCourse = ['UPDATE kanji_courses SET list_id = NULL;'];
+  if (replace) {
+    for (const table of [...BACKUP_TABLES].reverse()) {
+      if (hasCourses || !COURSE_TABLES.includes(table)) lines.push(`DELETE FROM ${table};`);
+      else if (table === 'kanji_lesson_words') lines.push(`DELETE FROM ${table};`);
+    }
+    if (!hasCourses) lines.splice(1, 0, ...keepCourse);
+  } else {
+    if (hasCourses) lines.push('DELETE FROM kanji_lesson_words;', 'DELETE FROM kanji_lesson_kanji;', 'DELETE FROM kanji_lessons;', 'DELETE FROM kanji_courses;');
+    else lines.push(...keepCourse);
+    if (backup.schema >= TABLE_SINCE.lists) lines.push('DELETE FROM lists;');
+  }
   for (const table of BACKUP_TABLES) {
     for (const row of backup.tables[table]) {
       const cols = Object.keys(row);

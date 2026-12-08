@@ -5,11 +5,13 @@ import { Notice, plural, Progress } from '../components/ui';
 import { kanjiHref } from '../nav';
 import { retryAt } from '../../shared/pageSession';
 import { useSettings } from '../settings';
-import { GO_SIZES, KIND_LABELS, orderQuestions, pickGo, QUESTION_KINDS, testIn, testQuestions, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
+import { GO_SIZES, KIND_LABELS, orderQuestions, pickGo, QUESTION_KINDS, testIn, testQuestions, wordsForLessons, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
+import { lessonName } from '../../shared/kanjiCourse';
 
-// Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): the class's 200
-// N4 kanji by lesson, each Now or Later, and practice the way the test asks,
-// from your words in the kanji vocab list. Nothing goes to FSRS: a miss comes
+// Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): a kanji course's
+// lessons (the class's 200 N4 kanji to begin with), each kanji Now or Later,
+// and practice the way the test asks, from the lessons' words and the words
+// in the course's list. Nothing goes to FSRS: a miss comes
 // back after a few others until it's right, and each question's first answer
 // is counted for "Weakest first".
 
@@ -76,7 +78,7 @@ export function KanjiTest() {
 
   /** The Now kanji of the lessons picked. */
   const kanji = useMemo(() => (data && lessons ? data.lessons.filter((l) => lessons.has(l.lesson)).flatMap((l) => l.kanji.filter((k) => !k.later)) : []), [data, lessons]);
-  const questions = useMemo(() => (data ? testQuestions(data.words, kanji, kinds, Math.random) : []), [data, kanji, kinds]);
+  const questions = useMemo(() => (data && lessons ? testQuestions(wordsForLessons(data.words, lessons), kanji, kinds, Math.random) : []), [data, lessons, kanji, kinds]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!data || !lessons) return <p className="muted">Loading…</p>;
@@ -87,7 +89,7 @@ export function KanjiTest() {
         key={round}
         go={session}
         keep={round === kept}
-        test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: l.lesson, later: k.later }] as const)))}
+        test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: lessonName(l.label), later: k.later }] as const)))}
         onEnd={(again) => {
           setSession(again.length ? newGo(orderQuestions(again, 'shuffled', {}, Math.random)) : null);
           setRound((r) => r + 1);
@@ -109,7 +111,10 @@ export function KanjiTest() {
   const saveSettings = async (changes: Parameters<typeof api.setKanjiTestSettings>[0]) => {
     try {
       const settings = await api.setKanjiTestSettings(changes);
-      if (changes.listId !== undefined) await load();
+      if (changes.courseId !== undefined) {
+        setLessons(null);
+        await load();
+      } else if (changes.listId !== undefined) await load();
       else setData({ ...data, settings });
     } catch (e) {
       setError((e as Error).message);
@@ -130,8 +135,11 @@ export function KanjiTest() {
     <div className="stack">
       <h1>Kanji test</h1>
       <p className="muted">
-        The class’s N4 kanji, lesson by lesson. Practise them the way the test asks: read a word, write it from its reading, pick it among look-alikes, recall a kanji’s
+        A kanji course, lesson by lesson. Practise it the way the test asks: read a word, write it from its reading, pick it among look-alikes, recall a kanji’s
         meaning. Tap a kanji to put it off for later. Nothing here changes your reviews.
+      </p>
+      <p className="small">
+        <a href="#/kanji-courses">Kanji courses</a>: lessons, their kanji and their words.
       </p>
 
       <section className="card stack stack--tight" aria-label="Test">
@@ -140,6 +148,18 @@ export function KanjiTest() {
           <input type="date" value={data.settings.date ?? ''} onChange={(e) => saveSettings({ date: e.target.value || null })} />
         </label>
         {countdown && <p className="small muted" data-testid="test-countdown">{countdown}</p>}
+        {data.courses.length > 1 && (
+          <label className="row row--between">
+            <span>Course</span>
+            <select value={data.settings.courseId ?? ''} onChange={(e) => saveSettings({ courseId: Number(e.target.value) })} aria-label="Course">
+              {data.courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="row row--between">
           <span>Words from</span>
           <select value={data.settings.listId ?? ''} onChange={(e) => e.target.value && saveSettings({ listId: Number(e.target.value) })} aria-label="Words from">
@@ -152,7 +172,7 @@ export function KanjiTest() {
           </select>
         </label>
         <p className="small muted">
-          {list ? `${plural(data.words.length, 'word')} in ${list.name} written with kanji.` : 'Questions about words come from the list you pick: your class kanji vocab.'}
+          {list ? `${plural(data.words.length, 'word')} written with kanji, in ${list.name} or linked to a lesson.` : 'Questions about words come from the lessons’ words and the list you pick: your class kanji vocab.'}
         </p>
       </section>
 
@@ -235,7 +255,7 @@ export function KanjiTest() {
                   <label className="kanji-lesson__name">
                     <input type="checkbox" checked={lessons.has(l.lesson)} onChange={() => setLessons(toggle(lessons, l.lesson))} />
                     <span>
-                      L{l.lesson} <span lang="ja">{l.theme}</span>
+                      {lessonName(l.label)} <span lang="ja">{l.theme}</span>
                     </span>
                   </label>
                   <button type="button" className="link-button small" onClick={() => setLater(l.kanji.map((k) => k.literal), !allLater)}>

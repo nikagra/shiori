@@ -7,6 +7,7 @@ import { KANJI_PER_LOOKUP } from '../shared/kanjiEntry';
 import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
+import * as courses from './kanjiCourses';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
@@ -48,13 +49,18 @@ app.get('/stats', async (c) => {
 app.post('/import', async (c) => {
   // `list` imports by list name: what the app sent before lists had ids, and
   // what the end-to-end helpers use. An unknown name is refused.
-  const body = await c.req.json<{ text?: string; listId?: number; list?: string }>();
+  // With `lessonId`, the words are also linked to that kanji lesson (Mikita: one Renshuu list per lesson).
+  const body = await c.req.json<{ text?: string; listId?: number; list?: string; lessonId?: number }>();
   if (!body.text?.trim()) throw new db.AppError(400, 'the file is empty');
   const listId = body.listId !== undefined ? intParam(body.listId, 'listId') : body.list?.trim() ? await db.listIdByName(c.env.DB, body.list) : null;
   if (listId === null) throw new db.AppError(400, 'pick a list for the words');
+  const lessonId = body.lessonId === undefined ? null : intParam(body.lessonId, 'lessonId');
+  if (lessonId !== null) await courses.getLesson(c.env.DB, lessonId);
   const parsed = parseRenshuuExport(body.text);
-  const summary = await db.importWords(c.env.DB, parsed.words, listId, new Date());
-  return c.json({ format: parsed.format, ...summary, issues: parsed.issues });
+  const now = new Date();
+  const summary = await db.importWords(c.env.DB, parsed.words, listId, now);
+  const lesson = lessonId === null ? null : await courses.linkImported(c.env.DB, lessonId, parsed.words, now);
+  return c.json({ format: parsed.format, ...summary, issues: parsed.issues, ...(lesson && { lesson }) });
 });
 
 app.get('/triage', async (c) => {
@@ -240,7 +246,7 @@ app.get('/kanji/:literal', async (c) => {
     // Parts that are kanji in their own right (日 in 明, 亻 in 休) open their pages.
     kanjiEntries(c.env.DICT, kanji?.parts ?? []).then((parts) => parts.map((p) => p.literal)),
   ]);
-  return c.json({ literal, kanji: kanji ?? null, words, hook, dictWords, mine, partPages });
+  return c.json({ literal, kanji: kanji ?? null, words, hook, dictWords, mine, partPages, lessons: await courses.lessonsOfKanji(c.env.DB, literal) });
 });
 
 app.put('/kanji/:literal/hook', async (c) => {
@@ -266,6 +272,56 @@ app.post('/kanji-test/answer', async (c) => {
   await db.recordKanjiAnswer(c.env.DB, body.question, body.right, new Date());
   return c.json({ ok: true });
 });
+
+// Kanji courses and lessons (worker/kanjiCourses.ts).
+app.get('/kanji-courses', async (c) => c.json(await courses.listCourses(c.env.DB)));
+
+app.post('/kanji-courses', async (c) => c.json(await courses.createCourse(c.env.DB, await c.req.json(), new Date())));
+
+app.put('/kanji-courses/:id', async (c) => {
+  await courses.updateCourse(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date());
+  return c.json({ ok: true });
+});
+
+app.delete('/kanji-courses/:id', async (c) => {
+  await courses.deleteCourse(c.env.DB, intParam(c.req.param('id'), 'id'));
+  return c.json({ ok: true });
+});
+
+app.post('/kanji-courses/:id/lessons', async (c) => c.json(await courses.createLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
+
+// Words of a list proposed for the course's lessons, going by their kanji.
+app.get('/kanji-courses/:id/proposals', async (c) =>
+  c.json(await courses.lessonProposals(c.env.DB, intParam(c.req.query('list'), 'list'), intParam(c.req.param('id'), 'id'))),
+);
+
+app.get('/kanji-lessons/:id', async (c) => c.json(await courses.getLesson(c.env.DB, intParam(c.req.param('id'), 'id'))));
+
+app.put('/kanji-lessons/:id', async (c) => {
+  await courses.updateLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date());
+  return c.json({ ok: true });
+});
+
+app.delete('/kanji-lessons/:id', async (c) => {
+  await courses.deleteLesson(c.env.DB, intParam(c.req.param('id'), 'id'));
+  return c.json({ ok: true });
+});
+
+app.post('/kanji-lessons/links', async (c) => {
+  const body = await c.req.json<{ links?: unknown } | null>();
+  return c.json(await courses.linkWords(c.env.DB, body?.links, new Date()));
+});
+
+app.delete('/kanji-lessons/:id/words/:wordId', async (c) => {
+  await courses.unlinkWord(c.env.DB, intParam(c.req.param('id'), 'id'), intParam(c.req.param('wordId'), 'wordId'));
+  return c.json({ ok: true });
+});
+
+// A word's kanji lessons: the ones it's in, and the ones whose kanji it's written with.
+app.get('/words/:id/kanji-lessons', async (c) => c.json(await courses.wordLessons(c.env.DB, intParam(c.req.param('id'), 'id'))));
+
+// Body { courseId, lessonId }: the word's lesson in that course, or none (null).
+app.put('/words/:id/kanji-lessons', async (c) => c.json(await courses.setWordLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));
 

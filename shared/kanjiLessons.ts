@@ -1,6 +1,8 @@
 // The class's N4 kanji, lesson by lesson (Mikita's handouts, 3 Dec 2026):
-// ten kanji a lesson, twenty lessons, 200 kanji. They're the kanji test set
-// (#/kanji-test); each can be put off for later there.
+// ten kanji a lesson, twenty lessons, 200 kanji. Since 8 Dec they live in the
+// database as the starting course, "Sakura N4" (migration 0009, which ends
+// with SAKURA_N4_SEED word for word; a test checks). This file only makes
+// that course: once it exists you change it in the app.
 
 export interface KanjiLesson {
   lesson: number;
@@ -31,8 +33,28 @@ export const KANJI_LESSONS: readonly KanjiLesson[] = [
   { lesson: 20, theme: '動詞 Verbs 2', kanji: '引開閉去死集知売説思' },
 ];
 
-/** Every test kanji, in lesson order. */
-export const TEST_KANJI = KANJI_LESSONS.flatMap((l) => [...l.kanji]);
+const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+const quote = (s: string) => `'${s.replaceAll("'", "''")}'`;
 
-/** The lesson a kanji is taught in, or null. */
-export const lessonOf = (literal: string) => KANJI_LESSONS.find((l) => l.kanji.includes(literal))?.lesson ?? null;
+/**
+ * Makes the Sakura N4 course with its twenty lessons and their kanji. Its
+ * words come from the kanji test's list (settings 'kanji_test'), or else the
+ * first list with "kanji" in its name. Migration 0009 ends with it, word
+ * for word, and a reset for end-to-end tests runs it again.
+ */
+export const SAKURA_N4_SEED = [
+  `INSERT INTO kanji_courses (name, list_id, position, created_at, updated_at) VALUES ('Sakura N4',
+  COALESCE(
+    (SELECT l.id FROM lists l JOIN settings s ON s.key = 'kanji_test' WHERE l.id = json_extract(s.value, '$.listId')),
+    (SELECT id FROM lists WHERE name LIKE '%kanji%' ORDER BY id LIMIT 1)),
+  1, ${NOW}, ${NOW});`,
+  `INSERT INTO kanji_lessons (course_id, position, label, title, created_at, updated_at) VALUES\n${KANJI_LESSONS.map(
+    (l) => `  ((SELECT id FROM kanji_courses WHERE name = 'Sakura N4'), ${l.lesson}, '${l.lesson}', ${quote(l.theme)}, ${NOW}, ${NOW})`,
+  ).join(',\n')};`,
+  `INSERT INTO kanji_lesson_kanji (lesson_id, course_id, literal, position) VALUES\n${KANJI_LESSONS.flatMap((l) =>
+    [...l.kanji].map(
+      (k, i) =>
+        `  ((SELECT id FROM kanji_lessons WHERE label = '${l.lesson}' AND course_id = (SELECT id FROM kanji_courses WHERE name = 'Sakura N4')), (SELECT id FROM kanji_courses WHERE name = 'Sakura N4'), '${k}', ${i + 1})`,
+    ),
+  ).join(',\n')};`,
+].join('\n');

@@ -1591,3 +1591,33 @@ html.drawing * {
   justify-content: center;
   gap: 16px;
 }
+
+/* Kanji courses (#/kanji-courses) and a lesson's kanji (#/kanji-lessons/5) */
+.kanji-row {
+  font-family: var(--font-jp);
+  font-size: 1.1rem;
+  letter-spacing: 0.05em;
+}
+
+.lesson-kanji {
+  flex-wrap: nowrap;
+  min-height: 44px;
+}
+
+.lesson-kanji__char {
+  font-family: var(--font-jp);
+  font-size: 1.6rem;
+  min-width: 2.2rem;
+  text-align: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lesson-kanji__meaning {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

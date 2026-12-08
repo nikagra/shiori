@@ -28,11 +28,14 @@ export interface TestWord {
   coreMeaning: string;
   /** The dictionary's reading per kanji, when it spells this word. */
   furigana: Ruby[] | null;
+  /** The course's lessons it's linked to (none: it's asked by its kanji). */
+  lessons?: number[];
 }
 
 /** A test kanji with what its questions need. */
 export interface TestKanji {
   literal: string;
+  /** The lesson's id. */
   lesson: number;
   meanings: string[];
   readings: string[];
@@ -50,14 +53,19 @@ export type QuestionStats = Record<string, { misses: number; rights: number }>;
 
 /** Where questions come from, and when the test is (settings 'kanji_test'). */
 export interface KanjiTestSettings {
-  /** The list whose words are the questions: by default the first with "kanji" in its name. */
+  /** The kanji course practised: by default the first. */
+  courseId: number | null;
+  /** The list whose words are the questions: the course's; before courses, the first with "kanji" in its name. */
   listId: number | null;
   /** "2026-12-16", or null. */
   date: string | null;
 }
 
 export interface KanjiTestLesson {
+  /** The lesson's id. */
   lesson: number;
+  /** "1", "1-1". */
+  label: string;
   theme: string;
   kanji: (TestKanji & { later: boolean })[];
 }
@@ -65,6 +73,7 @@ export interface KanjiTestLesson {
 /** GET /api/kanji-test: everything the kanji test screen needs. */
 export interface KanjiTestData {
   settings: KanjiTestSettings;
+  courses: { id: number; name: string }[];
   lessons: KanjiTestLesson[];
   words: TestWord[];
   stats: QuestionStats;
@@ -99,6 +108,14 @@ export function similarKanji(
     .slice(0, n)
     .map(({ k }) => k.literal);
 }
+
+/**
+ * The words to ask about when these lessons are picked: a word linked to a
+ * lesson comes with its lesson (Mikita, 8 Dec: lessons with their own words);
+ * any other is asked by its kanji, as before lessons had words.
+ */
+export const wordsForLessons = (words: readonly TestWord[], picked: ReadonlySet<number>) =>
+  words.filter((w) => !w.lessons?.length || w.lessons.some((l) => picked.has(l)));
 
 /**
  * The questions for the kanji asked about now: each word using one of them
