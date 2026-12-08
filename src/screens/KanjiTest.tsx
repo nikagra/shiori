@@ -4,7 +4,8 @@ import { KanjiQuestion, type TestKanjiPlace } from '../components/KanjiQuestion'
 import { Notice, plural, Progress } from '../components/ui';
 import { kanjiHref } from '../nav';
 import { retryAt } from '../../shared/pageSession';
-import { KIND_LABELS, orderQuestions, QUESTION_KINDS, testIn, testQuestions, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
+import { useSettings } from '../settings';
+import { GO_SIZES, KIND_LABELS, orderQuestions, pickGo, QUESTION_KINDS, testIn, testQuestions, type KanjiTestData, type Question, type QuestionKind } from '../../shared/kanjiTest';
 
 // Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): the class's 200
 // N4 kanji by lesson, each Now or Later, and practice the way the test asks,
@@ -14,6 +15,41 @@ import { KIND_LABELS, orderQuestions, QUESTION_KINDS, testIn, testQuestions, typ
 
 type Order = 'shuffled' | 'weakest';
 
+/** A go in progress: the questions in order (a miss comes back as a retry), and how far you are. */
+interface Go {
+  queue: { q: Question; retry: boolean }[];
+  index: number;
+  missed: Question[];
+}
+
+const newGo = (questions: Question[]): Go => ({ queue: questions.map((q) => ({ q, retry: false })), index: 0, missed: [] });
+const firstTimes = (go: Go, from = 0, to = go.queue.length) => go.queue.slice(from, to).filter((x) => !x.retry).length;
+
+// A go is kept on this device as you answer (Mikita, 8 Dec: "if I make a
+// break"), so End, leaving the screen or a reload doesn't lose your place:
+// Continue carries on. Finishing it, or starting a new one, forgets it. Going
+// over the missed ones isn't kept, so it doesn't replace a go left unfinished.
+const GO_KEY = 'shiori.kanjiTest.go';
+
+function savedGo(): Go | null {
+  try {
+    const go = JSON.parse(localStorage.getItem(GO_KEY) ?? 'null') as Go | null;
+    const fits = go && Array.isArray(go.queue) && Array.isArray(go.missed) && Number.isInteger(go.index) && go.index >= 0 && go.index < go.queue.length && go.queue.every((x) => typeof x?.q?.key === 'string');
+    return fits ? go : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveGo(go: Go | null) {
+  try {
+    if (go && go.index < go.queue.length) localStorage.setItem(GO_KEY, JSON.stringify(go));
+    else localStorage.removeItem(GO_KEY);
+  } catch {
+    // Private mode or full storage: the go still works, it just isn't kept.
+  }
+}
+
 export function KanjiTest() {
   const [data, setData] = useState<KanjiTestData | null>(null);
   const [lists, setLists] = useState<ListSummary[]>([]);
@@ -21,7 +57,12 @@ export function KanjiTest() {
   const [lessons, setLessons] = useState<Set<number> | null>(null);
   const [kinds, setKinds] = useState<Set<QuestionKind>>(new Set(QUESTION_KINDS));
   const [order, setOrder] = useState<Order>('shuffled');
-  const [session, setSession] = useState<Question[] | null>(null);
+  const [session, setSession] = useState<Go | null>(null);
+  const [settings, setSettings] = useSettings();
+  // Each go is a new session: going again over the missed ones mustn't keep the last one's place.
+  const [round, setRound] = useState(0);
+  // The round of the go kept on this device: the one started or continued, not a go over its misses.
+  const [kept, setKept] = useState(0);
 
   const load = () =>
     api.kanjiTest().then((d) => {
@@ -43,10 +84,13 @@ export function KanjiTest() {
   if (session) {
     return (
       <KanjiSession
-        questions={session}
+        key={round}
+        go={session}
+        keep={round === kept}
         test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: l.lesson, later: k.later }] as const)))}
         onEnd={(again) => {
-          setSession(again.length ? orderQuestions(again, 'shuffled', {}, Math.random) : null);
+          setSession(again.length ? newGo(orderQuestions(again, 'shuffled', {}, Math.random)) : null);
+          setRound((r) => r + 1);
           if (!again.length) load();
         }}
       />
@@ -76,6 +120,8 @@ export function KanjiTest() {
     if (!next.delete(item)) next.add(item);
     return next;
   };
+  // A go left unfinished on this device (read again each time you're back from one).
+  const paused = savedGo();
   const countdown = testIn(data.settings.date, new Date());
   const list = lists.find((l) => l.id === data.settings.listId);
   const wordsAsked = new Set(questions.flatMap((q) => ('word' in q ? [q.word.id] : []))).size;
@@ -131,6 +177,16 @@ export function KanjiTest() {
             ))}
           </div>
         </fieldset>
+        <fieldset className="plain-fieldset stack stack--tight">
+          <legend>Questions per go</legend>
+          <div className="chips">
+            {GO_SIZES.map((size) => (
+              <button key={size ?? 'all'} type="button" className={`chip${settings.kanjiGoSize === size ? ' is-active' : ''}`} aria-pressed={settings.kanjiGoSize === size} onClick={() => setSettings({ kanjiGoSize: size })}>
+                {size ?? 'All'}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <p data-testid="kanji-test-summary">
           {plural(questions.length, 'question')} on {plural(kanji.length, 'kanji', 'kanji')}
           {wordsAsked > 0 && `, from ${plural(wordsAsked, 'word')}`}.
@@ -138,8 +194,29 @@ export function KanjiTest() {
         {kanji.length > 0 && wordsAsked === 0 && kinds.has('reading') && (
           <Notice>None of the words in {list?.name ?? 'the list'} is written with these kanji yet, so only meanings are asked.</Notice>
         )}
-        <button type="button" className="button button--primary button--wide" disabled={questions.length === 0} onClick={() => setSession(orderQuestions(questions, order, data.stats, Math.random))}>
-          Start
+        {settings.kanjiGoSize !== null && questions.length > settings.kanjiGoSize && (
+          <p className="small muted" data-testid="kanji-go-size">
+            A go asks {settings.kanjiGoSize} of them: the ones you missed, then the ones not answered yet.
+          </p>
+        )}
+        {paused && (
+          <button type="button" className="button button--primary button--wide" onClick={() => {
+              setKept(round);
+              setSession(paused);
+            }}>
+            Continue ({firstTimes(paused, paused.index)} of {firstTimes(paused)} left)
+          </button>
+        )}
+        <button
+          type="button"
+          className={`button button--wide${paused ? '' : ' button--primary'}`}
+          disabled={questions.length === 0}
+          onClick={() => {
+            setKept(round);
+            setSession(newGo(pickGo(questions, order, data.stats, settings.kanjiGoSize, Math.random)));
+          }}
+        >
+          {paused ? 'Start a new go' : 'Start'}
         </button>
       </section>
       <section className="stack stack--tight" aria-label="Lessons">
@@ -197,11 +274,17 @@ export function KanjiTest() {
  * it's right; only the first answer counts. At the end, what was missed, by
  * kanji, to go through again.
  */
-function KanjiSession({ questions, test, onEnd }: { questions: Question[]; test: TestKanjiPlace; onEnd: (again: Question[]) => void }) {
-  const [queue, setQueue] = useState(questions.map((q) => ({ q, retry: false })));
-  const [index, setIndex] = useState(0);
-  const [missed, setMissed] = useState<Question[]>([]);
+function KanjiSession({ go, keep, test, onEnd }: { go: Go; keep: boolean; test: TestKanjiPlace; onEnd: (again: Question[]) => void }) {
+  const [{ queue, index, missed }, setGo] = useState(go);
   const [failed, setFailed] = useState(false);
+  const update = (next: Go) => {
+    setGo(next);
+    if (keep) saveGo(next);
+  };
+  // Starting a go (or carrying on with one) keeps it; finishing forgets it.
+  useEffect(() => {
+    if (keep) saveGo(go);
+  }, []);
 
   if (index >= queue.length) {
     const byKanji = new Map<string, number>();
@@ -210,7 +293,7 @@ function KanjiSession({ questions, test, onEnd }: { questions: Question[]; test:
       <div className="stack">
         <h1>Kanji test practice</h1>
         <Notice kind={missed.length ? 'info' : 'success'}>
-          {missed.length ? `Done. You missed ${plural(missed.length, 'question')} the first time.` : `Done, all ${plural(questions.length, 'question')} right the first time.`}
+          {missed.length ? `Done. You missed ${plural(missed.length, 'question')} the first time.` : `Done, all ${plural(firstTimes({ queue, index, missed }), 'question')} right the first time.`}
         </Notice>
         {failed && <Notice kind="error">Some answers couldn’t be saved, so Weakest first may not know about them.</Notice>}
         {byKanji.size > 0 && (
@@ -238,8 +321,7 @@ function KanjiSession({ questions, test, onEnd }: { questions: Question[]; test:
   }
 
   const { q, retry } = queue[index];
-  const firstTimes = queue.filter((x) => !x.retry).length;
-  const doneFirst = queue.slice(0, index).filter((x) => !x.retry).length;
+  const current = { queue, index, missed };
   return (
     <div className="stack">
       <div className="row row--between">
@@ -247,26 +329,20 @@ function KanjiSession({ questions, test, onEnd }: { questions: Question[]; test:
           {KIND_LABELS[q.kind]}
           {retry && ' · again'}
         </span>
-        <button type="button" className="link-button small" onClick={() => setIndex(queue.length)}>
+        <button type="button" className="link-button small" onClick={() => setGo({ ...current, index: queue.length })}>
           End
         </button>
       </div>
-      <Progress done={doneFirst} total={firstTimes} />
+      <Progress done={firstTimes(current, 0, index)} total={firstTimes(current)} />
       <KanjiQuestion
         key={`${index}:${q.key}`}
         question={q}
         test={test}
         onAnswer={(right) => {
-          if (!retry) {
-            if (!right) setMissed((m) => [...m, q]);
-            api.kanjiAnswer(q.key, right).catch(() => setFailed(true));
-          }
-          if (!right) {
-            const next = queue.slice();
-            next.splice(retryAt(index, queue.length), 0, { q, retry: true });
-            setQueue(next);
-          }
-          setIndex(index + 1);
+          if (!retry) api.kanjiAnswer(q.key, right).catch(() => setFailed(true));
+          const next = queue.slice();
+          if (!right) next.splice(retryAt(index, queue.length), 0, { q, retry: true });
+          update({ queue: next, index: index + 1, missed: !retry && !right ? [...missed, q] : missed });
         }}
       />
     </div>

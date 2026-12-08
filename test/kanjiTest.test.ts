@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -112,5 +112,24 @@ describe('the kanji you should write', () => {
   it('lets the test decide for its own kanji, over what you know', () => {
     // 病 is known, but for later on the test: given.
     expect(kanjiToWrite('病死', ['死'], new Map([['病', { later: true }]]), known)).toEqual(['死']);
+  });
+});
+
+describe('a go of some questions', () => {
+  const q = (key: string): Question => ({ key, kind: 'meaning', kanji: [key] });
+  const questions = ['a', 'b', 'c', 'd', 'e'].map(q);
+  // a: missed; b: right; c, d, e: not answered yet.
+  const stats = { a: { misses: 1, rights: 0 }, b: { misses: 0, rights: 1 } };
+  const keys = (qs: { key: string }[]) => qs.map((x) => x.key);
+
+  it('takes the missed, then the not answered yet, leaving the right ones for last', () => {
+    expect(keys(pickGo(questions, 'weakest', stats, 3, fixed))[0]).toBe('a');
+    expect(keys(pickGo(questions, 'weakest', stats, 4, fixed)).sort()).toEqual(['a', 'c', 'd', 'e']);
+    expect(keys(pickGo(questions, 'shuffled', stats, 4, fixed)).sort()).toEqual(['a', 'c', 'd', 'e']);
+  });
+
+  it('asks all of them without a size, or with one at least as big', () => {
+    expect(pickGo(questions, 'shuffled', stats, null, fixed)).toHaveLength(5);
+    expect(pickGo(questions, 'shuffled', stats, 20, fixed)).toHaveLength(5);
   });
 });

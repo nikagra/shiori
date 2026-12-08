@@ -93,6 +93,15 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   const stats = (await (await request.get('/api/kanji-test')).json()) as { stats: Record<string, { misses: number }> };
   expect(Object.values(stats.stats)).toEqual([{ misses: 1, rights: 0 }]);
 
+  // The missed ones, again: a new go, from the first question.
+  await page.getByRole('button', { name: 'Practise the missed ones' }).click();
+  await expect(question).toHaveAttribute('data-kind', 'reading');
+  await expect(question).toContainText('明るい');
+  await page.getByLabel('Answer in kana').fill('akarui');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Done, all 1 question right the first time.')).toBeVisible();
+
   await page.goto('/#/');
   await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
 });
@@ -247,4 +256,62 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   await shot(page, testInfo, '128-kanji-drawing-answer');
   await pad.getByRole('button', { name: 'Clear' }).click();
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 0 strokes');
+});
+
+test('a go asks 20 questions, and carries on after you leave', async ({ page, request }, testInfo) => {
+  await kanjiVocab(request);
+  await page.goto('/#/kanji-test');
+  // Lessons 2 and 10, Writing and Meaning: 22 questions.
+  await pickLessons(page, [2, 10]);
+  await pickKinds(page, ['Writing', 'Meaning']);
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('22 questions on 20 kanji, from 2 words.');
+  await expect(page.getByRole('button', { name: '20', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('kanji-go-size')).toHaveText('A go asks 20 of them: the ones you missed, then the ones not answered yet.');
+  await page.getByRole('button', { name: 'Start' }).click();
+  const progress = page.getByRole('progressbar', { name: 'Progress' });
+  await expect(progress).toHaveAttribute('aria-valuemax', '20');
+
+  // Two answers, then away and back: Continue carries on from the third.
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await page.getByRole('button', { name: 'Knew it' }).click();
+  }
+  await page.goto('/#/');
+  await page.goto('/#/kanji-test');
+  await page.reload();
+  const carryOn = page.getByRole('button', { name: 'Continue (18 of 20 left)' });
+  await expect(carryOn).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start a new go' })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '129-kanji-test-continue');
+  await carryOn.click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '2');
+  await expect(progress).toHaveAttribute('aria-valuemax', '20');
+
+  // End is a break too: the go is still there.
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: 'Missed' }).click();
+  await page.getByRole('button', { name: 'End' }).click();
+  // Going over the one missed doesn't replace it.
+  await page.getByRole('button', { name: 'Practise the missed ones' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: 'Knew it' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+  await page.getByRole('button', { name: 'Continue (17 of 20 left)' }).click();
+  await expect(progress).toHaveAttribute('aria-valuenow', '3');
+
+  // Starting a new go forgets it.
+  await page.getByRole('button', { name: 'End' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+
+  // All of them in one go (the reload picked every lesson and kind again).
+  await pickLessons(page, [2, 10]);
+  await pickKinds(page, ['Writing', 'Meaning']);
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.getByTestId('kanji-go-size')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Start a new go' }).click();
+  await expect(progress).toHaveAttribute('aria-valuemax', '22');
+  await page.getByRole('button', { name: 'End' }).click();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+  await expect(page.getByRole('button', { name: 'Continue (22 of 22 left)' })).toBeVisible();
 });

@@ -135,6 +135,21 @@ export function orderQuestions(questions: Question[], order: 'shuffled' | 'weake
   return mixed.sort((a, b) => weakness(b) - weakness(a));
 }
 
+/** Questions per go to choose from (null: all of them). */
+export const GO_SIZES: readonly (number | null)[] = [20, 40, null];
+
+/**
+ * The questions of one go (Mikita, 8 Dec: 109 is a lot at once). All of them
+ * in `order`; or, with a size, the `size` most in need, missed first, then
+ * the ones not answered yet, then the ones you got right, in `order`. So each
+ * short go picks up where the last left off.
+ */
+export function pickGo(questions: Question[], order: 'shuffled' | 'weakest', stats: QuestionStats, size: number | null, random: Random): Question[] {
+  if (size === null || size >= questions.length) return orderQuestions(questions, order, stats, random);
+  const most = orderQuestions(questions, 'weakest', stats, random).slice(0, size);
+  return order === 'weakest' ? most : shuffle(most, random);
+}
+
 /** "Test in 13 days", "Test tomorrow", "Test today", or null without a date or once it's past (`now` in local time). */
 export function testIn(date: string | null, now: Date): string | null {
   if (!date) return null;
