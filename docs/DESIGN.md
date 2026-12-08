@@ -316,6 +316,16 @@ FSRS (kanji cards come after the test).
   (`retryAt`, as in review); only the first answer counts, kept per
   question in `kanji_practice` on the server. The end lists the missed
   kanji (each opens its page) with **Practise the missed ones**.
+- **Shorter goes, and Continue** (Mikita, 8 Dec: 109 questions is a lot
+  at once): a go takes 10, 20 (the default), 30 or all of them, a choice
+  kept on the device. A shorter go takes what you need next (`pickGo`):
+  shuffled, the questions with no answer yet first; weakest first, the
+  missed, then the new, then the ones you got right. So the next go carries
+  on where this one ended. A go part way through is kept in localStorage
+  (`shiori.kanjiGo`, `readSavedGo`) as it goes, through a reload or End,
+  and **Continue (n left)** picks it up at the next question; it's
+  forgotten once it's done or a new go starts. A go at the missed ones
+  isn't kept, so it doesn't replace one you ended early.
 - **Ways in**: a Kanji test card on Practise, and on Home while a test date
   is set and not past ("Test in 13 days"). The date and list are settings
   (`kanji_test`).

@@ -135,6 +135,41 @@ export function orderQuestions(questions: Question[], order: 'shuffled' | 'weake
   return mixed.sort((a, b) => weakness(b) - weakness(a));
 }
 
+/** How many questions a go takes (Mikita, 8 Dec: 109 at once is a lot); null for all of them. */
+export const GO_SIZES: readonly (number | null)[] = [10, 20, 30, null];
+
+/**
+ * The questions for one go of at most `size`, in `order`. A shorter go takes
+ * the ones you need next, so the next go carries on where this one ends:
+ * Shuffled takes the ones you haven't answered yet first; Weakest first
+ * already puts the missed, then the new, before the ones you got right.
+ */
+export function pickGo(questions: Question[], order: 'shuffled' | 'weakest', stats: QuestionStats, size: number | null, random: Random): Question[] {
+  const ordered = orderQuestions(questions, order, stats, random);
+  if (size === null || ordered.length <= size) return ordered;
+  const go = order === 'shuffled' ? [...ordered.filter((q) => !stats[q.key]), ...ordered.filter((q) => stats[q.key])] : ordered;
+  return go.slice(0, size);
+}
+
+/** A go part way through, kept on the device so it can be continued (localStorage 'shiori.kanjiGo'). */
+export interface SavedGo {
+  queue: { q: Question; retry: boolean }[];
+  /** The next question to answer. */
+  index: number;
+  missed: Question[];
+}
+
+/** A saved go read back, or null when it's missing, broken or finished. */
+export function readSavedGo(json: string | null): SavedGo | null {
+  try {
+    const go = JSON.parse(json ?? 'null') as SavedGo | null;
+    if (!go || !Array.isArray(go.queue) || !Array.isArray(go.missed) || !Number.isInteger(go.index)) return null;
+    return go.index >= 0 && go.index < go.queue.length ? go : null;
+  } catch {
+    return null;
+  }
+}
+
 /** "Test in 13 days", "Test tomorrow", "Test today", or null without a date or once it's past (`now` in local time). */
 export function testIn(date: string | null, now: Date): string | null {
   if (!date) return null;

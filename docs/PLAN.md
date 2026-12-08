@@ -277,7 +277,9 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      naming the trap), Writing (on paper), Look-alikes and Meaning
      questions from the words in Sakura Kanji Vocab. Nothing goes to FSRS.
      After an answer, all the word's kanji show, each test kanji with its
-     lesson (3 Dec, Mikita).
+     lesson (3 Dec, Mikita). Goes of 10, 20 or 30 questions that carry
+     on from each other, and Continue for a go left part way (8 Dec,
+     Mikita).
      Next: Mikita uses it until the test, and imports the rest of the
      class kanji vocab into that list.
    - ~~Kanji by reading~~ (Mikita, 3 Dec): done (3 Dec), kou #kanji or

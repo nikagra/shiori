@@ -256,3 +256,43 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   await pad.getByRole('button', { name: 'Clear' }).click();
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 0 strokes');
 });
+
+test('a go takes a few questions at a time, and one left part way is continued', async ({ page }, testInfo) => {
+  await page.goto('/#/kanji-test');
+  await pickLessons(page, [2, 10]);
+  await pickKinds(page, ['Meaning']);
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('20 questions on 20 kanji.');
+  await page.getByRole('button', { name: '10', exact: true }).click();
+  await expect(page.getByText('A go takes 10 of them')).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+  const meaning = async () => {
+    await page.getByRole('button', { name: 'Show answer' }).click();
+    await page.getByRole('button', { name: 'Knew it' }).click();
+  };
+  for (let i = 0; i < 3; i++) await meaning();
+
+  // A reload loses the screen, not the go.
+  await page.reload();
+  await page.getByRole('button', { name: 'Continue (7 left)' }).click();
+  await meaning();
+  await page.getByRole('button', { name: 'End' }).click();
+  await expect(page.getByText('6 questions left: Continue picks them up from the lessons.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+  await expect(page.getByRole('button', { name: '10', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '130-kanji-continue');
+
+  // Continued to the end, it's done and forgotten.
+  await page.getByRole('button', { name: 'Continue (6 left)' }).click();
+  for (let i = 0; i < 6; i++) await meaning();
+  await expect(page.getByText('Done, all 10 questions right the first time.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the lessons' }).click();
+  await expect(page.getByRole('button', { name: /^Continue/ })).toHaveCount(0);
+
+  // The next go takes the 10 not answered yet.
+  await page.getByRole('button', { name: 'Start' }).click();
+  for (let i = 0; i < 10; i++) await meaning();
+  await expect(page.getByText('Done, all 10 questions right the first time.')).toBeVisible();
+  const stats = (await (await page.request.get('/api/kanji-test')).json()) as { stats: Record<string, { rights: number }> };
+  expect(Object.values(stats.stats).filter((s) => s.rights === 1)).toHaveLength(20);
+});

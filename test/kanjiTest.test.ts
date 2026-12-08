@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
-import { orderQuestions, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, pickGo, readSavedGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
@@ -112,5 +112,35 @@ describe('the kanji you should write', () => {
   it('lets the test decide for its own kanji, over what you know', () => {
     // 病 is known, but for later on the test: given.
     expect(kanjiToWrite('病死', ['死'], new Map([['病', { later: true }]]), known)).toEqual(['死']);
+  });
+});
+
+describe('a go', () => {
+  const words: TestWord[] = [1, 2, 3, 4, 5].map((id) => ({ id, kanji: '遠い', kana: 'とおい', coreMeaning: 'far', furigana: null }));
+  const qs = testQuestions(words, [k('遠')], new Set(['reading']), fixed);
+
+  it('takes them all when they fit, or no size is set', () => {
+    expect(pickGo(qs, 'shuffled', {}, 10, fixed)).toHaveLength(5);
+    expect(pickGo(qs, 'shuffled', {}, null, fixed)).toHaveLength(5);
+  });
+
+  it('takes the ones not answered yet first when shuffled, so the next go carries on', () => {
+    const stats = { 'reading:1': { misses: 0, rights: 1 }, 'reading:2': { misses: 0, rights: 1 }, 'reading:3': { misses: 1, rights: 0 } };
+    expect(pickGo(qs, 'shuffled', stats, 2, fixed).map((q) => q.key).sort()).toEqual(['reading:4', 'reading:5']);
+  });
+
+  it('takes the missed, then the new, when weakest first', () => {
+    const stats = { 'reading:1': { misses: 0, rights: 1 }, 'reading:2': { misses: 2, rights: 0 } };
+    const go = pickGo(qs, 'weakest', stats, 3, fixed).map((q) => q.key);
+    expect(go[0]).toBe('reading:2');
+    expect(go).not.toContain('reading:1');
+  });
+
+  it('reads a saved go back, or nothing when it’s broken or finished', () => {
+    const go = { queue: qs.map((q) => ({ q, retry: false })), index: 2, missed: [] };
+    expect(readSavedGo(JSON.stringify(go))).toEqual(go);
+    expect(readSavedGo(JSON.stringify({ ...go, index: 5 }))).toBeNull();
+    expect(readSavedGo('{')).toBeNull();
+    expect(readSavedGo(null)).toBeNull();
   });
 });

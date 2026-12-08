@@ -11,6 +11,8 @@ export interface Settings {
   checkList: number | null;
   /** The list the dictionary adds words to when you didn't come from a list: the last one you added to that way. */
   addList: number | null;
+  /** Questions in a kanji test go; null for all of them. */
+  kanjiGoSize: number | null;
 }
 
 const DEFAULTS: Settings = {
@@ -19,6 +21,7 @@ const DEFAULTS: Settings = {
   pageSize: 12,
   checkList: null,
   addList: null,
+  kanjiGoSize: 20,
 };
 const KEY = 'shiori.settings';
 
