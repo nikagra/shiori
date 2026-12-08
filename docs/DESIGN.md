@@ -300,7 +300,10 @@ FSRS (kanji cards come after the test).
   to write (Mikita, 3 Dec); write in the drawing pad's squares, one per
   kanji to write (DrawingPad: finger or mouse, Undo, Clear, kept after
   Show answer to compare; Mikita, 3 Dec, for practice in bed with only the
-  phone), or on paper; Show answer, mark yourself) and a
+  phone; one kanji gets a square most of a phone's width, two share the
+  width, a stroke past a square's edge selects nothing, and the squares
+  start afresh if the number to write changes as your known kanji load,
+  Mikita, 8 Dec), or on paper; Show answer, mark yourself) and a
   **Look-alikes** question (four spellings: the word, and the word with one
   of its test kanji swapped for a kanji sharing the most parts with it,
   `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a

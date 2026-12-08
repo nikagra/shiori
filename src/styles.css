@@ -1543,12 +1543,26 @@ a.kanji-strip__item:hover {
   color: var(--ink);
 }
 
+/* While a stroke is drawn, nothing on the page is selected (DrawingPad). */
+html.drawing,
+html.drawing * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* Squares to write kanji in with a finger, with a cross as on practice paper. */
 .drawing-pad__squares {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+
+.drawing-pad {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .drawing-pad__square {
@@ -1563,6 +1577,14 @@ a.kanji-strip__item:hover {
     linear-gradient(to right, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
     linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
     transparent;
+}
+
+.drawing-pad__squares--1 .drawing-pad__square {
+  width: min(320px, 100%);
+}
+
+.drawing-pad__squares--2 .drawing-pad__square {
+  width: min(220px, calc(50% - 4px));
 }
 
 .drawing-pad__actions {

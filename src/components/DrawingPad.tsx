@@ -3,6 +3,9 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 // Squares to write kanji in with a finger (Mikita, 3 Dec: practising in bed
 // with only the phone). One square per kanji to write, with a dashed cross
 // as on practice paper. Nothing is checked: you compare it with the answer.
+// One kanji gets a big square (most of a phone's width), two share the
+// width, and a stroke that runs past a square's edge doesn't select the
+// page around it (Mikita, 8 Dec).
 
 type Point = [x: number, y: number];
 /** A square's strokes, each a list of points in 0–1 coordinates. */
@@ -29,6 +32,23 @@ function draw(canvas: HTMLCanvasElement, strokes: Strokes) {
   }
 }
 
+const clamp = (v: number) => Math.min(1, Math.max(0, v));
+
+/**
+ * While any stroke is drawn, the page can't be selected (a stroke past the
+ * square's edge would select it). Counted, so two fingers in two squares
+ * keep it off until both are lifted.
+ */
+let strokesDrawn = 0;
+function strokeStarted() {
+  strokesDrawn++;
+  document.documentElement.classList.add('drawing');
+}
+function strokeEnded() {
+  strokesDrawn = Math.max(0, strokesDrawn - 1);
+  if (strokesDrawn === 0) document.documentElement.classList.remove('drawing');
+}
+
 function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: Strokes) => void; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<Point[] | null>(null);
@@ -50,8 +70,20 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
 
   const point = (e: PointerEvent<HTMLCanvasElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect();
-    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+    return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
   };
+  const end = () => {
+    if (current.current) strokeEnded();
+    current.current = null;
+  };
+  // A square taken away mid-stroke (the question moved on) ends its stroke.
+  useEffect(
+    () => () => {
+      if (current.current) strokeEnded();
+      current.current = null;
+    },
+    [],
+  );
   return (
     <canvas
       ref={canvas}
@@ -59,6 +91,9 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
       role="img"
       aria-label={label}
       onPointerDown={(e) => {
+        // No text selection or drag starting from the stroke.
+        e.preventDefault();
+        if (!current.current) strokeStarted();
         e.currentTarget.setPointerCapture(e.pointerId);
         current.current = [point(e)];
         draw(e.currentTarget, [...strokes, current.current]);
@@ -70,10 +105,10 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
       }}
       onPointerUp={() => {
         if (current.current) onChange([...strokes, current.current]);
-        current.current = null;
+        end();
       }}
       onPointerCancel={() => {
-        current.current = null;
+        end();
         if (canvas.current) draw(canvas.current, strokes);
       }}
     />
@@ -81,12 +116,21 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
 }
 
 export function DrawingPad({ count }: { count: number }) {
-  const [squares, setSquares] = useState<Strokes[]>(() => Array.from({ length: count }, () => []));
+  const empty = () => Array.from({ length: count }, (): Strokes => []);
+  const [squares, setSquares] = useState<Strokes[]>(empty);
   // Undo takes back the last stroke drawn, in whichever square.
   const [order, setOrder] = useState<number[]>([]);
+  // The number of kanji to write can change after the pad is shown (your
+  // known kanji load a moment later): the squares follow it, afresh.
+  const [shownCount, setShownCount] = useState(count);
+  if (shownCount !== count) {
+    setShownCount(count);
+    setSquares(empty());
+    setOrder([]);
+  }
   return (
     <section className="drawing-pad stack stack--tight" aria-label="Drawing pad" data-testid="drawing-pad">
-      <div className="drawing-pad__squares">
+      <div className={`drawing-pad__squares${count <= 2 ? ` drawing-pad__squares--${count}` : ''}`}>
         {squares.map((strokes, i) => (
           <Square
             key={i}

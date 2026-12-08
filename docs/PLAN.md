@@ -293,6 +293,10 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
    - ~~Shorter goes, and Continue~~ (Mikita, 8 Dec): done (8 Dec), 20, 40
      or all questions per go, and an unfinished go carries on after a
      reload.
+   - ~~Bigger drawing squares~~ (Mikita, 8 Dec): done (8 Dec), one kanji
+     gets most of the phone's width, a stroke past the edge no longer
+     selects the page, and the squares follow the kanji to write once your
+     known kanji load.
    - Phase 3 (after the test): the same questions as FSRS cards.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji
