@@ -3,7 +3,7 @@ import { api, writtenForm, type LessonDetail } from '../api';
 import { rememberKanji, kanjiMeanings, useKanji } from '../components/KanjiStrip';
 import { Notice, plural } from '../components/ui';
 import { courseHref, hashFor, kanjiHref, wordHref } from '../nav';
-import { batches, kanjiToAttach, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
+import { batches, kanjiToAttach, lessonHeading, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
 import { kanjiQuery } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -39,7 +39,7 @@ export function KanjiLesson({ id }: { id: number }) {
     setBusy(false);
     return ok;
   };
-  const setKanji = (kanji: string[]) => run(() => api.updateKanjiLesson(id, { kanji: kanji.join('') }));
+  const setKanji = (kanji: string[]) => run(() => api.updateKanjiLesson(id, { kanji: kanji.join(''), was: lesson?.kanji ?? '' }));
 
   if (!lesson) return error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>;
   const kanji = [...lesson.kanji];
@@ -49,9 +49,7 @@ export function KanjiLesson({ id }: { id: number }) {
       <a href={courseHref(lesson.courseId)} className="link-button link-button--back">
         ‹ {lesson.courseName}
       </a>
-      <h1>
-        {lessonName(lesson.label)} {lesson.title}
-      </h1>
+      <h1>{lessonHeading(lesson)}</h1>
       {lesson.group && <p className="muted small">{lesson.group}</p>}
       {error && <Notice kind="error">{error}</Notice>}
 
@@ -214,8 +212,11 @@ function AddKanji({ have, busy, add }: { have: string[]; busy: boolean; add: (ka
 
   const submit = () => {
     setError(null);
-    const typed = kanjiToAttach(text).filter((k) => !have.includes(k));
+    const all = kanjiToAttach(text);
+    const typed = all.filter((k) => !have.includes(k));
+    if (all.length && !typed.length) return setError(`Already in the lesson: ${all.join('')}.`);
     if (typed.length) {
+      if (typed.length > room) setError(`A lesson holds at most ${MAX_LESSON_KANJI} kanji: ${typed.slice(room).join('')} didn't fit.`);
       add(typed.slice(0, room));
       setText('');
       setFound(null);

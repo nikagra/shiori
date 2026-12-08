@@ -5,7 +5,7 @@ import { HookField } from '../components/HookEditor';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
 import { Notice, SpeakButton, Written } from '../components/ui';
 import { dictHref, entryHref, kanjiHref, lessonHref, wordHref } from '../nav';
-import { lessonName, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
+import { lessonHeading, lessonTitle, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
 import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -229,13 +229,14 @@ function KanjiLessons({ literal, lessons, onAdded }: { literal: string; lessons:
     setBusy(true);
     setError(null);
     try {
-      await api.updateKanjiLesson(pick.lesson.id, { kanji: pick.lesson.kanji + literal });
+      await api.updateKanjiLesson(pick.lesson.id, { kanji: pick.lesson.kanji + literal, was: pick.lesson.kanji });
       onAdded((await api.kanjiPage(literal)).lessons);
-      setCourses(await api.kanjiCourses());
       setInto('');
     } catch (e) {
       setError((e as Error).message);
     }
+    // As the server has them now, also after a change from elsewhere was refused.
+    await api.kanjiCourses().then(setCourses, () => undefined);
     setBusy(false);
   };
 
@@ -249,9 +250,7 @@ function KanjiLessons({ literal, lessons, onAdded }: { literal: string; lessons:
           {lessons.map((l) => (
             <li key={l.id}>
               {l.courseName} ·{' '}
-              <a href={lessonHref(l.id)}>
-                {lessonName(l.label)} {l.title}
-              </a>
+              <a href={lessonHref(l.id)}>{lessonHeading(l)}</a>
             </li>
           ))}
         </ul>
@@ -262,7 +261,7 @@ function KanjiLessons({ literal, lessons, onAdded }: { literal: string; lessons:
             <option value="">Add to a lesson…</option>
             {open.map(({ course, lesson }) => (
               <option key={lesson.id} value={lesson.id}>
-                {course.name} {lessonName(lesson.label)} {lesson.title}
+                {lessonTitle({ courseName: course.name, ...lesson })}
               </option>
             ))}
           </select>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type ImportResult, type LessonDetail, type ListSummary } from '../api';
 import { lessonHref } from '../nav';
-import { lessonName } from '../../shared/kanjiCourse';
+import { lessonHeading, lessonName, lessonTitle } from '../../shared/kanjiCourse';
 import { Notice } from '../components/ui';
 import { lookUpAll } from '../components/DictSearch';
 
@@ -67,7 +67,7 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
     <div className="stack">
       {lesson ? (
         <a href={lessonHref(lesson.id)} className="link-button link-button--back">
-          ‹ {lessonName(lesson.label)} {lesson.title}
+          ‹ {lessonHeading(lesson)}
         </a>
       ) : (
         <a href="#/settings" className="link-button link-button--back">
@@ -78,8 +78,9 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
       {lesson && (
         <Notice>
           <p data-testid="import-lesson">
-            Into {lesson.courseName} {lessonName(lesson.label)}: the words are linked to this lesson, the ones you already have too. Words written with
-            none of the course's kanji are left out of it.
+            Into {lessonTitle(lesson)}: the words are linked to this lesson, the ones you already have too. Words written with none of the
+            lesson's kanji are left out of it.
+            {!lists?.some((l) => l.id === lesson.listId) && ` ${lesson.courseName} has no open word list, so pick the list they go to below.`}
           </p>
         </Notice>
       )}
@@ -149,7 +150,7 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
               Linked <strong>{result.lesson.linked}</strong> to {lessonName(lesson.label)}
               {result.lesson.skipped.length > 0 && (
                 <>
-                  ; left out <span lang="ja">{result.lesson.skipped.join('、')}</span> (none of the course's kanji)
+                  ; left out <span lang="ja">{result.lesson.skipped.join('、')}</span> (none of the lesson's kanji)
                 </>
               )}
               . <a href={lessonHref(lesson.id)}>Back to the lesson</a>

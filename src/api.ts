@@ -284,12 +284,14 @@ export const api = {
   createKanjiLesson: (courseId: number, lesson: { label: string; title: string; group: string }) => call<{ id: number }>('POST', `/kanji-courses/${courseId}/lessons`, lesson),
   lessonProposals: (courseId: number, listId: number) => call<LessonProposals>('GET', `/kanji-courses/${courseId}/proposals?list=${listId}`),
   kanjiLesson: (id: number) => call<LessonDetail>('GET', `/kanji-lessons/${id}`),
-  updateKanjiLesson: (id: number, changes: { label?: string; title?: string; group?: string; kanji?: string }) => call<{ ok: true }>('PUT', `/kanji-lessons/${id}`, changes),
+  /** With `kanji`, send `was`: the kanji as you last saw them (a change from elsewhere since then is refused, not lost). */
+  updateKanjiLesson: (id: number, changes: { label?: string; title?: string; group?: string; kanji?: string; was?: string }) => call<{ ok: true }>('PUT', `/kanji-lessons/${id}`, changes),
   deleteKanjiLesson: (id: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${id}`),
   linkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ linked: number }>('POST', '/kanji-lessons/links', { links }),
   unlinkLessonWord: (lessonId: number, wordId: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${lessonId}/words/${wordId}`),
   wordLessons: (wordId: number) => call<WordLessons>('GET', `/words/${wordId}/kanji-lessons`),
-  setWordLessons: (wordId: number, lessonIds: number[]) => call<WordLessons>('PUT', `/words/${wordId}/kanji-lessons`, { lessonIds }),
+  /** The word's lesson in a course, or none (null); its lessons in other courses stay. */
+  setWordLesson: (wordId: number, courseId: number, lessonId: number | null) => call<WordLessons>('PUT', `/words/${wordId}/kanji-lessons`, { courseId, lessonId }),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
   kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),

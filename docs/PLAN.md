@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-03)
+## Status (2026-12-08)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -168,6 +168,14 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   the night); on the laptop `npm run dict:download && npm run dict:build
   && npm run dict:load`. Migration `0007_kanji` (hooks): run
   `npm run db:migrate:local` after pulling.
+- **Kanji test practice** (3 Dec, step 8): `#/kanji-test`, the class's
+  lessons with Reading, Writing (drawing pad), Look-alikes and Meaning
+  questions from your words; migration `0008_kanji_test`.
+- **Kanji courses** (8 Dec, step 8's learning path, phase 1):
+  `#/kanji-courses`, lessons built in the app and words linked to them;
+  test practice reads its lessons from the course. Migration
+  `0009_kanji_courses` (Sakura N4 seeded): run `npm run db:migrate:local`
+  after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

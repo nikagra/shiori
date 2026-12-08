@@ -137,7 +137,7 @@ describe('lists in the database', () => {
     const { id } = await repo.createList(db, '  Yotsuba   vol 1 ', now);
     expect((await lists()).at(-1)).toMatchObject({ id, name: 'Yotsuba vol 1' });
     await expect(repo.createList(db, 'manga', now)).rejects.toThrow('already a list with that name');
-    await expect(repo.createList(db, '  ', now)).rejects.toThrow('a list needs a name');
+    await expect(repo.createList(db, '  ', now)).rejects.toThrow("a list name can't be empty");
     await repo.updateList(db, id, { name: 'よつばと！' }, now);
     expect((await lists()).at(-1)!.name).toBe('よつばと！');
     await expect(repo.updateList(db, id, { name: 'School' }, now)).rejects.toThrow('already a list with that name');

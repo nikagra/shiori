@@ -1,20 +1,17 @@
 import { isKanjiCharacter } from '../shared/furigana';
-import { lessonFor, lessonsUsing, MAX_COURSE_TEXT, MAX_LESSON_KANJI, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
-import { AppError, getListRow, isUniqueViolation, toWord, type KanjiWord, type Word, type WordRow } from './db';
+import { lessonFor, lessonsUsing, MAX_COURSE_TEXT, MAX_LESSON_KANJI, MAX_LINKS, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
+import { AppError, cleanText, getListRow, isUniqueViolation, iso, toWord, type KanjiWord, type Word, type WordRow } from './db';
 
 // Kanji courses and their lessons (shared/kanjiCourse.ts; migration
-// 0009_kanji_courses). Every change is one D1 batch.
+// 0009_kanji_courses). Each change here is one D1 batch; an import into a
+// lesson (linkImported) runs after the import's own batches.
 
-const iso = (d: Date) => d.toISOString();
+const text = (value: unknown, what: string, required: boolean) => cleanText(value, what, MAX_COURSE_TEXT, required);
 
-/** At most this many words are linked in one go. */
-export const MAX_LINKS = 1000;
-
-function text(value: unknown, what: string, required: boolean): string {
-  const clean = String(value ?? '').trim().replace(/\s+/g, ' ');
-  if (required && !clean) throw new AppError(400, `${what} can't be empty`);
-  if (clean.length > MAX_COURSE_TEXT) throw new AppError(400, `${what} can be at most ${MAX_COURSE_TEXT} characters`);
-  return clean;
+/** A request body that must be an object (a null or a list is refused). */
+function fields<T extends object>(input: unknown): Partial<Record<keyof T, unknown>> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError(400, 'send the fields as an object');
+  return input as Partial<Record<keyof T, unknown>>;
 }
 
 interface LessonRow {
@@ -71,7 +68,8 @@ async function checkList(db: D1Database, listId: unknown): Promise<number | null
 
 const courseNameTaken = (e: unknown) => isUniqueViolation(e) && new AppError(409, 'there is already a course with that name');
 
-export async function createCourse(db: D1Database, input: { name?: unknown; listId?: unknown }, now: Date): Promise<{ id: number }> {
+export async function createCourse(db: D1Database, body: unknown, now: Date): Promise<{ id: number }> {
+  const input = fields<{ name: string; listId: number }>(body);
   const name = text(input.name, 'a course name', true);
   const listId = await checkList(db, input.listId ?? null);
   try {
@@ -88,7 +86,8 @@ export async function createCourse(db: D1Database, input: { name?: unknown; list
   }
 }
 
-export async function updateCourse(db: D1Database, id: number, input: { name?: unknown; listId?: unknown }, now: Date): Promise<void> {
+export async function updateCourse(db: D1Database, id: number, body: unknown, now: Date): Promise<void> {
+  const input = fields<{ name: string; listId: number }>(body);
   await courseExists(db, id);
   const sets: string[] = [];
   const values: unknown[] = [];
@@ -130,7 +129,8 @@ export interface LessonInput {
 }
 
 /** Adds a lesson at the end of a course. */
-export async function createLesson(db: D1Database, courseId: number, input: LessonInput, now: Date): Promise<{ id: number }> {
+export async function createLesson(db: D1Database, courseId: number, body: unknown, now: Date): Promise<{ id: number }> {
+  const input: LessonInput = fields<LessonInput>(body);
   await courseExists(db, courseId);
   const label = text(input.label, 'a lesson number', true);
   const group = text(input.group, 'a group', false) || null;
@@ -158,8 +158,14 @@ function lessonKanji(value: unknown): string[] {
   return unique;
 }
 
-/** Changes a lesson's number, title, group or kanji (all of them, in order). A kanji is in one lesson of a course at most. */
-export async function updateLesson(db: D1Database, id: number, input: LessonInput & { kanji?: unknown }, now: Date): Promise<void> {
+/**
+ * Changes a lesson's number, title, group or kanji (all of them, in order).
+ * A kanji is in one lesson of a course at most. With the kanji, `was` is
+ * the lesson's kanji as you last saw them: when they've changed since
+ * (another device), nothing is saved, so that change isn't lost.
+ */
+export async function updateLesson(db: D1Database, id: number, body: unknown, now: Date): Promise<void> {
+  const input: LessonInput & { kanji?: unknown; was?: unknown } = fields<LessonInput & { kanji: string; was: string }>(body);
   const lesson = await lessonRow(db, id);
   const sets: string[] = [];
   const values: unknown[] = [];
@@ -170,6 +176,10 @@ export async function updateLesson(db: D1Database, id: number, input: LessonInpu
   if (!sets.length && !kanji) throw new AppError(400, 'send label, title, group or kanji');
   const stmts: D1PreparedStatement[] = [db.prepare(`UPDATE kanji_lessons SET ${[...sets, 'updated_at = ?'].join(', ')} WHERE id = ?`).bind(...values, iso(now), id)];
   if (kanji) {
+    if (input.was !== undefined) {
+      const current = await db.prepare('SELECT IFNULL(GROUP_CONCAT(literal, \'\'), \'\') AS kanji FROM (SELECT literal FROM kanji_lesson_kanji WHERE lesson_id = ? ORDER BY position)').bind(id).first<{ kanji: string }>();
+      if (current!.kanji !== input.was) throw new AppError(409, "this lesson's kanji changed since you opened it; look again and retry");
+    }
     if (kanji.length) {
       const taken = await db
         .prepare(
@@ -278,17 +288,21 @@ export async function wordLessons(db: D1Database, wordId: number): Promise<{ lin
   return { linked: lessons.filter((l) => linkedIds.has(l.id)).map(strip), options: lessonsUsing(word.kanji, lessons).map(strip) };
 }
 
-/** Links a word to these lessons and to no other (one per course at most). */
-export async function setWordLessons(db: D1Database, wordId: number, lessonIds: unknown, now: Date): Promise<{ linked: LessonRef[]; options: LessonRef[] }> {
-  if (!Array.isArray(lessonIds) || lessonIds.some((id) => !Number.isInteger(id))) throw new AppError(400, 'lessonIds must list lesson ids');
+/**
+ * Puts a word in one lesson of a course, or in none (lessonId null). Its
+ * lessons in other courses stay as they are.
+ */
+export async function setWordLesson(db: D1Database, wordId: number, body: unknown, now: Date): Promise<{ linked: LessonRef[]; options: LessonRef[] }> {
+  const { courseId, lessonId } = fields<{ courseId: number; lessonId: number }>(body);
+  if (!Number.isInteger(courseId)) throw new AppError(400, 'courseId must be a course id');
+  if (lessonId !== null && !Number.isInteger(lessonId)) throw new AppError(400, 'lessonId must be a lesson id or null');
   const { options } = await wordLessons(db, wordId);
-  const wanted = [...new Set(lessonIds as number[])];
-  const chosen = wanted.map((id) => options.find((o) => o.id === id) ?? null);
-  if (chosen.some((o) => o === null)) throw new AppError(400, 'a word goes only in a lesson whose kanji it is written with');
-  if (new Set(chosen.map((o) => o!.courseId)).size < chosen.length) throw new AppError(400, 'a word goes in one lesson of a course');
+  if (lessonId !== null && !options.some((o) => o.id === lessonId && o.courseId === courseId)) {
+    throw new AppError(400, "a word goes only in a lesson of the course whose kanji it's written with");
+  }
   await db.batch([
-    db.prepare('DELETE FROM kanji_lesson_words WHERE word_id = ?').bind(wordId),
-    ...wanted.map((id) => db.prepare('INSERT INTO kanji_lesson_words (lesson_id, word_id, created_at) VALUES (?, ?, ?)').bind(id, wordId, iso(now))),
+    db.prepare('DELETE FROM kanji_lesson_words WHERE word_id = ? AND lesson_id IN (SELECT id FROM kanji_lessons WHERE course_id = ?)').bind(wordId, courseId),
+    ...(lessonId === null ? [] : [db.prepare('INSERT INTO kanji_lesson_words (lesson_id, word_id, created_at) VALUES (?, ?, ?)').bind(lessonId, wordId, iso(now))]),
   ]);
   return wordLessons(db, wordId);
 }
@@ -366,16 +380,17 @@ export async function lessonProposals(db: D1Database, listId: number, courseId: 
 /**
  * After an import into a lesson (Mikita: one Renshuu list per lesson): links
  * the imported words, new or already yours, to the lesson. Words written with
- * none of the course's kanji are left out and named, so stray entries don't
- * land in a lesson.
+ * none of the lesson's kanji are left out and named, so stray entries don't
+ * land in a lesson (a word of another lesson goes there, through its editor
+ * or Link words to lessons).
  */
 export async function linkImported(db: D1Database, lessonId: number, words: readonly { kana: string; kanji: string | null }[], now: Date): Promise<{ linked: number; skipped: string[] }> {
-  const lesson = await lessonRow(db, lessonId);
-  const lessons = await allLessons(db, lesson.course_id);
-  const courseKanji = new Set(lessons.flatMap((l) => [...l.kanji]));
-  const usesCourse = (kanji: string | null) => [...(kanji ?? '')].some((c) => courseKanji.has(c));
-  const skipped = words.filter((w) => !usesCourse(w.kanji)).map((w) => w.kanji ?? w.kana);
-  const wanted = words.filter((w) => usesCourse(w.kanji));
+  await lessonRow(db, lessonId);
+  const kanji = await db.prepare('SELECT literal FROM kanji_lesson_kanji WHERE lesson_id = ?').bind(lessonId).all<{ literal: string }>();
+  const lessonKanji = new Set(kanji.results.map((r) => r.literal));
+  const usesLesson = (written: string | null) => [...(written ?? '')].some((c) => lessonKanji.has(c));
+  const skipped = words.filter((w) => !usesLesson(w.kanji)).map((w) => w.kanji ?? w.kana);
+  const wanted = words.filter((w) => usesLesson(w.kanji));
   const ids: number[] = [];
   for (let i = 0; i < wanted.length; i += 50) {
     const found = await db.batch<{ id: number }>(

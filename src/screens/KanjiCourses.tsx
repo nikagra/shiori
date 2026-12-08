@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonProposals, type ListSummary } from '../api';
 import { Notice, plural } from '../components/ui';
 import { courseHref, lessonHref } from '../nav';
-import { lessonName, MAX_COURSE_TEXT, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
+import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
 
 // Kanji courses (#/kanji-courses; Mikita, 8 Dec 2026): a class's or a book's
 // kanji in lessons. Lessons are made here: a lesson's kanji are attached on
@@ -288,7 +288,10 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
     setBusy(true);
     setError(null);
     try {
-      const { linked } = await api.linkLessonWords(picked.map((p) => ({ lessonId: p.lesson.id, wordId: p.word.id })));
+      // In parts the server takes at once, for a long list.
+      const links = picked.map((p) => ({ lessonId: p.lesson.id, wordId: p.word.id }));
+      let linked = 0;
+      for (let i = 0; i < links.length; i += MAX_LINKS) linked += (await api.linkLessonWords(links.slice(i, i + MAX_LINKS))).linked;
       setDone(`Linked ${plural(linked, 'word')}.`);
       if (listId !== null) await load(listId);
     } catch (e) {

@@ -168,7 +168,9 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   const lines = [`-- Shiori backup from ${backup.exportedAt}, schema ${backup.schema}`];
   // A migrated database starts with the default lists and the Sakura N4
   // course. A backup with courses brings its own; one from before them keeps
-  // the starting course, which can't point at a list the backup replaces.
+  // the courses and lessons already there (on a fresh database, the starting
+  // course), without word links or a list, as its words and lists replace
+  // them.
   const hasCourses = backup.schema >= TABLE_SINCE.kanji_courses || backup.tables.kanji_courses.length > 0;
   const keepCourse = ['UPDATE kanji_courses SET list_id = NULL;'];
   if (replace) {

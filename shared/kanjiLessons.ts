@@ -39,8 +39,8 @@ const quote = (s: string) => `'${s.replaceAll("'", "''")}'`;
 /**
  * Makes the Sakura N4 course with its twenty lessons and their kanji. Its
  * words come from the kanji test's list (settings 'kanji_test'), or else the
- * first list with "kanji" in its name. Runs after the migrations and after a
- * reset for end-to-end tests.
+ * first list with "kanji" in its name. Migration 0009 ends with it, word
+ * for word, and a reset for end-to-end tests runs it again.
  */
 export const SAKURA_N4_SEED = [
   `INSERT INTO kanji_courses (name, list_id, position, created_at, updated_at) VALUES ('Sakura N4',

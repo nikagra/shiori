@@ -103,7 +103,7 @@ export class AppError extends Error {
   }
 }
 
-const iso = (d: Date) => d.toISOString();
+export const iso = (d: Date) => d.toISOString();
 const daysBefore = (d: Date, days: number) => new Date(d.getTime() - days * 86_400_000);
 
 /** SQL: the word (aliased w) isn't in an archived list. */
@@ -407,7 +407,7 @@ export async function checkAgain(db: D1Database, id: number, now: Date): Promise
   return getListWord(db, id);
 }
 
-/** Deletes a word with its cards, reviews and furigana peeks. A learned page keeps its other words. */
+/** Deletes a word with its cards, reviews, furigana peeks and kanji lesson links. A learned page keeps its other words. */
 export async function deleteWord(db: D1Database, id: number): Promise<void> {
   const word = await getListWord(db, id);
   notOnPage(word, 'delete it');
@@ -1412,12 +1412,16 @@ export async function listLists(db: D1Database, dayStart: Date, dayEnd: Date, no
   }));
 }
 
-function cleanName(name: unknown): string {
-  const trimmed = String(name ?? '').trim().replace(/\s+/g, ' ');
-  if (!trimmed) throw new AppError(400, 'a list needs a name');
-  if (trimmed.length > MAX_NAME) throw new AppError(400, `a list name can be at most ${MAX_NAME} characters`);
-  return trimmed;
+/** Text from a request, spaces tidied: `what` names it in errors ("a list name"). Empty is refused when `required`. */
+export function cleanText(value: unknown, what: string, max: number, required: boolean): string {
+  if (value !== undefined && value !== null && typeof value !== 'string') throw new AppError(400, `${what} must be text`);
+  const clean = (value ?? '').trim().replace(/\s+/g, ' ');
+  if (required && !clean) throw new AppError(400, `${what} can't be empty`);
+  if (clean.length > max) throw new AppError(400, `${what} can be at most ${max} characters`);
+  return clean;
 }
+
+const cleanName = (name: unknown) => cleanText(name, 'a list name', MAX_NAME, true);
 
 export async function getListRow(db: D1Database, id: number): Promise<ListRow> {
   const row = await db.prepare('SELECT * FROM lists WHERE id = ?').bind(id).first<ListRow>();
@@ -1731,8 +1735,9 @@ export async function setKanjiTestSettings(db: D1Database, input: Partial<Record
   const settings = await kanjiTestSettings(db);
   const stmts: D1PreparedStatement[] = [];
   if (input.courseId !== undefined) {
-    if (typeof input.courseId !== 'number' || !(await db.prepare('SELECT 1 FROM kanji_courses WHERE id = ?').bind(input.courseId).first())) throw new AppError(404, 'course not found');
-    settings.courseId = input.courseId;
+    if (!Number.isInteger(input.courseId)) throw new AppError(400, 'courseId must be a course id');
+    if (!(await db.prepare('SELECT 1 FROM kanji_courses WHERE id = ?').bind(input.courseId).first())) throw new AppError(404, 'course not found');
+    settings.courseId = input.courseId as number;
   }
   if (input.listId !== undefined) {
     if (typeof input.listId !== 'number') throw new AppError(400, 'listId must be a list id');
@@ -1746,6 +1751,11 @@ export async function setKanjiTestSettings(db: D1Database, input: Partial<Record
       throw new AppError(400, 'date must be like 2026-12-16');
     }
     settings.date = input.date;
+  }
+  // A course without a list (a backup from before courses was restored)
+  // takes the list saved here, so it isn't lost once only the course is kept.
+  if (settings.courseId !== null && settings.listId !== null && input.listId === undefined) {
+    stmts.push(db.prepare('UPDATE kanji_courses SET list_id = ?, updated_at = ? WHERE id = ? AND list_id IS NULL AND EXISTS (SELECT 1 FROM lists WHERE id = ?)').bind(settings.listId, iso(now), settings.courseId, settings.listId));
   }
   const stored = { courseId: settings.courseId, date: settings.date, ...(settings.courseId === null && { listId: settings.listId }) };
   stmts.push(

@@ -308,8 +308,8 @@ app.delete('/kanji-lessons/:id', async (c) => {
 });
 
 app.post('/kanji-lessons/links', async (c) => {
-  const body = await c.req.json<{ links?: unknown }>();
-  return c.json(await courses.linkWords(c.env.DB, body.links, new Date()));
+  const body = await c.req.json<{ links?: unknown } | null>();
+  return c.json(await courses.linkWords(c.env.DB, body?.links, new Date()));
 });
 
 app.delete('/kanji-lessons/:id/words/:wordId', async (c) => {
@@ -320,10 +320,8 @@ app.delete('/kanji-lessons/:id/words/:wordId', async (c) => {
 // A word's kanji lessons: the ones it's in, and the ones whose kanji it's written with.
 app.get('/words/:id/kanji-lessons', async (c) => c.json(await courses.wordLessons(c.env.DB, intParam(c.req.param('id'), 'id'))));
 
-app.put('/words/:id/kanji-lessons', async (c) => {
-  const body = await c.req.json<{ lessonIds?: unknown }>();
-  return c.json(await courses.setWordLessons(c.env.DB, intParam(c.req.param('id'), 'id'), body.lessonIds, new Date()));
-});
+// Body { courseId, lessonId }: the word's lesson in that course, or none (null).
+app.put('/words/:id/kanji-lessons', async (c) => c.json(await courses.setWordLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));
 

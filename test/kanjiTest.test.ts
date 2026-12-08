@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS } from '../shared/kanjiLessons';
-import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, wordsForLessons, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const lessonOf = (literal: string) => KANJI_LESSONS.find((l) => l.kanji.includes(literal))?.lesson ?? null;
@@ -130,5 +130,16 @@ describe('a go of some questions', () => {
   it('asks all of them without a size, or with one at least as big', () => {
     expect(pickGo(questions, 'shuffled', stats, null, fixed)).toHaveLength(5);
     expect(pickGo(questions, 'shuffled', stats, 20, fixed)).toHaveLength(5);
+  });
+});
+
+describe('the words of the lessons picked', () => {
+  const word = (id: number, lessons?: number[]): TestWord => ({ id, kanji: '明日', kana: 'あした', coreMeaning: 'tomorrow', furigana: null, lessons });
+  const words = [word(1), word(2, [2]), word(3, [10]), word(4, [])];
+
+  it('takes a linked word only with its lesson, and any other word by its kanji', () => {
+    expect(wordsForLessons(words, new Set([2])).map((w) => w.id)).toEqual([1, 2, 4]);
+    expect(wordsForLessons(words, new Set([2, 10])).map((w) => w.id)).toEqual([1, 2, 3, 4]);
+    expect(wordsForLessons(words, new Set()).map((w) => w.id)).toEqual([1, 4]);
   });
 });

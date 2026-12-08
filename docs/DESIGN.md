@@ -296,11 +296,14 @@ the kanji test used.
   (Link words to lessons: `lessonFor` proposes the latest lesson among the
   word's kanji, as 図形 needs both 図 and 形 taught; you uncheck any that's
   wrong), or by importing a Renshuu list into a lesson
-  (`#/settings/import?lesson=5`: words with none of the course's kanji are
+  (`#/settings/import?lesson=5`: words with none of the lesson's kanji are
   left out and named). Deleting a word, list or course removes its links;
   merging lists keeps the course's list.
-- **Backups** carry the four tables; restoring a backup from before them
-  keeps the starting course and only clears its list.
+- **Backups** carry the four tables. Restoring a backup from before them
+  keeps the courses and lessons already in the database (on a fresh one,
+  the starting course), without word links or a list; the list saved for
+  the kanji test goes back on the course the next time its settings are
+  saved.
 
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
@@ -311,7 +314,8 @@ kanji among look-alikes. It sits beside review, not in it: nothing goes to
 FSRS (kanji cards come after the test).
 
 - **The test set** is a kanji course's lessons (picked on the screen when
-  there are several; Sakura N4, the class's 200 kanji, to begin with). Each kanji is Now or
+  there are several; Sakura N4, the class's 200 kanji, to begin with). Each
+  kanji is Now or
   Later (tap it; `kanji.later`); a whole lesson can be put off at once.
 - **Questions come from your words**: the course's list (picked under
   "Words from"; Sakura Kanji Vocab) and the words linked to its lessons
@@ -356,8 +360,8 @@ FSRS (kanji cards come after the test).
   or starting a new go forgets it. Going over a go's misses isn't kept, so
   it doesn't replace a go left unfinished.
 - **Ways in**: a Kanji test card on Practise, and on Home while a test date
-  is set and not past ("Test in 13 days"). The date and list are settings
-  (`kanji_test`).
+  is set and not past ("Test in 13 days"). The course and date are settings
+  (`kanji_test`); the list is the course's own.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
@@ -745,6 +749,10 @@ again (its deletes come first), or rewind with Time Travel.
   above), and `later` for a test kanji put off (Kanji test practice).
 - `kanji_practice`: per test question (`reading:12`, `meaning:構`), its
   misses and rights.
+- `kanji_courses`, `kanji_lessons`, `kanji_lesson_kanji` and
+  `kanji_lesson_words` (migration `0009_kanji_courses`): a course's name
+  and word list, its lessons in order, each lesson's kanji in order, and
+  the words linked to it (Kanji courses above).
 
 ## Development and testing
 

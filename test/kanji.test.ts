@@ -234,11 +234,16 @@ describe('kanji test practice', () => {
     await expect(repo.setKanjiTestSettings(db, { listId: 999 }, now)).rejects.toThrow('not found');
     await expect(repo.setKanjiTestSettings(db, { courseId: 999 }, now)).rejects.toThrow('course not found');
     await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send courseId, listId or date');
+    await expect(repo.setKanjiTestSettings(db, { courseId: 'x' }, now)).rejects.toThrow('courseId must be a course id');
   });
 
   it('keeps a list chosen before courses for the course', async () => {
     const vocab = await repo.createList(db, 'Class words', now);
     await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?)").bind(JSON.stringify({ listId: vocab.id, date: null }), now.toISOString()).run();
+    expect((await repo.kanjiTestSettings(db)).listId).toBe(vocab.id);
+    // Saving only the date keeps it, now on the course itself.
+    expect((await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).listId).toBe(vocab.id);
+    expect((await listCourses(db))[0].listId).toBe(vocab.id);
     expect((await repo.kanjiTestSettings(db)).listId).toBe(vocab.id);
   });
 

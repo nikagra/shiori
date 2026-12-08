@@ -153,6 +153,21 @@ describe('lessons', () => {
     expect((await courses.lessonsOfKanji(db, '無')).map((l) => [l.courseName, l.label])).toEqual([['N3', '2']]);
     await courses.deleteLesson(db, two.id);
     expect(await courses.lessonsOfKanji(db, '無')).toEqual([]);
+
+    // A change from another device since you looked isn't overwritten.
+    await expect(courses.updateLesson(db, one.id, { kanji: '満駐無', was: '駐無満' }, now)).rejects.toThrow('changed since you opened it');
+    await courses.updateLesson(db, one.id, { kanji: '満駐無', was: '満駐' }, now);
+    expect((await courses.getLesson(db, one.id)).kanji).toBe('満駐無');
+  });
+
+  it('refuse request bodies that are not fields of text', async () => {
+    await expect(courses.createCourse(db, null, now)).rejects.toThrow('as an object');
+    await expect(courses.createCourse(db, { name: {} }, now)).rejects.toThrow('a course name must be text');
+    await expect(courses.createLesson(db, courseId, [], now)).rejects.toThrow('as an object');
+    await expect(courses.updateLesson(db, 1, null, now)).rejects.toThrow('as an object');
+    await expect(courses.updateCourse(db, courseId, { name: 3 }, now)).rejects.toThrow('must be text');
+    // Course names, like list names, don't differ by case alone.
+    await expect(courses.createCourse(db, { name: 'n3' }, now)).rejects.toThrow('already a course');
   });
 
   it('link words: one by one, a whole list from a proposal, or an import; never moving them', async () => {
@@ -187,18 +202,28 @@ describe('lessons', () => {
       ['N3', '2'],
     ]);
     expect(free.linked.map((l) => l.label)).toEqual(['2']);
-    expect((await courses.setWordLessons(db, id('むりょうちゅうしゃ'), [one.id], now)).linked.map((l) => l.label)).toEqual(['1']);
-    await expect(courses.setWordLessons(db, id('ねこ'), [one.id], now)).rejects.toThrow('whose kanji it is written with');
-    await expect(courses.setWordLessons(db, id('むりょうちゅうしゃ'), [one.id, two.id], now)).rejects.toThrow('one lesson of a course');
+    const sakura = free.options.find((l) => l.courseName === 'Sakura N4')!;
+    const setLesson = (kana: string, course: number, lessonId: number | null) => courses.setWordLesson(db, id(kana), { courseId: course, lessonId }, now);
+    expect((await setLesson('むりょうちゅうしゃ', courseId, one.id)).linked.map((l) => l.label)).toEqual(['1']);
+    // A lesson in another course leaves this one's link alone, and None takes out only that course's.
+    expect((await setLesson('むりょうちゅうしゃ', sakura.courseId, sakura.id)).linked.map((l) => [l.courseName, l.label])).toEqual([
+      ['Sakura N4', '14'],
+      ['N3', '1'],
+    ]);
+    expect((await setLesson('むりょうちゅうしゃ', sakura.courseId, null)).linked.map((l) => l.label)).toEqual(['1']);
+    await expect(setLesson('ねこ', courseId, one.id)).rejects.toThrow("whose kanji it's written with");
+    await expect(setLesson('むりょうちゅうしゃ', sakura.courseId, one.id)).rejects.toThrow("whose kanji it's written with");
+    await expect(courses.setWordLesson(db, id('ねこ'), null, now)).rejects.toThrow('as an object');
     // Linking it to the other lesson of the course moves the link.
     await courses.linkWords(db, [{ lessonId: two.id, wordId: id('むりょうちゅうしゃ') }], now);
     expect((await courses.wordLessons(db, id('むりょうちゅうしゃ'))).linked.map((l) => l.label)).toEqual(['2']);
 
-    // An import into a lesson links its words, new or yours already (in any list), but not those without the course's kanji.
-    const imported = parseRenshuuExport('車/くるま - car\n猫/ねこ - cat\n駐車場/ちゅうしゃじょう - parking lot').words;
+    // An import into a lesson links its words, new or yours already (in any list), but not those without the lesson's
+    // kanji: 無料 is the course's other lesson, so it isn't moved here.
+    const imported = parseRenshuuExport('車/くるま - car\n猫/ねこ - cat\n駐車場/ちゅうしゃじょう - parking lot\n無料/むりょう - free').words;
     await repo.importWords(db, imported, list.id, now);
     const result = await courses.linkImported(db, one.id, imported, now);
-    expect(result).toEqual({ linked: 2, skipped: ['猫'] });
+    expect(result).toEqual({ linked: 2, skipped: ['猫', '無料'] });
     const lesson = await courses.getLesson(db, one.id);
     expect(lesson.wordList.map((w) => [w.kanji, w.listName])).toEqual([
       ['駐車', 'N3 words'],

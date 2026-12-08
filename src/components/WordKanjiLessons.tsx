@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type WordLessons } from '../api';
 import { lessonHref } from '../nav';
-import { lessonName, type LessonRef } from '../../shared/kanjiCourse';
+import { lessonHeading, type LessonRef } from '../../shared/kanjiCourse';
 
 /**
  * A word's kanji lessons, in its editor (Mikita, 8 Dec: "word view → kanji
@@ -38,10 +38,9 @@ export function WordKanjiLessons({ wordId, kanji, onError }: { wordId: number; k
   if (courses.size === 0) return null;
 
   const choose = async (courseId: number, lessonId: number | null) => {
-    const keep = data.linked.filter((l) => l.courseId !== courseId && data.options.some((o) => o.id === l.id)).map((l) => l.id);
     setBusy(true);
     try {
-      setData(await api.setWordLessons(wordId, lessonId === null ? keep : [...keep, lessonId]));
+      setData(await api.setWordLesson(wordId, courseId, lessonId));
     } catch (e) {
       onError((e as Error).message);
     }
@@ -66,7 +65,7 @@ export function WordKanjiLessons({ wordId, kanji, onError }: { wordId: number; k
                 <option value="">None</option>
                 {c.lessons.map((l) => (
                   <option key={l.id} value={l.id}>
-                    {lessonName(l.label)} {l.title}
+                    {lessonHeading(l)}
                   </option>
                 ))}
               </select>
@@ -74,9 +73,7 @@ export function WordKanjiLessons({ wordId, kanji, onError }: { wordId: number; k
             {linked && (
               <p className="muted small">
                 {courses.size > 1 ? '' : `${c.name} · `}
-                <a href={lessonHref(linked.id)}>
-                  {lessonName(linked.label)} {linked.title}
-                </a>
+                <a href={lessonHref(linked.id)}>{lessonHeading(linked)}</a>
               </p>
             )}
           </div>

@@ -11,6 +11,8 @@ import { kanjiCharacters } from './furigana';
 export const MAX_COURSE_TEXT = 60;
 /** A lesson holds at most this many kanji. */
 export const MAX_LESSON_KANJI = 40;
+/** At most this many words are linked in one go. */
+export const MAX_LINKS = 1000;
 
 /** A lesson as lists of lessons show it. */
 export interface LessonRef {
@@ -42,12 +44,16 @@ export interface CourseSummary {
 /** "L17", or the label as the book writes it when it isn't a plain number ("1-1"). */
 export const lessonName = (label: string) => (/^\d+$/.test(label) ? `L${label}` : label);
 
+/** "L17 交通 Traffic": a lesson's name within its course. */
+export const lessonHeading = (l: Pick<LessonRef, 'label' | 'title'>) => [lessonName(l.label), l.title].filter(Boolean).join(' ');
+
 /** "Sakura N4 L17 交通 Traffic". */
-export const lessonTitle = (l: Pick<LessonRef, 'courseName' | 'label' | 'title'>) => [l.courseName, lessonName(l.label), l.title].filter(Boolean).join(' ');
+export const lessonTitle = (l: Pick<LessonRef, 'courseName' | 'label' | 'title'>) => `${l.courseName} ${lessonHeading(l)}`;
 
 /**
  * A lesson's kanji in batches of three, the last one taking two to four so no
- * kanji is left alone (10: 3, 3, 4; 8: 3, 3, 2; 7: 3, 4). Worked out each
+ * kanji is left alone (10: 3, 3, 4; 8: 3, 3, 2; 7: 3, 4); a lesson of four or
+ * fewer is one batch. Worked out each
  * time, so changing a lesson's kanji just cuts them again.
  */
 export function batches<T>(kanji: readonly T[]): T[][] {

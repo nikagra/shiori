@@ -5,7 +5,7 @@
 -- list is where its new lesson words go.
 CREATE TABLE kanji_courses (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL UNIQUE COLLATE NOCASE,
   list_id INTEGER REFERENCES lists (id),
   position INTEGER NOT NULL,
   created_at TEXT NOT NULL,
