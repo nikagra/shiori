@@ -1551,6 +1551,20 @@ a.kanji-strip__item:hover {
   gap: 8px;
 }
 
+.drawing-pad {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* While a stroke is drawn, nothing on the page is selected (DrawingPad). */
+html.drawing,
+html.drawing * {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
 .drawing-pad__square {
   width: min(160px, 42vw);
   aspect-ratio: 1;
@@ -1563,6 +1577,14 @@ a.kanji-strip__item:hover {
     linear-gradient(to right, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
     linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--line) calc(50% - 0.5px), var(--line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
     transparent;
+}
+
+.drawing-pad__squares--1 .drawing-pad__square {
+  width: min(320px, 84vw);
+}
+
+.drawing-pad__squares--2 .drawing-pad__square {
+  width: min(240px, 44vw);
 }
 
 .drawing-pad__actions {

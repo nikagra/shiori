@@ -298,7 +298,9 @@ FSRS (kanji cards come after the test).
   test, the ones you know in Settings › Furigana; the test's Now/Later
   wins over that, Mikita, 3 Dec), `writingPrompt`, so you know which
   to write (Mikita, 3 Dec); write in the drawing pad's squares, one per
-  kanji to write (DrawingPad: finger or mouse, Undo, Clear, kept after
+  kanji to write (DrawingPad: finger or mouse, Undo, Clear; one kanji gets
+  most of the screen's width, two about half each, and a stroke past a
+  square's edge selects nothing (Mikita, 8 Dec); kept after
   Show answer to compare; Mikita, 3 Dec, for practice in bed with only the
   phone), or on paper; Show answer, mark yourself) and a
   **Look-alikes** question (four spellings: the word, and the word with one

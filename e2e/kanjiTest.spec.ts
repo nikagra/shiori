@@ -229,6 +229,7 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   // One square: only 物 is to write.
   const square = pad.getByRole('img', { name: /^Square 1 of 1/ });
   await expect(square).toBeVisible();
+  await square.scrollIntoViewIfNeeded();
   const box = (await square.boundingBox())!;
   const stroke = async (from: [number, number], to: [number, number]) => {
     await page.mouse.move(box.x + box.width * from[0], box.y + box.height * from[1]);
@@ -240,8 +241,19 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   await stroke([0.5, 0.1], [0.5, 0.9]);
   await stroke([0.2, 0.7], [0.8, 0.7]);
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 3 strokes');
+  // A stroke that runs off the square, over the page's text, selects nothing
+  // and still counts as one stroke (Mikita, 8 Dec).
+  await stroke([0.5, 0.5], [0.5, -1.5]);
+  expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
+  await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 4 strokes');
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  // One kanji to write gets a big square: most of a phone's width.
+  const viewport = page.viewportSize()!;
+  expect(box.width).toBeGreaterThan(Math.min(300, viewport.width * 0.8) - 1);
   await pad.getByRole('button', { name: 'Undo' }).click();
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 2 strokes');
+  // Only one square, even though the known kanji load after the question shows.
+  await expect(pad.getByRole('img')).toHaveCount(1);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '127-kanji-drawing-pad');
 
