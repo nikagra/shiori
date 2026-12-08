@@ -1,17 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { KANJI_LESSONS, lessonOf, TEST_KANJI } from '../shared/kanjiLessons';
+import { KANJI_LESSONS } from '../shared/kanjiLessons';
 import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
+const lessonOf = (literal: string) => KANJI_LESSONS.find((l) => l.kanji.includes(literal))?.lesson ?? null;
 const k = (literal: string, similar: string[] = []): TestKanji => ({ literal, lesson: lessonOf(literal) ?? 0, meanings: [], readings: [], similar });
 
 describe('the kanji test set', () => {
   it('has twenty lessons of ten kanji, none twice', () => {
     expect(KANJI_LESSONS).toHaveLength(20);
     for (const l of KANJI_LESSONS) expect([...l.kanji]).toHaveLength(10);
-    expect(new Set(TEST_KANJI).size).toBe(200);
-    expect(lessonOf('遠')).toBe(2);
-    expect(lessonOf('猫')).toBeNull();
+    expect(new Set(KANJI_LESSONS.flatMap((l) => [...l.kanji])).size).toBe(200);
   });
 });
 

@@ -71,3 +71,9 @@ export const wordHref = (listId: number, wordId: number) => hashFor(`lists/${lis
 export function replaceHash(hash: string) {
   if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', hash);
 }
+
+/** A kanji course's page; `link` opens its "Link words to lessons" from a list. */
+export const courseHref = (id: number, link?: { list: number | null }) => (link ? hashFor(`kanji-courses/${id}/link`, { list: link.list }) : hashFor(`kanji-courses/${id}`));
+
+/** A kanji lesson's page. */
+export const lessonHref = (id: number) => hashFor(`kanji-lessons/${id}`);

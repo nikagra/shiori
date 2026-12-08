@@ -18,6 +18,7 @@ import {
 } from '../shared/kanjiEntry';
 import { headPair, kanjiQuery, readsAs } from '../shared/dictionary';
 import { parseRenshuuExport } from '../shared/renshuu';
+import { createCourse, linkWords, listCourses } from '../worker/kanjiCourses';
 import * as repo from '../worker/db';
 import { kanjiByReading, kanjiEntries, wordsStartingWith } from '../worker/dict';
 import { kanjiTestData } from '../worker/kanjiTest';
@@ -216,25 +217,56 @@ describe('kanji test practice', () => {
     db = createTestDb();
   });
 
-  it('takes its words from the kanji vocab list, and keeps the list and test date you choose', async () => {
-    expect(await repo.kanjiTestSettings(db)).toEqual({ listId: null, date: null });
+  it('practises the first course, with words from its list or the kanji vocab list, and keeps what you choose', async () => {
+    const sakura = (await listCourses(db))[0];
+    expect(sakura.name).toBe('Sakura N4');
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: null, date: null });
     const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
-    expect(await repo.kanjiTestSettings(db)).toEqual({ listId: vocab.id, date: null });
-    expect(await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).toEqual({ listId: vocab.id, date: '2026-12-16' });
-    expect(await repo.setKanjiTestSettings(db, { listId: 1 }, now)).toEqual({ listId: 1, date: '2026-12-16' });
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: vocab.id, date: null });
+    expect(await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).toEqual({ courseId: sakura.id, listId: vocab.id, date: '2026-12-16' });
+    // Picking the list gives it to the course.
+    expect(await repo.setKanjiTestSettings(db, { listId: 1 }, now)).toEqual({ courseId: sakura.id, listId: 1, date: '2026-12-16' });
+    expect((await listCourses(db))[0].listId).toBe(1);
+    const n3 = await createCourse(db, { name: 'N3 Somatome', listId: vocab.id }, now);
+    expect(await repo.setKanjiTestSettings(db, { courseId: n3.id }, now)).toEqual({ courseId: n3.id, listId: vocab.id, date: '2026-12-16' });
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: n3.id, listId: vocab.id, date: '2026-12-16' });
     await expect(repo.setKanjiTestSettings(db, { date: '16 Dec' }, now)).rejects.toThrow('date must be like');
     await expect(repo.setKanjiTestSettings(db, { listId: 999 }, now)).rejects.toThrow('not found');
-    await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send listId or date');
+    await expect(repo.setKanjiTestSettings(db, { courseId: 999 }, now)).rejects.toThrow('course not found');
+    await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send courseId, listId or date');
+  });
+
+  it('keeps a list chosen before courses for the course', async () => {
+    const vocab = await repo.createList(db, 'Class words', now);
+    await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?)").bind(JSON.stringify({ listId: vocab.id, date: null }), now.toISOString()).run();
+    expect((await repo.kanjiTestSettings(db)).listId).toBe(vocab.id);
   });
 
   it('asks about your words written with kanji, not the ones you ignored', async () => {
     const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
     await repo.importWords(db, parseRenshuuExport('住所/じゅうしょ - address\nすむ - to live\n遠い/とおい - far').words, vocab.id, now);
     const far = (await repo.listWords(db, vocab.id)).find((w) => w.kana === 'とおい')!;
-    expect((await repo.kanjiTestWords(db, vocab.id)).map((w) => w.kanji)).toEqual(['住所', '遠い']);
+    const course = (await listCourses(db))[0];
+    expect((await repo.kanjiTestWords(db, vocab.id, course.id)).map((w) => w.kanji)).toEqual(['住所', '遠い']);
     await db.prepare("UPDATE words SET status = 'ignored' WHERE id = ?").bind(far.id).run();
-    expect((await repo.kanjiTestWords(db, vocab.id)).map((w) => w.kanji)).toEqual(['住所']);
-    expect(await repo.kanjiTestWords(db, null)).toEqual([]);
+    expect((await repo.kanjiTestWords(db, vocab.id, course.id)).map((w) => w.kanji)).toEqual(['住所']);
+    expect(await repo.kanjiTestWords(db, null, course.id)).toEqual([]);
+  });
+
+  it('also asks about words linked to the course’s lessons, wherever they are, with their lessons', async () => {
+    const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
+    const manga = await repo.createList(db, 'Manga words', now);
+    await repo.importWords(db, parseRenshuuExport('住所/じゅうしょ - address').words, vocab.id, now);
+    await repo.importWords(db, parseRenshuuExport('電車/でんしゃ - train\n遠い/とおい - far').words, manga.id, now);
+    const course = (await listCourses(db))[0];
+    const l2 = course.lessons.find((l) => l.label === '2')!;
+    const far = (await repo.listWords(db, manga.id)).find((w) => w.kana === 'とおい')!;
+    await linkWords(db, [{ lessonId: l2.id, wordId: far.id }], now);
+    const words = await repo.kanjiTestWords(db, vocab.id, course.id);
+    expect(words.map((w) => [w.kanji, w.lessons])).toEqual([
+      ['住所', []],
+      ['遠い', [l2.id]],
+    ]);
   });
 
   it('puts kanji off for later, keeping their hooks', async () => {
@@ -262,7 +294,9 @@ describe('kanji test practice', () => {
     await repo.setKanjiLater(db, ['朝'], true, now);
     const data = await kanjiTestData(db, createDictDb());
     expect(data.lessons).toHaveLength(20);
-    const l10 = data.lessons.find((l) => l.lesson === 10)!;
+    expect(data.courses.map((c) => c.name)).toEqual(['Sakura N4']);
+    const l10 = data.lessons.find((l) => l.label === '10')!;
+    expect(l10.theme).toBe('時 Time');
     const yoru = l10.kanji.find((k) => k.literal === '夜')!;
     expect(yoru.meanings).toEqual(['night', 'evening']);
     expect(yoru.readings).toContain('よる');
@@ -270,6 +304,7 @@ describe('kanji test practice', () => {
     // The sample dictionary has few kanji: 校 shares 亠 with 夜.
     expect(yoru.similar).toEqual(['校']);
     expect(data.words.map((w) => w.kanji)).toEqual(['夜', '猫']);
+    expect(data.words[0].lessons).toEqual([]);
   });
 });
 

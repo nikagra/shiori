@@ -5,6 +5,7 @@ import { Notice, plural, shortDate } from '../components/ui';
 import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
 import { KanjiStrip } from '../components/KanjiStrip';
+import { WordKanjiLessons } from '../components/WordKanjiLessons';
 import { STATE_LABELS, WORD_STATES } from '../../shared/wordSearch';
 import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from '../../shared/dictionary';
 import { MAX_HOOK } from '../../shared/study';
@@ -202,6 +203,8 @@ function WordEditor({
       </p>
 
       <KanjiStrip text={w.kanji} reading={w} />
+
+      <WordKanjiLessons wordId={w.id} kanji={w.kanji} onError={onError} />
 
       {w.leechAt && (
         <section className="leech stack stack--tight" aria-label={`${name} is a leech`}>

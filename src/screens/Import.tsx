@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { api, type ImportResult, type ListSummary } from '../api';
+import { api, type ImportResult, type LessonDetail, type ListSummary } from '../api';
+import { lessonHref } from '../nav';
+import { lessonName } from '../../shared/kanjiCourse';
 import { Notice } from '../components/ui';
 import { lookUpAll } from '../components/DictSearch';
 
-export function Import() {
+/** `lessonId`: import a Renshuu list made for one kanji lesson, and link its words to the lesson (Mikita, 8 Dec). */
+export function Import({ lessonId = null }: { lessonId?: number | null }) {
+  const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [text, setText] = useState('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [lists, setLists] = useState<ListSummary[] | null>(null);
@@ -15,16 +19,20 @@ export function Import() {
   const [lookUp, setLookUp] = useState<{ remaining: number; found: number | null; notLoaded?: boolean } | null>(null);
 
   useEffect(() => {
-    api.lists().then(
-      (all) => {
-        const open = all.filter((l) => !l.archived);
+    // Into a lesson, the words go to its course's list unless you pick another.
+    const into = lessonId === null ? Promise.resolve(null) : api.kanjiLesson(lessonId);
+    Promise.all([api.lists(), into]).then(
+      ([all, l]) => {
+        const open = all.filter((x) => !x.archived);
         setLists(open);
+        setLesson(l);
+        const courseList = l && open.some((x) => x.id === l.listId) ? l.listId : null;
         // Keep a list already picked: a late answer (StrictMode loads twice) mustn't reset it.
-        setListId((picked) => picked ?? open[0]?.id ?? null);
+        setListId((picked) => picked ?? courseList ?? open[0]?.id ?? null);
       },
       (e: Error) => setError(e.message),
     );
-  }, []);
+  }, [lessonId]);
 
   async function submit() {
     if (listId === null) return;
@@ -33,7 +41,7 @@ export function Import() {
     setResult(null);
     setLookUp(null);
     try {
-      const imported = await api.importText(text, listId);
+      const imported = await api.importText(text, listId, lesson?.id);
       setResult(imported);
       if (imported.added > 0) {
         // Each new word gets its dictionary entry: readings per kanji, and a
@@ -57,10 +65,24 @@ export function Import() {
 
   return (
     <div className="stack">
-      <a href="#/settings" className="link-button link-button--back">
-        ‹ Settings
-      </a>
+      {lesson ? (
+        <a href={lessonHref(lesson.id)} className="link-button link-button--back">
+          ‹ {lessonName(lesson.label)} {lesson.title}
+        </a>
+      ) : (
+        <a href="#/settings" className="link-button link-button--back">
+          ‹ Settings
+        </a>
+      )}
       <h1>Import from Renshuu</h1>
+      {lesson && (
+        <Notice>
+          <p data-testid="import-lesson">
+            Into {lesson.courseName} {lessonName(lesson.label)}: the words are linked to this lesson, the ones you already have too. Words written with
+            none of the course's kanji are left out of it.
+          </p>
+        </Notice>
+      )}
       <p className="muted">
         In Renshuu, export a list as <strong>Custom</strong> with all fields (word, reading, definition, type, mastery), one word per line. Basic exports work
         too. Words you already have are skipped.
@@ -121,6 +143,17 @@ export function Import() {
                 ))}
               </ul>
             </details>
+          )}
+          {result.lesson && lesson && (
+            <p data-testid="import-lesson-result">
+              Linked <strong>{result.lesson.linked}</strong> to {lessonName(lesson.label)}
+              {result.lesson.skipped.length > 0 && (
+                <>
+                  ; left out <span lang="ja">{result.lesson.skipped.join('、')}</span> (none of the course's kanji)
+                </>
+              )}
+              . <a href={lessonHref(lesson.id)}>Back to the lesson</a>
+            </p>
           )}
           {lookUp && (
             <p data-testid="import-lookup">

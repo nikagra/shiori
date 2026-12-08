@@ -297,7 +297,27 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
      gets most of the phone's width, a stroke past the edge no longer
      selects the page, and the squares follow the kanji to write once your
      known kanji load.
-   - Phase 3 (after the test): the same questions as FSRS cards.
+   - **Kanji learning path** (Mikita, 8 Dec;
+     [plan](https://claude.ai/artifact/7VTGLGgXSunDX2DQkVfDAf)): kanji
+     learned like word pages, course by course (Sakura N4 now, N3 later).
+     - ~~Phase 1: courses, lessons and lesson words.~~ Done (8 Dec):
+       `#/kanji-courses`. Sakura N4 starts with its 20 lessons (migration
+       `0009_kanji_courses`: run `npm run db:migrate:local` on the Mac).
+       Lessons are made in the app: kanji typed or found by reading on the
+       lesson page, or "Add to a lesson" on a kanji's page. Words are
+       linked one at a time (Kanji lesson in a word's editor), a list at
+       once (Link words to lessons: each word proposed for the latest
+       lesson of its kanji, you check), or by importing a Renshuu list into
+       a lesson. Test practice reads its lessons from the course and asks
+       the linked words too. Not yet: a lesson dropdown on a dictionary
+       entry.
+     - Phase 2 (by about 13 Dec): batch introductions (three kanji at a
+       time: strokes, readings, example words) and a check after each;
+       Sakura N4 goes through them as a refresher.
+     - Phase 3 (after the test): kanji cards in FSRS with four sides
+       (meaning, on, kun, writing with strokes), readings asked are those
+       the lesson's words use, and tests by scope (a lesson, or many).
+     - Phase 4: N3.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji
    up without leaving what you're doing. Today the Dictionary is a tab,

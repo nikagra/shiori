@@ -275,6 +275,33 @@ word is written with, so nothing has to be kept in sync.
   until opened (StrokeOrderDetails; Mikita, 3 Dec: shown by default it's
   too much), and fetched only then. Without a connection it says so.
 
+### Kanji courses (`shared/kanjiCourse.ts`, `worker/kanjiCourses.ts`, KanjiCourses, KanjiLesson, WordKanjiLessons)
+
+A course is a class's or a book's kanji in lessons (Mikita, 8 Dec 2026).
+Migration `0009_kanji_courses` adds `kanji_courses` (a name and its word
+list), `kanji_lessons` (number as the book writes it, "17" or "1-1", a
+title and an optional group such as "Week 1"), `kanji_lesson_kanji` (the
+kanji in order; a kanji is in one lesson of a course at most, but can be
+in other courses) and `kanji_lesson_words` (links: words stay in their
+lists, and lesson order doesn't hold anything back). It ends with the
+Sakura N4 seed (`SAKURA_N4_SEED`, from `KANJI_LESSONS`), linked to the list
+the kanji test used.
+
+- **Kanji** are attached on the lesson page (typed or pasted kanji, each
+  once; or a reading, こう or kou, showing the kanji read so), or from a
+  kanji's page (Add to a lesson). Batches of three, the last taking two to
+  four (`batches`), are worked out from the order each time.
+- **Words** are linked from a word's editor (one Kanji lesson per course,
+  among the lessons whose kanji it's written with), from a list at once
+  (Link words to lessons: `lessonFor` proposes the latest lesson among the
+  word's kanji, as 図形 needs both 図 and 形 taught; you uncheck any that's
+  wrong), or by importing a Renshuu list into a lesson
+  (`#/settings/import?lesson=5`: words with none of the course's kanji are
+  left out and named). Deleting a word, list or course removes its links;
+  merging lists keeps the course's list.
+- **Backups** carry the four tables; restoring a backup from before them
+  keeps the starting course and only clears its list.
+
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
 Practice for the class's N4 kanji test (about 16 Dec 2026), the way it
@@ -283,11 +310,12 @@ reading and asks for the kanji, and the class practises picking the right
 kanji among look-alikes. It sits beside review, not in it: nothing goes to
 FSRS (kanji cards come after the test).
 
-- **The test set** is the class's 200 kanji, ten a lesson over twenty
-  lessons (`KANJI_LESSONS`, from Mikita's handouts). Each kanji is Now or
+- **The test set** is a kanji course's lessons (picked on the screen when
+  there are several; Sakura N4, the class's 200 kanji, to begin with). Each kanji is Now or
   Later (tap it; `kanji.later`); a whole lesson can be put off at once.
-- **Questions come from your words**: the list picked under "Words from"
-  (by default the first list with "kanji" in its name, Sakura Kanji Vocab),
+- **Questions come from your words**: the course's list (picked under
+  "Words from"; Sakura Kanji Vocab) and the words linked to its lessons
+  from any list (a linked word is asked only when its lesson is picked),
   its words written with a Now kanji of the lessons you pick. Each such
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,

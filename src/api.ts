@@ -6,6 +6,7 @@ import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
 import type { KanjiTestData, KanjiTestSettings } from '../shared/kanjiTest';
+import type { CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -165,6 +166,28 @@ export interface KanjiPageData {
   mine: MyEntryWord[];
   /** The kanji's parts that have kanji pages of their own. */
   partPages: string[];
+  /** The kanji lessons it's taught in, one per course at most. */
+  lessons: LessonRef[];
+}
+
+/** A kanji lesson with its words (worker/kanjiCourses.ts LessonDetail). */
+export interface LessonDetail extends LessonSummary {
+  courseId: number;
+  courseName: string;
+  listId: number | null;
+  listName: string | null;
+  wordList: KanjiWord[];
+}
+
+/** A word's kanji lessons: the ones it's in, and the ones whose kanji it's written with. */
+export interface WordLessons {
+  linked: LessonRef[];
+  options: LessonRef[];
+}
+
+export interface LessonProposals {
+  proposals: { word: Word; lesson: LessonRef }[];
+  skipped: Word[];
 }
 
 export interface ImportResult {
@@ -172,6 +195,8 @@ export interface ImportResult {
   added: number;
   duplicates: number;
   issues: { line: number; text: string; reason: string }[];
+  /** After an import into a kanji lesson: how many words were linked, and the ones left out (none of the course's kanji). */
+  lesson?: { linked: number; skipped: string[] };
 }
 
 export class ApiError extends Error {
@@ -234,7 +259,7 @@ const dayQuery = () => {
 export const api = {
   stats: () => call<Stats>('GET', `/stats?${dayQuery()}`),
   // A big import runs in many batches on the server: give it longer.
-  importText: (text: string, listId: number) => call<ImportResult>('POST', '/import', { text, listId }, 120_000),
+  importText: (text: string, listId: number, lessonId?: number) => call<ImportResult>('POST', '/import', { text, listId, lessonId }, 120_000),
   /** listId null: all lists, in priority order. */
   triage: (listId: number | null) => call<{ words: Word[]; remaining: number }>('GET', listId === null ? '/triage' : `/triage?list=${listId}`),
   triageAnswer: (id: number, result: 'known' | 'unknown' | 'ignore') => call<{ ok: true }>('POST', `/triage/${id}`, { result }),
@@ -252,6 +277,19 @@ export const api = {
   kanjiByReading: (reading: string) => call<{ total: number; kanji: KanjiEntry[] }>('GET', `/kanji-by-reading?r=${encodeURIComponent(reading)}`),
   kanjiPage: (literal: string) => call<KanjiPageData>('GET', `/kanji/${encodeURIComponent(literal)}`),
   setKanjiHook: (literal: string, hook: string | null) => call<{ hook: string | null }>('PUT', `/kanji/${encodeURIComponent(literal)}/hook`, { hook }),
+  kanjiCourses: () => call<CourseSummary[]>('GET', '/kanji-courses'),
+  createKanjiCourse: (course: { name: string; listId: number | null }) => call<{ id: number }>('POST', '/kanji-courses', course),
+  updateKanjiCourse: (id: number, changes: { name?: string; listId?: number | null }) => call<{ ok: true }>('PUT', `/kanji-courses/${id}`, changes),
+  deleteKanjiCourse: (id: number) => call<{ ok: true }>('DELETE', `/kanji-courses/${id}`),
+  createKanjiLesson: (courseId: number, lesson: { label: string; title: string; group: string }) => call<{ id: number }>('POST', `/kanji-courses/${courseId}/lessons`, lesson),
+  lessonProposals: (courseId: number, listId: number) => call<LessonProposals>('GET', `/kanji-courses/${courseId}/proposals?list=${listId}`),
+  kanjiLesson: (id: number) => call<LessonDetail>('GET', `/kanji-lessons/${id}`),
+  updateKanjiLesson: (id: number, changes: { label?: string; title?: string; group?: string; kanji?: string }) => call<{ ok: true }>('PUT', `/kanji-lessons/${id}`, changes),
+  deleteKanjiLesson: (id: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${id}`),
+  linkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ linked: number }>('POST', '/kanji-lessons/links', { links }),
+  unlinkLessonWord: (lessonId: number, wordId: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${lessonId}/words/${wordId}`),
+  wordLessons: (wordId: number) => call<WordLessons>('GET', `/words/${wordId}/kanji-lessons`),
+  setWordLessons: (wordId: number, lessonIds: number[]) => call<WordLessons>('PUT', `/words/${wordId}/kanji-lessons`, { lessonIds }),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
   kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),

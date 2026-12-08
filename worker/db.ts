@@ -24,6 +24,7 @@ import { DEFAULT_PREFS, HINTS_TO_LEARNING, isKanji, isKanjiCharacter, knownKanji
 import { DEFAULT_STUDY, MAX_HOOK, NEW_WORDS_RANGE, type GradeIntervals, type StudyPrefs } from '../shared/study';
 import { dictInfo, entryCoreMeaning, pairs, posLabel, senseStrings, sensesFor, type DictEntry, type WordDictInfo } from '../shared/dictionary';
 import { isQuestionKey, type KanjiTestSettings, type QuestionStats } from '../shared/kanjiTest';
+import { SAKURA_N4_SEED } from '../shared/kanjiLessons';
 
 export type { WordState as WordStatus } from '../shared/wordSearch';
 
@@ -416,6 +417,7 @@ export async function deleteWord(db: D1Database, id: number): Promise<void> {
     db.prepare(`DELETE FROM review_log WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM cards WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM kanji_hints WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
+    db.prepare(`DELETE FROM kanji_lesson_words WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM page_words WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM words WHERE id = ? AND status != 'on_page'`).bind(id),
   ]);
@@ -490,7 +492,7 @@ function logReview(
 const isNotGraduating = (e: unknown) => e instanceof Error && /NOT NULL constraint failed: page_words\.word_id/i.test(e.message);
 
 /** True when a batch failed on a UNIQUE constraint, i.e. another request got there first. */
-const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed/i.test(e.message);
+export const isUniqueViolation = (e: unknown) => e instanceof Error && /UNIQUE constraint failed/i.test(e.message);
 
 // ---------------------------------------------------------------- dictionary
 
@@ -1417,7 +1419,7 @@ function cleanName(name: unknown): string {
   return trimmed;
 }
 
-async function getListRow(db: D1Database, id: number): Promise<ListRow> {
+export async function getListRow(db: D1Database, id: number): Promise<ListRow> {
   const row = await db.prepare('SELECT * FROM lists WHERE id = ?').bind(id).first<ListRow>();
   if (!row) throw new AppError(404, 'list not found');
   return row;
@@ -1519,6 +1521,7 @@ export async function mergeList(db: D1Database, id: number, into: number, now: D
   await db.batch([
     db.prepare('UPDATE words SET list_id = ?, updated_at = ? WHERE list_id = ?').bind(into, iso(now), id),
     db.prepare('UPDATE pages SET list_id = ? WHERE list_id = ?').bind(into, id),
+    db.prepare('UPDATE kanji_courses SET list_id = ? WHERE list_id = ?').bind(into, id),
     db.prepare('DELETE FROM lists WHERE id = ?').bind(id),
   ]);
 }
@@ -1531,7 +1534,7 @@ export async function deleteList(db: D1Database, id: number): Promise<void> {
     .bind(id, id)
     .first<{ n: number }>();
   if (used!.n > 0) throw new AppError(409, 'this list has words; merge it into another list or archive it instead');
-  await db.prepare('DELETE FROM lists WHERE id = ?').bind(id).run();
+  await db.batch([db.prepare('UPDATE kanji_courses SET list_id = NULL WHERE list_id = ?').bind(id), db.prepare('DELETE FROM lists WHERE id = ?').bind(id)]);
 }
 
 // ---------------------------------------------------------------- furigana
@@ -1693,28 +1696,50 @@ export async function setKanjiHook(db: D1Database, literal: string, hook: unknow
 
 // ---------------------------------------------------------------- kanji test
 
-/** The list kanji questions come from when none is chosen. */
+/** The list kanji questions come from when the course has none: the first with "kanji" in its name. */
 const DEFAULT_TEST_LIST = /kanji/i;
 
+/**
+ * The course practised (by default the first one), the list its words come
+ * from (the course's own; before courses, the one saved here or the first
+ * with "kanji" in its name), and the test date.
+ */
 export async function kanjiTestSettings(db: D1Database): Promise<KanjiTestSettings> {
-  const row = await db.prepare("SELECT value FROM settings WHERE key = 'kanji_test'").first<{ value: string }>();
-  const saved = row ? (JSON.parse(row.value) as Partial<KanjiTestSettings>) : {};
-  let listId = saved.listId ?? null;
-  if (listId === null) {
-    const lists = await db.prepare('SELECT id, name FROM lists ORDER BY id').all<{ id: number; name: string }>();
-    listId = lists.results.find((l) => DEFAULT_TEST_LIST.test(l.name))?.id ?? null;
-  }
-  return { listId, date: saved.date ?? null };
+  const [saved, courses, lists] = await db.batch<Record<string, unknown>>([
+    db.prepare("SELECT value FROM settings WHERE key = 'kanji_test'"),
+    db.prepare('SELECT id, list_id FROM kanji_courses ORDER BY position, id'),
+    db.prepare('SELECT id, name FROM lists ORDER BY id'),
+  ]);
+  const value = saved.results[0] as { value: string } | undefined;
+  const stored = value ? (JSON.parse(value.value) as { courseId?: number; listId?: number; date?: string | null }) : {};
+  const all = courses.results as { id: number; list_id: number | null }[];
+  const course = all.find((c) => c.id === stored.courseId) ?? all[0] ?? null;
+  const listRows = lists.results as { id: number; name: string }[];
+  const legacy = listRows.find((l) => l.id === stored.listId)?.id ?? null;
+  return {
+    courseId: course?.id ?? null,
+    listId: course?.list_id ?? legacy ?? listRows.find((l) => DEFAULT_TEST_LIST.test(l.name))?.id ?? null,
+    date: stored.date ?? null,
+  };
 }
 
-/** Changes the list or the date you send; the other stays. */
+/** Changes the course, its word list or the date you send; the rest stays. */
 export async function setKanjiTestSettings(db: D1Database, input: Partial<Record<keyof KanjiTestSettings, unknown>> | null, now: Date): Promise<KanjiTestSettings> {
-  if (input === null || typeof input !== 'object' || (input.listId === undefined && input.date === undefined)) throw new AppError(400, 'send listId or date');
+  if (input === null || typeof input !== 'object' || (input.listId === undefined && input.date === undefined && input.courseId === undefined)) {
+    throw new AppError(400, 'send courseId, listId or date');
+  }
   const settings = await kanjiTestSettings(db);
+  const stmts: D1PreparedStatement[] = [];
+  if (input.courseId !== undefined) {
+    if (typeof input.courseId !== 'number' || !(await db.prepare('SELECT 1 FROM kanji_courses WHERE id = ?').bind(input.courseId).first())) throw new AppError(404, 'course not found');
+    settings.courseId = input.courseId;
+  }
   if (input.listId !== undefined) {
     if (typeof input.listId !== 'number') throw new AppError(400, 'listId must be a list id');
     await getListRow(db, input.listId);
     settings.listId = input.listId;
+    // The words come from the course's own list.
+    if (settings.courseId !== null) stmts.push(db.prepare('UPDATE kanji_courses SET list_id = ?, updated_at = ? WHERE id = ?').bind(input.listId, iso(now), settings.courseId));
   }
   if (input.date !== undefined) {
     if (input.date !== null && (typeof input.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))) {
@@ -1722,11 +1747,14 @@ export async function setKanjiTestSettings(db: D1Database, input: Partial<Record
     }
     settings.date = input.date;
   }
-  await db
-    .prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
-    .bind(JSON.stringify(settings), iso(now))
-    .run();
-  return settings;
+  const stored = { courseId: settings.courseId, date: settings.date, ...(settings.courseId === null && { listId: settings.listId }) };
+  stmts.push(
+    db
+      .prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+      .bind(JSON.stringify(stored), iso(now)),
+  );
+  await db.batch(stmts);
+  return kanjiTestSettings(db);
 }
 
 /** The test kanji you put off for later. */
@@ -1753,14 +1781,24 @@ export async function setKanjiLater(db: D1Database, literals: unknown, later: un
   return laterKanji(db);
 }
 
-/** Your words in `listId` written with kanji (not the ones you ignored), in list order. */
-export async function kanjiTestWords(db: D1Database, listId: number | null): Promise<Word[]> {
-  if (listId === null) return [];
+/**
+ * The words kanji questions can ask about: those in `listId` written with
+ * kanji, and those linked to a lesson of the course wherever they are (not
+ * the ones you set aside), in list order, each with the course's lessons it's
+ * linked to.
+ */
+export async function kanjiTestWords(db: D1Database, listId: number | null, courseId: number | null): Promise<(Word & { lessons: number[] })[]> {
   const rows = await db
-    .prepare("SELECT * FROM words WHERE list_id = ? AND kanji IS NOT NULL AND kanji != '' AND status != 'ignored' ORDER BY source_order")
-    .bind(listId)
-    .all<WordRow>();
-  return rows.results.map(toWord);
+    .prepare(
+      `SELECT w.*, (SELECT group_concat(lw.lesson_id) FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id
+                    WHERE lw.word_id = w.id AND kl.course_id = ?2) AS lesson_ids
+       FROM words w WHERE w.kanji IS NOT NULL AND w.kanji != '' AND w.status != 'ignored'
+       AND (w.list_id = ?1 OR EXISTS (SELECT 1 FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id WHERE lw.word_id = w.id AND kl.course_id = ?2))
+       ORDER BY w.source_order`,
+    )
+    .bind(listId, courseId)
+    .all<WordRow & { lesson_ids: string | null }>();
+  return rows.results.map((r) => ({ ...toWord(r), lessons: r.lesson_ids ? r.lesson_ids.split(',').map(Number) : [] }));
 }
 
 /** Each practice question's misses and rights. */
@@ -1795,9 +1833,9 @@ export async function exportAll(db: D1Database, now: Date): Promise<Backup> {
 
 export async function resetAll(db: D1Database): Promise<void> {
   // Children before parents, for the foreign keys. Then the starting lists
-  // again, as after the migrations.
+  // and the Sakura N4 course again, as after the migrations.
   await db.batch([...BACKUP_TABLES].reverse().map((t) => db.prepare(`DELETE FROM ${t}`)));
-  const seed = LISTS_FROM_LABELS.split(/;\s*$/m).filter((sql) => sql.trim());
+  const seed = [LISTS_FROM_LABELS, SAKURA_N4_SEED].join('\n').split(/;\s*$/m).filter((sql) => sql.trim());
   await db.batch(seed.map((sql) => db.prepare(sql)));
 }
 

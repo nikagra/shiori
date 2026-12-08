@@ -4,7 +4,8 @@ import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
 import { Notice, SpeakButton, Written } from '../components/ui';
-import { dictHref, entryHref, kanjiHref, wordHref } from '../nav';
+import { dictHref, entryHref, kanjiHref, lessonHref, wordHref } from '../nav';
+import { lessonName, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
 import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -58,6 +59,8 @@ export function KanjiPage({ literal }: { literal: string }) {
       {kanji && <KanjiFacts kanji={kanji} partPages={data.partPages} />}
 
       <StrokeOrderDetails literals={[literal]} />
+
+      <KanjiLessons literal={literal} lessons={data.lessons} onAdded={(lessons) => setData((d) => d && { ...d, lessons })} />
 
       <section className="card stack stack--tight" aria-label="Memory hook">
         <HookField
@@ -198,6 +201,77 @@ function KanjiFacts({ kanji, partPages }: { kanji: KanjiEntry; partPages: string
           {kanji.freq && `${kanji.freq} of the 2,500 kanji most used in newspapers`}
         </p>
       )}
+    </section>
+  );
+}
+
+/**
+ * The kanji lessons it's taught in, and adding it to a lesson of a course
+ * that doesn't teach it yet (Mikita, 8 Dec: lessons are built by attaching
+ * kanji from the dictionary). A kanji is in one lesson of a course at most.
+ */
+function KanjiLessons({ literal, lessons, onAdded }: { literal: string; lessons: LessonRef[]; onAdded: (lessons: LessonRef[]) => void }) {
+  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
+  const [into, setInto] = useState<number | ''>('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api.kanjiCourses().then(setCourses, (e: Error) => setError(e.message));
+  }, []);
+  if (!courses || courses.length === 0) return error ? <Notice kind="error">{error}</Notice> : null;
+  const open = courses
+    .filter((c) => !lessons.some((l) => l.courseId === c.id))
+    .flatMap((c) => c.lessons.filter((l) => [...l.kanji].length < MAX_LESSON_KANJI).map((l) => ({ course: c, lesson: l })));
+
+  const add = async () => {
+    const pick = open.find((o) => o.lesson.id === into);
+    if (!pick) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.updateKanjiLesson(pick.lesson.id, { kanji: pick.lesson.kanji + literal });
+      onAdded((await api.kanjiPage(literal)).lessons);
+      setCourses(await api.kanjiCourses());
+      setInto('');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="stack stack--tight" aria-label="Kanji lessons">
+      <h2>Kanji lessons</h2>
+      {lessons.length === 0 ? (
+        <p className="muted small">Not in a lesson yet.</p>
+      ) : (
+        <ul className="plain-list" data-testid="kanji-lessons-of">
+          {lessons.map((l) => (
+            <li key={l.id}>
+              {l.courseName} ·{' '}
+              <a href={lessonHref(l.id)}>
+                {lessonName(l.label)} {l.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open.length > 0 && (
+        <div className="add-row">
+          <select aria-label={`Add ${literal} to a lesson`} value={into} onChange={(e) => setInto(e.target.value === '' ? '' : Number(e.target.value))}>
+            <option value="">Add to a lesson…</option>
+            {open.map(({ course, lesson }) => (
+              <option key={lesson.id} value={lesson.id}>
+                {course.name} {lessonName(lesson.label)} {lesson.title}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="button" disabled={into === '' || busy} onClick={add}>
+            Add
+          </button>
+        </div>
+      )}
+      {error && <Notice kind="error">{error}</Notice>}
     </section>
   );
 }
