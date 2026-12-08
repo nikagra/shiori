@@ -217,6 +217,10 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   await page.getByRole('button', { name: 'Start' }).click();
   // 食 is known by default, so two squares: 食 and 物.
   await expect(page.getByTestId('drawing-pad').getByRole('img')).toHaveCount(2);
+  // Two squares share the width, side by side.
+  const [first, second] = await Promise.all([0, 1].map((i) => page.getByTestId('drawing-pad').getByRole('img').nth(i).boundingBox()));
+  expect(Math.round(first!.y)).toBe(Math.round(second!.y));
+  expect(first!.width).toBeGreaterThan(150);
   await page.getByRole('button', { name: 'End' }).click();
   await page.getByRole('button', { name: 'Back to the lessons' }).click();
   // Knowing no kanji, only 物 is to write.
@@ -243,13 +247,13 @@ test('a Writing question has squares to draw the kanji in, kept after Show answe
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 3 strokes');
   // A stroke that runs off the square, over the page's text, selects nothing
   // and still counts as one stroke (Mikita, 8 Dec).
-  await stroke([0.5, 0.5], [0.5, -1.5]);
+  await stroke([0.5, 0.5], [0.5, -0.4]);
   expect(await page.evaluate(() => window.getSelection()?.toString() ?? '')).toBe('');
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 4 strokes');
   await pad.getByRole('button', { name: 'Undo' }).click();
-  // One kanji to write gets a big square: most of a phone's width.
-  const viewport = page.viewportSize()!;
-  expect(box.width).toBeGreaterThan(Math.min(300, viewport.width * 0.8) - 1);
+  // One kanji to write gets a big square: 320px, or the card's whole width if narrower.
+  const room = (await pad.locator('.drawing-pad__squares').boundingBox())!.width;
+  expect(Math.round(box.width)).toBe(Math.round(Math.min(320, room)));
   await pad.getByRole('button', { name: 'Undo' }).click();
   await expect(square).toHaveAttribute('aria-label', 'Square 1 of 1: 2 strokes');
   // Only one square, even though the known kanji load after the question shows.

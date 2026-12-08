@@ -3,9 +3,9 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react';
 // Squares to write kanji in with a finger (Mikita, 3 Dec: practising in bed
 // with only the phone). One square per kanji to write, with a dashed cross
 // as on practice paper. Nothing is checked: you compare it with the answer.
-// The squares are as big as the screen allows for the number of kanji, and
-// a stroke that runs past a square's edge doesn't select the page around it
-// (Mikita, 8 Dec).
+// One kanji gets a big square (most of a phone's width), two share the
+// width, and a stroke that runs past a square's edge doesn't select the
+// page around it (Mikita, 8 Dec).
 
 type Point = [x: number, y: number];
 /** A square's strokes, each a list of points in 0–1 coordinates. */
@@ -34,9 +34,19 @@ function draw(canvas: HTMLCanvasElement, strokes: Strokes) {
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
-/** While a stroke is drawn, the page can't be selected (a stroke past the square's edge would select it). */
-function setPageSelectable(selectable: boolean) {
-  document.documentElement.classList.toggle('drawing', !selectable);
+/**
+ * While any stroke is drawn, the page can't be selected (a stroke past the
+ * square's edge would select it). Counted, so two fingers in two squares
+ * keep it off until both are lifted.
+ */
+let strokesDrawn = 0;
+function strokeStarted() {
+  strokesDrawn++;
+  document.documentElement.classList.add('drawing');
+}
+function strokeEnded() {
+  strokesDrawn = Math.max(0, strokesDrawn - 1);
+  if (strokesDrawn === 0) document.documentElement.classList.remove('drawing');
 }
 
 function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: Strokes) => void; label: string }) {
@@ -63,9 +73,17 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
     return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
   };
   const end = () => {
+    if (current.current) strokeEnded();
     current.current = null;
-    setPageSelectable(true);
   };
+  // A square taken away mid-stroke (the question moved on) ends its stroke.
+  useEffect(
+    () => () => {
+      if (current.current) strokeEnded();
+      current.current = null;
+    },
+    [],
+  );
   return (
     <canvas
       ref={canvas}
@@ -75,7 +93,7 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
       onPointerDown={(e) => {
         // No text selection or drag starting from the stroke.
         e.preventDefault();
-        setPageSelectable(false);
+        if (!current.current) strokeStarted();
         e.currentTarget.setPointerCapture(e.pointerId);
         current.current = [point(e)];
         draw(e.currentTarget, [...strokes, current.current]);
@@ -112,7 +130,7 @@ export function DrawingPad({ count }: { count: number }) {
   }
   return (
     <section className="drawing-pad stack stack--tight" aria-label="Drawing pad" data-testid="drawing-pad">
-      <div className={`drawing-pad__squares drawing-pad__squares--${Math.min(count, 3)}`}>
+      <div className={`drawing-pad__squares${count <= 2 ? ` drawing-pad__squares--${count}` : ''}`}>
         {squares.map((strokes, i) => (
           <Square
             key={i}
