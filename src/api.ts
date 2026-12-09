@@ -6,7 +6,7 @@ import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
 import type { KanjiTestData, KanjiTestSettings } from '../shared/kanjiTest';
-import type { CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
+import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -177,6 +177,8 @@ export interface LessonDetail extends LessonSummary {
   listId: number | null;
   listName: string | null;
   wordList: KanjiWord[];
+  /** Its kanji that are introduced, in lesson order. */
+  introducedKanji: string;
 }
 
 /** A word's kanji lessons: the ones it's in, and the ones whose kanji it's written with. */
@@ -288,10 +290,15 @@ export const api = {
   updateKanjiLesson: (id: number, changes: { label?: string; title?: string; group?: string; kanji?: string; was?: string }) => call<{ ok: true }>('PUT', `/kanji-lessons/${id}`, changes),
   deleteKanjiLesson: (id: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${id}`),
   linkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ linked: number }>('POST', '/kanji-lessons/links', { links }),
+  unlinkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ unlinked: number }>('POST', '/kanji-lessons/links/remove', { links }),
   unlinkLessonWord: (lessonId: number, wordId: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${lessonId}/words/${wordId}`),
   wordLessons: (wordId: number) => call<WordLessons>('GET', `/words/${wordId}/kanji-lessons`),
-  /** The word's lesson in a course, or none (null); its lessons in other courses stay. */
-  setWordLesson: (wordId: number, courseId: number, lessonId: number | null) => call<WordLessons>('PUT', `/words/${wordId}/kanji-lessons`, { courseId, lessonId }),
+  /** Links a word to a lesson, or takes it out; its other lessons stay. */
+  setWordLesson: (wordId: number, lessonId: number, linked: boolean) => call<WordLessons>('PUT', `/words/${wordId}/kanji-lessons`, { lessonId, linked }),
+  /** A lesson's batch to learn (1-based). */
+  kanjiBatch: (lessonId: number, number: number) => call<BatchData>('GET', `/kanji-lessons/${lessonId}/batches/${number}`),
+  /** Marks kanji introduced (a batch's check passed, or "I know these"), or not yet. */
+  setKanjiIntroduced: (kanji: string[], introduced: boolean) => call<{ ok: true }>('PUT', '/kanji/introduced', { kanji, introduced }),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
   kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),

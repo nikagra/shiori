@@ -16,6 +16,7 @@ import { KanjiTest } from './screens/KanjiTest';
 import { KanjiPage } from './screens/KanjiPage';
 import { KanjiCourse, KanjiCourses, LinkWords } from './screens/KanjiCourses';
 import { KanjiLesson } from './screens/KanjiLesson';
+import { KanjiBatch } from './screens/KanjiBatch';
 import { stopSpeaking } from './speech';
 
 // Hash routes: #/, #/review, #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
@@ -23,7 +24,7 @@ import { stopSpeaking } from './speech';
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
-// #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
+// #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
 /** The route, and `visit`, which counts address changes: a screen keyed on it starts afresh each time you go to it (the Dictionary tab clears the search). */
 let visits = 0;
@@ -92,7 +93,13 @@ export function App() {
       );
       break;
     case 'kanji-lessons':
-      screen = idParam(id) ? <KanjiLesson key={id} id={Number(id)} /> : <KanjiCourses key={visit} />;
+      screen = !idParam(id) ? (
+        <KanjiCourses key={visit} />
+      ) : sub === 'batches' && idParam(parts[3]) ? (
+        <KanjiBatch key={visit} lessonId={Number(id)} number={Number(parts[3])} />
+      ) : (
+        <KanjiLesson key={id} id={Number(id)} />
+      );
       break;
     case 'lists':
       screen = id ? (

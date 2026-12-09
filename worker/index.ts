@@ -8,6 +8,7 @@ import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
+import { batchData } from './kanjiBatch';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
@@ -302,9 +303,25 @@ app.put('/kanji-lessons/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+// A batch of a lesson to learn (1-based), and marking kanji introduced: after a batch's check, or "I know these".
+app.get('/kanji-lessons/:id/batches/:n', async (c) =>
+  c.json(await batchData(c.env.DB, c.env.DICT, intParam(c.req.param('id'), 'id'), intParam(c.req.param('n'), 'n'))),
+);
+
+app.put('/kanji/introduced', async (c) => {
+  const body = await c.req.json<{ kanji?: unknown; introduced?: unknown } | null>();
+  await db.setKanjiIntroduced(c.env.DB, body?.kanji, body?.introduced, new Date());
+  return c.json({ ok: true });
+});
+
 app.delete('/kanji-lessons/:id', async (c) => {
   await courses.deleteLesson(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
+});
+
+app.post('/kanji-lessons/links/remove', async (c) => {
+  const body = await c.req.json<{ links?: unknown } | null>();
+  return c.json(await courses.unlinkWords(c.env.DB, body?.links));
 });
 
 app.post('/kanji-lessons/links', async (c) => {
@@ -320,7 +337,7 @@ app.delete('/kanji-lessons/:id/words/:wordId', async (c) => {
 // A word's kanji lessons: the ones it's in, and the ones whose kanji it's written with.
 app.get('/words/:id/kanji-lessons', async (c) => c.json(await courses.wordLessons(c.env.DB, intParam(c.req.param('id'), 'id'))));
 
-// Body { courseId, lessonId }: the word's lesson in that course, or none (null).
+// Body { lessonId, linked }: links the word to the lesson, or takes it out.
 app.put('/words/:id/kanji-lessons', async (c) => c.json(await courses.setWordLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));

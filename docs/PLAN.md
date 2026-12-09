@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -176,6 +176,11 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   test practice reads its lessons from the course. Migration
   `0009_kanji_courses` (Sakura N4 seeded): run `npm run db:migrate:local`
   after pulling.
+- **Kanji batches** (9 Dec, phase 2): each lesson's batches of three are
+  learned on their own screen (introduction, then a check), and a lesson
+  shows how many of its kanji are introduced. A word can be in several
+  lessons. Migration `0010_kanji_introduced`: run `npm run db:migrate:local`
+  after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
@@ -313,15 +318,23 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        `0009_kanji_courses`: run `npm run db:migrate:local` on the Mac).
        Lessons are made in the app: kanji typed or found by reading on the
        lesson page, or "Add to a lesson" on a kanji's page. Words are
-       linked one at a time (Kanji lesson in a word's editor), a list at
+       linked one at a time (Kanji lessons in a word's editor; a word can be in
+       several lessons, Mikita, 9 Dec), a list at
        once (Link words to lessons: each word proposed for the latest
        lesson of its kanji, you check), or by importing a Renshuu list into
        a lesson. Test practice reads its lessons from the course and asks
        the linked words too. Not yet: a lesson dropdown on a dictionary
        entry.
-     - Phase 2 (by about 13 Dec): batch introductions (three kanji at a
-       time: strokes, readings, example words) and a check after each;
-       Sakura N4 goes through them as a refresher.
+     - ~~Phase 2: batch introductions.~~ Done (9 Dec): a lesson's
+       batches each have Learn (`#/kanji-lessons/5/batches/2`): each kanji
+       with its strokes, readings (the ones its lesson words use in bold),
+       those words, your hook, a trace over a faint copy and a write from
+       memory; then a check (read, write and look-alikes for up to two
+       words a kanji, the meaning for a kanji without words). Through the
+       check, the batch's kanji are introduced (migration
+       `0010_kanji_introduced`). "I know these" marks a lesson known at
+       once. Sakura N4 goes through them as a refresher. Not yet: a missed
+       kanji asking for one more trace.
      - Phase 3 (after the test): kanji cards in FSRS with four sides
        (meaning, on, kun, writing with strokes), readings asked are those
        the lesson's words use, and tests by scope (a lesson, or many).

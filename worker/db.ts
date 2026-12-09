@@ -1791,6 +1791,33 @@ export async function setKanjiLater(db: D1Database, literals: unknown, later: un
   return laterKanji(db);
 }
 
+/** Of these kanji, the ones introduced (a batch finished, or marked known). */
+export async function introducedKanji(db: D1Database, literals: readonly string[]): Promise<Set<string>> {
+  if (!literals.length) return new Set();
+  const rows = await db
+    .prepare(`SELECT literal FROM kanji WHERE introduced_at IS NOT NULL AND literal IN (${literals.map(() => '?').join(', ')})`)
+    .bind(...literals)
+    .all<{ literal: string }>();
+  return new Set(rows.results.map((r) => r.literal));
+}
+
+/** Marks kanji introduced (a batch's check passed, or "I know these"), or not yet. A kanji introduced earlier keeps its first date. */
+export async function setKanjiIntroduced(db: D1Database, literals: unknown, introduced: unknown, now: Date): Promise<void> {
+  if (!Array.isArray(literals) || literals.length === 0 || literals.length > 200) throw new AppError(400, 'kanji must list 1–200 kanji');
+  if (typeof introduced !== 'boolean') throw new AppError(400, 'introduced must be true or false');
+  const chars = literals.map((l) => kanjiParam(typeof l === 'string' ? l : undefined));
+  await db.batch(
+    chars.map((c) =>
+      db
+        .prepare(
+          `INSERT INTO kanji (literal, introduced_at, created_at, updated_at) VALUES (?1, ?2, ?3, ?3)
+           ON CONFLICT (literal) DO UPDATE SET introduced_at = CASE WHEN ?2 IS NULL THEN NULL ELSE IFNULL(introduced_at, ?2) END, updated_at = ?3`,
+        )
+        .bind(c, introduced ? iso(now) : null, iso(now)),
+    ),
+  );
+}
+
 /**
  * The words kanji questions can ask about: those in `listId` written with
  * kanji, and those linked to a lesson of the course wherever they are (not

@@ -291,14 +291,32 @@ the kanji test used.
   once; or a reading, こう or kou, showing the kanji read so), or from a
   kanji's page (Add to a lesson). Batches of three, the last taking two to
   four (`batches`), are worked out from the order each time.
-- **Words** are linked from a word's editor (one Kanji lesson per course,
-  among the lessons whose kanji it's written with), from a list at once
-  (Link words to lessons: `lessonFor` proposes the latest lesson among the
+- **Words** are linked from a word's editor (Kanji lessons: any lesson
+  whose kanji it's written with, as many as you tick; a word stays in every
+  lesson it's linked to, Mikita, 9 Dec), from a list at once (Link words
+  to lessons, for words in no lesson of the course yet: `lessonFor` proposes the latest lesson among the
   word's kanji, as 図形 needs both 図 and 形 taught; you uncheck any that's
-  wrong), or by importing a Renshuu list into a lesson
+  wrong; after a link the rest start unchecked, so a second tap can't link
+  the whole list, and Undo takes the last link back out), or by importing a Renshuu list into a lesson
   (`#/settings/import?lesson=5`: words with none of the lesson's kanji are
   left out and named). Deleting a word, list or course removes its links;
   merging lists keeps the course's list.
+- **Batches** (phase 2, 9 Dec): each batch of a lesson is learned on its
+  own screen (`#/kanji-lessons/5/batches/2`, KanjiBatch). Each kanji is
+  introduced in turn: its strokes, its readings (KanjiFacts, with the ones
+  the lesson's words use in bold, `usedReadings`: by the word's per-kanji
+  furigana, else its kana), those words, your hook, a trace over a faint
+  copy (DrawingPad's `ghost`) and a write from memory. Then a check
+  (`checkQuestions`: up to two words a kanji, each read, written and among
+  look-alikes; the meaning of a kanji no word asks about), run by the same
+  KanjiGo as test practice (its answers don't go into Weakest first). Once
+  every question of the whole check has been right (not ended early, and
+  not a go through the missed ones), `kanji.introduced_at` is set for the batch's kanji (the first date
+  stays). "I know these" on a lesson sets it for all its kanji, for a
+  refresher; "Introduce them again" clears it, after a confirm, as a kanji
+  is introduced once for every course. The words are the lesson's
+  linked words, and the course list's words linked to no lesson. Editing a
+  lesson's kanji is behind Edit kanji, so learning comes first.
 - **Backups** carry the four tables. Restoring a backup from before them
   keeps the courses and lessons already in the database (on a fresh one,
   the starting course), without word links or a list; the list saved for
@@ -319,7 +337,7 @@ FSRS (kanji cards come after the test).
   Later (tap it; `kanji.later`); a whole lesson can be put off at once.
 - **Questions come from your words**: the course's list (picked under
   "Words from"; Sakura Kanji Vocab) and the words linked to its lessons
-  from any list (a linked word is asked only when its lesson is picked),
+  from any list (a linked word is asked when any of its lessons is picked),
   its words written with a Now kanji of the lessons you pick. Each such
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,
@@ -746,7 +764,9 @@ again (its deletes come first), or rewind with Time Travel.
   (`furigana`, and `study` for new words a day).
 - `kanji_hints`: one row per furigana peek, per kanji.
 - `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji
-  above), and `later` for a test kanji put off (Kanji test practice).
+  above), `later` for a test kanji put off (Kanji test practice), and
+  `introduced_at` once its batch is learned (migration
+  `0010_kanji_introduced`, Kanji courses above).
 - `kanji_practice`: per test question (`reading:12`, `meaning:構`), its
   misses and rights.
 - `kanji_courses`, `kanji_lessons`, `kanji_lesson_kanji` and

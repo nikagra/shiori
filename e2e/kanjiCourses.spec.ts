@@ -50,6 +50,9 @@ test('a new course and lesson, with kanji attached by typing them or by a readin
   await page.getByLabel('Kanji or a reading').fill('日本の学校');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByRole('heading', { name: '4 kanji' })).toBeVisible();
+  // With kanji in the lesson, changing them waits behind Edit kanji.
+  await expect(page.getByLabel('Kanji or a reading')).toBeHidden();
+  await page.getByRole('button', { name: 'Edit kanji' }).click();
   await expect(page.getByTestId('lesson-batch')).toHaveCount(1);
   // A reading shows the kanji read so, to tap.
   await page.getByLabel('Kanji or a reading').fill('yoru');
@@ -63,14 +66,14 @@ test('a new course and lesson, with kanji attached by typing them or by a readin
   const batches = page.getByTestId('lesson-batch');
   await expect(batches).toHaveCount(3);
   await expect(batches.nth(0)).toContainText('日');
-  await expect(batches.nth(2).getByRole('link')).toHaveText(['物', '構']);
+  await expect(batches.nth(2).locator('.lesson-kanji__char')).toHaveText(['物', '構']);
   // Moved and taken out.
   await page.getByRole('button', { name: 'Move 構 earlier' }).click();
-  await expect(batches.nth(2).getByRole('link')).toHaveText(['構', '物']);
+  await expect(batches.nth(2).locator('.lesson-kanji__char')).toHaveText(['構', '物']);
   await page.getByRole('button', { name: 'Take 物 out' }).click();
   await expect(page.getByRole('heading', { name: '7 kanji' })).toBeVisible();
   await expect(batches).toHaveCount(2);
-  await expect(batches.nth(1).getByRole('link')).toHaveText(['校', '夜', '明', '構']);
+  await expect(batches.nth(1).locator('.lesson-kanji__char')).toHaveText(['校', '夜', '明', '構']);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '131-kanji-lesson');
 
@@ -79,17 +82,17 @@ test('a new course and lesson, with kanji attached by typing them or by a readin
   await expect(page.getByTestId('kanji-lessons-of').getByRole('listitem')).toHaveText(['Sakura N4 · L2 形容詞 Adjectives 1', 'N3 Somatome · 1-1 Day 1']);
 });
 
-test("a word's Kanji lesson, a list linked at once, and a Renshuu list imported into a lesson", async ({ page, request }, testInfo) => {
+test("a word's kanji lessons, a list linked at once, and a Renshuu list imported into a lesson", async ({ page, request }, testInfo) => {
   const vocab = await kanjiVocab(request);
   const words = (await (await request.get(`/api/lists/${vocab}/words`)).json()) as { id: number; kana: string }[];
   const bright = words.find((w) => w.kana === 'あかるい')!;
 
   // One word: its editor offers the lessons whose kanji it's written with.
   await page.goto(`/#/lists/${vocab}?word=${bright.id}`);
-  const lesson = page.getByLabel('Kanji lesson in Sakura N4');
-  await expect(lesson).toHaveValue('');
-  await lesson.selectOption({ label: 'L2 形容詞 Adjectives 1' });
-  await expect(page.getByTestId('word-kanji-lessons').getByRole('link')).toHaveText('L2 形容詞 Adjectives 1');
+  const lesson = page.getByRole('checkbox', { name: 'L2 形容詞 Adjectives 1' });
+  await expect(lesson).not.toBeChecked();
+  await lesson.check();
+  await expect(page.getByRole('link', { name: 'Open L2 形容詞 Adjectives 1' })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '132-word-kanji-lesson');
 
@@ -107,6 +110,12 @@ test("a word's Kanji lesson, a list linked at once, and a Renshuu list imported 
   await shot(page, testInfo, '133-link-words');
   await page.getByRole('button', { name: 'Link 1 word' }).click();
   await expect(page.getByText('Linked 1 word.')).toBeVisible();
+  await expect(page.getByTestId('link-none')).toBeVisible();
+  // A slip is undone at once, and linked again.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Took 1 word out of their lessons again.')).toBeVisible();
+  await expect(proposals).toHaveCount(1);
+  await page.getByRole('button', { name: 'Link 1 word' }).click();
   await expect(page.getByTestId('link-none')).toBeVisible();
 
   // A Renshuu list made for L2: its words are added to the course's list and linked; 猫 isn't a course kanji.
@@ -131,4 +140,98 @@ test("a word's Kanji lesson, a list linked at once, and a Renshuu list imported 
   await expect(linked).toHaveCount(1);
   const after = (await (await request.get(`/api/lists/${vocab}/words`)).json()) as { kana: string }[];
   expect(after.map((w) => w.kana)).toContain('あした');
+});
+
+test('after a link the rest start unchecked, so a second tap links nothing', async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/lists', { data: { name: 'Two' } })).ok()).toBeTruthy();
+  const text = '夜/よる - night\n明日/あした - tomorrow';
+  expect((await request.post('/api/import', { data: { text, list: 'Two' } })).ok()).toBeTruthy();
+  const two = await listId(request, 'Two');
+  await page.goto('/#/kanji-courses');
+  await page.getByTestId('kanji-course').click();
+  const course = page.url().match(/kanji-courses\/(\d+)/)![1];
+  await page.goto(`/#/kanji-courses/${course}/link?list=${two}`);
+  const proposals = page.getByTestId('link-proposals').getByRole('listitem');
+  await expect(proposals).toHaveCount(2);
+  await proposals.filter({ hasText: '明日' }).getByRole('checkbox').uncheck();
+  await page.getByRole('button', { name: 'Link 1 word' }).click();
+  await expect(page.getByText('Linked 1 word.')).toBeVisible();
+  await expect(proposals).toHaveCount(1);
+  await expect(proposals.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Link 0 words' })).toBeDisabled();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '138-link-rest-unchecked');
+  // Undo takes 夜 back out: both are proposed again, checked.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(proposals).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Link 2 words' })).toBeEnabled();
+});
+
+test('a batch: each kanji introduced, then a check; done, the batch is introduced', async ({ page, request }, testInfo) => {
+  await kanjiVocab(request);
+  await page.goto('/#/kanji-courses');
+  await page.getByTestId('kanji-course').click();
+  await page.getByLabel('Word list of the course').selectOption({ label: 'Sakura Kanji Vocab' });
+  await page.getByTestId('course-lesson').filter({ hasText: 'L10 時' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('0 of 10 kanji introduced');
+  const batches = page.getByTestId('lesson-batch');
+  await expect(batches).toHaveCount(3);
+  await batches.nth(0).getByRole('link', { name: 'Learn' }).click();
+  await expect(page).toHaveURL(/#\/kanji-lessons\/\d+\/batches\/1$/);
+
+  // 朝 and 昼 have no entry in the end-to-end dictionary; 夜 has, with the list's word 夜.
+  await expect(page.getByTestId('batch-place')).toHaveText('Batch 1 of 3 · kanji 1 of 3');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('朝');
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('夜');
+  await expect(page.getByTestId('intro-words')).toContainText('night');
+  await expect(page.getByRole('img', { name: /Square 1 of 1, tracing 夜/ })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '135-batch-intro');
+
+  // The check: 夜 the word read, written and among look-alikes; 朝 and 昼 by their meaning.
+  await page.getByRole('button', { name: 'Check the batch' }).click();
+  const question = page.getByTestId('kanji-question');
+  for (let i = 0; i < 6; i++) {
+    await expect(question).toBeVisible();
+    const kind = await question.getAttribute('data-kind');
+    if (kind === 'reading') {
+      await page.getByLabel('Answer in kana').fill('よる');
+      await page.getByRole('button', { name: 'Check' }).click();
+      await page.getByRole('button', { name: 'Next' }).click();
+    } else if (kind === 'lookalike') {
+      await question.getByRole('button', { name: '夜', exact: true }).click();
+      await page.getByRole('button', { name: 'Next' }).click();
+    } else {
+      if (await page.getByRole('button', { name: 'Show answer' }).isVisible()) await page.getByRole('button', { name: 'Show answer' }).click();
+      await page.getByRole('button', { name: 'Knew it' }).click();
+    }
+    if (await page.getByTestId('batch-done').isVisible()) break;
+  }
+  await expect(page.getByTestId('batch-done')).toHaveText('朝 昼 夜 are introduced.');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '136-batch-done');
+  await page.getByRole('button', { name: 'Back to L10' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('3 of 10 kanji introduced');
+  await expect(batches.nth(0)).toContainText('Introduced');
+  await expect(batches.nth(0).getByRole('link', { name: 'Go through again' })).toBeVisible();
+  await shot(page, testInfo, '137-lesson-progress');
+
+  // A check ended early doesn't introduce its batch.
+  await batches.nth(1).getByRole('link', { name: 'Learn' }).click();
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await page.getByRole('button', { name: 'Check the batch' }).click();
+  await page.getByRole('button', { name: 'End' }).click();
+  await expect(page.getByTestId('batch-done')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to L10' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('3 of 10 kanji introduced');
+
+  // A refresher: the rest of the lesson marked known at once, and cleared again after a confirm.
+  await page.getByRole('button', { name: 'I know these' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('10 of 10 kanji introduced');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Introduce them again' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('0 of 10 kanji introduced');
 });
