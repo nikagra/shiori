@@ -76,6 +76,8 @@ app.post('/triage/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+app.get('/words/:id', async (c) => c.json(await db.getListWord(c.env.DB, intParam(c.req.param('id'), 'id'))));
+
 app.patch('/words/:id', async (c) => {
   const id = intParam(c.req.param('id'), 'id');
   const body = await c.req.json<db.WordChanges & { dictSeq?: unknown }>();
@@ -339,6 +341,13 @@ app.get('/words/:id/kanji-lessons', async (c) => c.json(await courses.wordLesson
 
 // Body { lessonId, linked }: links the word to the lesson, or takes it out.
 app.put('/words/:id/kanji-lessons', async (c) => c.json(await courses.setWordLesson(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
+
+// Body { listId, member }: puts the word in the list, or takes it out (a word can be in several).
+app.put('/words/:id/lists', async (c) => {
+  const body = await c.req.json<{ listId?: unknown; member?: unknown }>();
+  if (typeof body.member !== 'boolean') throw new db.AppError(400, 'member must be true or false');
+  return c.json(await db.setWordList(c.env.DB, intParam(c.req.param('id'), 'id'), intParam(body.listId, 'listId'), body.member, new Date()));
+});
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));
 

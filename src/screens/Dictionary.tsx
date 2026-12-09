@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type MyEntryWord } from '../api';
 import { DictResults, DictSearchBox, otherForms, SenseList, useDictSearch } from '../components/DictSearch';
 import { AddToList } from '../components/AddToList';
+import { WordLists } from '../components/WordLists';
 import { WordParts } from '../components/HookEditor';
 import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { Notice, plural, SpeakButton, Written } from '../components/ui';
@@ -146,6 +147,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -200,14 +202,18 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
       </section>
 
       {added && <Notice kind="success">{added}</Notice>}
+      {listError && <Notice kind="error">{listError}</Notice>}
       {mine.length > 0 ? (
         <section className="card stack stack--tight" data-testid="dict-mine">
           {mine.map((m) => (
-            <p key={m.id}>
-              You have <span lang="ja">{m.kanji ?? m.kana}</span>
-              {m.listName ? ` in ${m.listName}` : ''}, {STATE_LABELS[m.status].toLowerCase()}.{' '}
-              {m.listId !== null && <a href={wordHref(m.listId, m.id)}>Open it in {m.listName}</a>}
-            </p>
+            <div key={m.id} className="stack stack--tight">
+              <p>
+                You have <span lang="ja">{m.kanji ?? m.kana}</span>
+                {m.listName ? ` in ${m.listName}` : ''}, {STATE_LABELS[m.status].toLowerCase()}.{' '}
+                {m.listId !== null && <a href={wordHref(m.listId, m.id)}>Open it{m.listName ? ` in ${m.listName}` : ''}</a>}
+              </p>
+              <WordLists wordId={m.id} onChange={(_, message) => setAdded(message)} onError={setListError} />
+            </div>
           ))}
         </section>
       ) : adding ? (

@@ -53,7 +53,15 @@ test('look a word up first, read its entry, then add it to a list', async ({ pag
   await shot(page, testInfo, '81-dict-entry');
   await page.getByRole('button', { name: 'Add to Manga' }).click();
   await expect(page.getByText('Added 食べる to Manga. It waits for a page.')).toBeVisible();
-  await expect(page.getByTestId('dict-mine')).toHaveText('You have 食べる in Manga, waiting. Open it in Manga');
+  const mine = page.getByTestId('dict-mine');
+  await expect(mine.locator('p')).toHaveText('You have 食べる in Manga, waiting. Open it in Manga');
+  // The word you have can go in another list too, with its progress.
+  await mine.getByText('In list: Manga').click();
+  await mine.getByRole('checkbox', { name: 'School' }).check();
+  await expect(page.getByText('食べる is in School too.')).toBeVisible();
+  await expect(mine.locator('summary')).toHaveText('In lists: Manga, School');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '81b-dict-mine-lists');
 
   // Back returns to the results, which now show it as yours.
   await page.getByRole('link', { name: '← Results for “食べた”' }).click();

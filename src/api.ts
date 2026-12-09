@@ -39,6 +39,8 @@ export interface Word {
 
 /** A word as its list shows it (worker/db.ts ListWord). */
 export interface ListWord extends Word {
+  /** Every list it's in (listId is the one that paces it). */
+  lists: number[];
   page: { id: number; number: number; stage: PageStage } | null;
   nextDue: string | null;
   lapses: number;
@@ -51,7 +53,6 @@ export interface WordChanges {
   kana?: string;
   kanji?: string | null;
   coreMeaning?: string;
-  listId?: number;
   hook?: string | null;
 }
 
@@ -195,6 +196,8 @@ export interface LessonProposals {
 export interface ImportResult {
   format: 'basic' | 'custom';
   added: number;
+  /** Words you had in other lists, now in this one too. */
+  joined: number;
   duplicates: number;
   issues: { line: number; text: string; reason: string }[];
   /** After an import into a kanji lesson: how many words were linked, and the ones left out (none of the course's kanji). */
@@ -266,7 +269,10 @@ export const api = {
   triage: (listId: number | null) => call<{ words: Word[]; remaining: number }>('GET', listId === null ? '/triage' : `/triage?list=${listId}`),
   triageAnswer: (id: number, result: 'known' | 'unknown' | 'ignore') => call<{ ok: true }>('POST', `/triage/${id}`, { result }),
   listWords: (listId: number) => call<ListWord[]>('GET', `/lists/${listId}/words`),
+  word: (id: number) => call<ListWord>('GET', `/words/${id}`),
   updateWord: (id: number, changes: WordChanges) => call<ListWord>('PATCH', `/words/${id}`, changes),
+  /** Puts a word in a list, or takes it out. */
+  setWordList: (wordId: number, listId: number, member: boolean) => call<ListWord>('PUT', `/words/${wordId}/lists`, { listId, member }),
   /** Links a word to a dictionary entry, or (null) says none fits. */
   linkEntry: (id: number, dictSeq: number | null) => call<ListWord>('PATCH', `/words/${id}`, { dictSeq }),
   dictStatus: () => call<DictStatus>('GET', '/dict/status'),

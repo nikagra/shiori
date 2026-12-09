@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, OLD_LEECHES, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
+import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMBERS, OLD_LEECHES, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
@@ -147,6 +147,7 @@ describe('backup file', () => {
     const old = structuredClone(backup);
     old.schema = '0002_furigana';
     delete (old.tables as Partial<Backup['tables']>).lists;
+    delete (old.tables as Partial<Backup['tables']>).list_words;
     // Nor kanji courses, which point at lists.
     for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
     for (const row of [...old.tables.words, ...old.tables.pages]) delete row.list_id;
@@ -160,6 +161,8 @@ describe('backup file', () => {
       expect(tables.lists.map((l) => l.name)).toEqual(['Manga', 'Books', 'School', 'Other', 'Yotsuba']);
       expect(tables.words.slice(0, -1).map((w) => w.list_id)).toEqual(backup.tables.words.slice(0, -1).map((w) => w.list_id));
       expect(tables.words.at(-1)!.list_id).toBe(5);
+      // Each word in the one list it was in.
+      expect(tables.list_words.map((m) => [m.word_id, m.list_id])).toEqual(tables.words.map((w) => [w.id, w.list_id]));
       expect(tables.pages.map((p) => p.list_id)).toEqual(backup.tables.pages.map((p) => p.list_id));
     }
   });
@@ -167,6 +170,19 @@ describe('backup file', () => {
   it('upgrades old backups with the same SQL as the lists migration', () => {
     const migration = readFileSync(join(root, 'migrations', '0003_lists.sql'), 'utf8');
     expect(migration.trimEnd().endsWith(LISTS_FROM_LABELS)).toBe(true);
+  });
+
+  it('puts each word of a backup from before list_words in its own list, as the migration does', async () => {
+    const migration = readFileSync(join(root, 'migrations', '0011_list_words.sql'), 'utf8');
+    expect(migration.trimEnd().endsWith(LIST_MEMBERS)).toBe(true);
+    await studySomething();
+    const backup = await repo.exportAll(db, now);
+    expect(backup.tables.list_words.length).toBe(backup.tables.words.length);
+    const old = structuredClone(backup);
+    old.schema = '0010_kanji_introduced';
+    old.tables.list_words = [];
+    expect(backupToSql(old)).toContain(LIST_MEMBERS);
+    expect(backupToSql(backup)).not.toContain(LIST_MEMBERS);
   });
 
   it('flags the old leeches of a backup from before leeches, as the migration does', async () => {

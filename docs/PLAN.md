@@ -181,6 +181,10 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   shows how many of its kanji are introduced. A word can be in several
   lessons. Migration `0010_kanji_introduced`: run `npm run db:migrate:local`
   after pulling.
+- **Words in several lists** (9 Dec): a word you have joins another list
+  when imported or added to it, or ticked in its editor or under its
+  dictionary entry; its progress is the same in each. Migration
+  `0011_list_words`: run `npm run db:migrate:local` after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

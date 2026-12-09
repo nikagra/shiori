@@ -382,7 +382,7 @@ export async function lessonProposals(db: D1Database, listId: number, courseId: 
     allLessons(db, courseId),
     db
       .prepare(
-        `SELECT w.* FROM words w WHERE w.list_id = ? AND w.status != 'ignored' AND IFNULL(w.kanji, '') != ''
+        `SELECT w.* FROM words w WHERE EXISTS (SELECT 1 FROM list_words m WHERE m.word_id = w.id AND m.list_id = ?) AND w.status != 'ignored' AND IFNULL(w.kanji, '') != ''
          AND NOT EXISTS (SELECT 1 FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id WHERE lw.word_id = w.id AND kl.course_id = ?)
          ORDER BY w.source_order`,
       )

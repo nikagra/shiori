@@ -6,6 +6,7 @@ import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
 import { KanjiStrip } from '../components/KanjiStrip';
 import { WordKanjiLessons } from '../components/WordKanjiLessons';
+import { WordLists } from '../components/WordLists';
 import { STATE_LABELS, WORD_STATES } from '../../shared/wordSearch';
 import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from '../../shared/dictionary';
 import { MAX_HOOK } from '../../shared/study';
@@ -51,8 +52,9 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
   const changed = (word: ListWord | null, removed: number, message: string) => {
     setError(null);
     setDone(message);
-    setWords((all) => all && (word && word.listId === id ? all.map((w) => (w.id === word.id ? word : w)) : all.filter((w) => w.id !== removed)));
-    if (!word || word.listId !== id) setOpen(null);
+    const here = word !== null && word.lists.includes(id);
+    setWords((all) => all && (here ? all.map((w) => (w.id === word.id ? word : w)) : all.filter((w) => w.id !== removed)));
+    if (!here) setOpen(null);
   };
 
   const counts = filter.counts;
@@ -122,7 +124,6 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
                   <WordEditor
                     key={`${w.id}:${w.kana}:${w.kanji}:${w.coreMeaning}:${w.hook}`}
                     word={w}
-                    lists={lists.filter((l) => l.id !== id)}
                     onChanged={changed}
                     onError={(message) => {
                       setDone(null);
@@ -147,20 +148,16 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
 
 function WordEditor({
   word: w,
-  lists,
   onChanged,
   onError,
 }: {
   word: ListWord;
-  /** The other lists, to move the word to. */
-  lists: ListSummary[];
   onChanged: (word: ListWord | null, removed: number, message: string) => void;
   onError: (message: string) => void;
 }) {
   const kanaRef = useRef<HTMLInputElement>(null);
   const meaningRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [into, setInto] = useState<number | ''>('');
   // Romaji typed on a laptop turns into kana, as in review.
   useEffect(() => {
     const el = kanaRef.current;
@@ -301,34 +298,12 @@ function WordEditor({
         }}
       />
 
+      <WordLists word={w} wordId={w.id} onChange={(word, message) => onChanged(word, w.id, message)} onError={onError} />
+
       {onPage ? (
-        <p className="muted small">Moving, setting aside and deleting wait until the page is learned, so the page keeps its words.</p>
+        <p className="muted small">Setting aside and deleting wait until the page is learned, so the page keeps its words.</p>
       ) : (
         <>
-          {lists.length > 0 && (
-            <div className="add-row">
-              <select aria-label={`Move ${name} to`} value={into} onChange={(e) => setInto(e.target.value === '' ? '' : Number(e.target.value))}>
-                <option value="">Move to list…</option>
-                {lists.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                    {l.archived ? ' (archived)' : ''}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="button"
-                disabled={into === '' || busy}
-                onClick={() => {
-                  const target = lists.find((l) => l.id === into);
-                  if (target) run(() => api.updateWord(w.id, { listId: target.id }), () => `Moved ${name} to ${target.name}.`);
-                }}
-              >
-                Move
-              </button>
-            </div>
-          )}
           <div className="row">
             {w.status === 'ignored' && w.hasCards && (
               <button type="button" className="button" disabled={busy} onClick={() => run(() => api.bringBack(w.id), () => `${name} is back in review.`)}>
@@ -351,7 +326,8 @@ function WordEditor({
               disabled={busy}
               onClick={() => {
                 const history = w.hasCards ? ' and its review history' : '';
-                if (window.confirm(`Delete ${name}${history}? This can't be undone.`)) {
+                const everywhere = w.lists.length > 1 ? `, from all ${w.lists.length} of its lists` : '';
+                if (window.confirm(`Delete ${name}${history}${everywhere}? This can't be undone.`)) {
                   run(
                     () => api.deleteWord(w.id).then(() => null),
                     () => `Deleted ${name}.`,

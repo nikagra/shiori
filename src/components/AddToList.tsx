@@ -50,9 +50,11 @@ export function AddToList({ entry, listId, onAdded }: { entry: DictEntry; listId
             const w = await api.addFromDict(chosen.id, word);
             setError(null);
             if (listId === null) update({ addList: chosen.id });
+            // A word you had already (not yet linked to this entry) joins the list with its progress.
+            const had = w.lists.length > 1;
             onAdded(
-              { id: w.id, dictSeq: entry.seq, kana: w.kana, kanji: w.kanji, status: w.status, listId: chosen.id, listName: chosen.name },
-              `Added ${w.kanji ?? w.kana} to ${chosen.name}. It waits for a page.`,
+              { id: w.id, dictSeq: entry.seq, kana: w.kana, kanji: w.kanji, status: w.status, listId: w.listId, listName: had ? null : chosen.name },
+              had ? `You had ${w.kanji ?? w.kana} already; it's in ${chosen.name} now too.` : `Added ${w.kanji ?? w.kana} to ${chosen.name}. It waits for a page.`,
             );
           } catch (e) {
             setError((e as Error).message);

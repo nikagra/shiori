@@ -70,14 +70,22 @@ test("a list's words: search, filter, edit, move, set aside, check again, delete
   await page.getByRole('button', { name: /^All/ }).click();
   await expect(rows).toHaveCount(words.length - 1);
 
-  // Move a waiting word to School.
+  // Put a waiting word in School too, then take it out of Manga: it's in School only.
   await page.getByRole('button', { name: /^Waiting/ }).click();
   const waiting = rows.first();
   const moved = (await waiting.locator('.word-row__written').textContent())!;
   await waiting.locator('.word-row__head').click();
-  await waiting.getByRole('combobox', { name: /^Move/ }).selectOption({ label: 'School' });
-  await waiting.getByRole('button', { name: 'Move' }).click();
-  await expect(page.getByText(`Moved ${moved} to School.`)).toBeVisible();
+  const inLists = waiting.getByTestId('word-lists');
+  await expect(inLists.locator('summary')).toHaveText('In list: Manga');
+  await inLists.locator('summary').click();
+  await expect(inLists.getByRole('checkbox', { name: 'Manga' })).toBeDisabled();
+  await inLists.getByRole('checkbox', { name: 'School' }).check();
+  await expect(page.getByText(`${moved} is in School too.`)).toBeVisible();
+  await expect(inLists.locator('summary')).toHaveText('In lists: Manga, School');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '62-word-lists');
+  await inLists.getByRole('checkbox', { name: 'Manga' }).uncheck();
+  await expect(page.getByText(`Took ${moved} out of Manga.`)).toBeVisible();
   await expect(rows).toHaveCount(1);
   await page.goto('/#/lists');
   await page.getByRole('region', { name: 'School' }).getByRole('link', { name: 'See the word' }).click();
@@ -93,7 +101,7 @@ test('a word on an unfinished page can be edited but stays on the page', async (
   const row = page.getByTestId('word-row').first();
   await row.locator('.word-row__head').click();
   await expect(row.getByTestId('word-state')).toContainText(`On page ${created.number}`);
-  await expect(row.getByText('Moving, setting aside and deleting wait until the page is learned')).toBeVisible();
+  await expect(row.getByText('Setting aside and deleting wait until the page is learned')).toBeVisible();
   await expect(row.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   // A duplicate of another word is refused with the reason.
   const other = created.words[1];

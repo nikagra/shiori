@@ -192,6 +192,9 @@ describe('lessons', () => {
     expect((await courses.linkWords(db, proposals.map((p) => ({ lessonId: p.lesson.id, wordId: p.word.id })), now)).linked).toBe(2);
     // Linked words aren't proposed again.
     expect((await courses.lessonProposals(db, list.id, courseId)).proposals).toEqual([]);
+    // A word from another list put in this one too is proposed like the rest.
+    await repo.setWordList(db, (await repo.listWords(db, other.id))[0].id, list.id, true, now);
+    expect((await courses.lessonProposals(db, list.id, courseId)).proposals.map((p) => p.word.kanji)).toEqual(['車']);
 
     // A word's own lessons: the ones it could be in, and the one it's in.
     const free = await courses.wordLessons(db, id('むりょうちゅうしゃ'));

@@ -141,7 +141,6 @@ describe('words in a list', () => {
     await expect(repo.updateWord(db, a.id, { kana: 'tameshi' }, now)).rejects.toMatchObject({ status: 400 });
     await expect(repo.updateWord(db, a.id, { kana: '試し' }, now)).rejects.toMatchObject({ status: 400 });
     expect((await repo.updateWord(db, a.id, { kana: 'コーヒー・〜' }, now)).kana).toBe('コーヒー・〜');
-    await expect(repo.updateWord(db, a.id, { listId: 'school' }, now)).rejects.toMatchObject({ status: 400 });
     // Nothing to change: the word as it is.
     expect((await repo.updateWord(db, a.id, {}, now)).id).toBe(a.id);
     await expect(repo.updateWord(db, a.id, { coreMeaning: '' }, now)).rejects.toMatchObject({ status: 400 });
@@ -149,19 +148,36 @@ describe('words in a list', () => {
     await expect(repo.updateWord(db, 999, { kana: 'あ' }, now)).rejects.toMatchObject({ status: 404 });
   });
 
-  it('moves a word to another list, but not one on an unfinished page', async () => {
+  it("puts a word in several lists and takes it out, but keeps it in one and in its page's list", async () => {
     const [a, b] = await seed(0, 2);
-    expect((await repo.updateWord(db, a.id, { listId: SCHOOL }, now)).listId).toBe(SCHOOL);
+    expect((await repo.setWordList(db, a.id, SCHOOL, true, now)).lists).toEqual([MANGA, SCHOOL]);
     expect((await repo.listWords(db, SCHOOL)).map((x) => x.id)).toEqual([a.id]);
-    await expect(repo.updateWord(db, a.id, { listId: 99 }, now)).rejects.toMatchObject({ status: 404 });
+    // Again changes nothing.
+    expect((await repo.setWordList(db, a.id, SCHOOL, true, now)).lists).toEqual([MANGA, SCHOOL]);
+    await expect(repo.setWordList(db, a.id, 99, true, now)).rejects.toMatchObject({ status: 404 });
+    // Out of the list that paces it, another of its lists paces it.
+    const out = await repo.setWordList(db, a.id, MANGA, false, now);
+    expect(out).toMatchObject({ lists: [SCHOOL], listId: SCHOOL });
+    await expect(repo.setWordList(db, a.id, SCHOOL, false, now)).rejects.toThrow('only in School');
 
-    await repo.createPage(db, 1, MANGA, now);
-    expect((await repo.getWord(db, b.id)).status).toBe('on_page');
-    await expect(repo.updateWord(db, b.id, { listId: SCHOOL }, now)).rejects.toMatchObject({ status: 409 });
-    // Editing it is fine, and naming its own list is no move.
-    expect((await repo.updateWord(db, b.id, { coreMeaning: 'x', listId: MANGA }, now)).coreMeaning).toBe('x');
+    // A page from School takes b once it's there, and then School paces it.
+    await repo.setWordList(db, b.id, SCHOOL, true, now);
+    await repo.createPage(db, 1, SCHOOL, now, [b.id]);
+    expect(await repo.getListWord(db, b.id)).toMatchObject({ status: 'on_page', listId: SCHOOL });
+    await expect(repo.setWordList(db, b.id, SCHOOL, false, now)).rejects.toMatchObject({ status: 409 });
+    // Its other list can let it go; editing it is fine.
+    expect((await repo.setWordList(db, b.id, MANGA, false, now)).lists).toEqual([SCHOOL]);
+    expect((await repo.updateWord(db, b.id, { coreMeaning: 'x' }, now)).coreMeaning).toBe('x');
     await expect(repo.setAside(db, b.id, now)).rejects.toMatchObject({ status: 409 });
     await expect(repo.deleteWord(db, b.id)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('deletes a word from every list it is in', async () => {
+    const [a] = await seed(0, 1);
+    await repo.setWordList(db, a.id, SCHOOL, true, now);
+    await repo.deleteWord(db, a.id);
+    expect(await repo.listWords(db, SCHOOL)).toEqual([]);
+    expect((await repo.listWords(db, MANGA)).map((w) => w.id)).not.toContain(a.id);
   });
 
   it('sets a learned word aside and brings it back to review with its cards', async () => {
