@@ -1,4 +1,4 @@
-import { batches, lessonName, usedReadings, type BatchData } from '../shared/kanjiCourse';
+import { batches, usedReadings, type BatchData } from '../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
 import { similarKanji, wordsForLessons } from '../shared/kanjiTest';
 import * as db from './db';
@@ -15,8 +15,8 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
   const batch = cut[number - 1];
   if (!batch) throw new db.AppError(404, 'the lesson has no such batch');
   const course = (await listCourses(study)).find((c) => c.id === lesson.courseId)!;
-  const courseKanji = course.lessons.flatMap((l) => [...l.kanji].map((k) => [k, lessonName(l.label)] as const));
-  const pool = [...new Set([...courseKanji.map(([k]) => k), ...N5_KANJI, ...N4_KANJI])];
+  // Look-alikes are picked among the course's kanji and the N5 and N4 kanji: ones you have met.
+  const pool = [...new Set([...course.lessons.flatMap((l) => [...l.kanji]), ...N5_KANJI, ...N4_KANJI])];
   const [entries, hooks, introduced, listWords] = await Promise.all([
     kanjiEntries(dict, pool),
     Promise.all(batch.map((k) => db.kanjiHook(study, k))),
@@ -48,6 +48,5 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
       };
     }),
     words,
-    course: Object.fromEntries(courseKanji),
   };
 }

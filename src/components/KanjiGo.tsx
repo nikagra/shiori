@@ -29,6 +29,7 @@ export const firstTimes = (go: Go, from = 0, to = go.queue.length) => go.queue.s
 export function KanjiGo({
   go,
   save,
+  record = true,
   test,
   title,
   endLabel,
@@ -37,8 +38,10 @@ export function KanjiGo({
   onEnd,
 }: {
   go: Go;
-  /** Keeps the go as you answer, so it can carry on later (test practice); called with null once it's done. */
-  save?: (go: Go | null) => void;
+  /** Keeps the go after each answer, so it can carry on later (test practice). */
+  save?: (go: Go) => void;
+  /** Records each first answer for Weakest first (test practice). A batch's check doesn't. Default true. */
+  record?: boolean;
   test: TestKanjiPlace;
   title: string;
   /** The button back from the end. */
@@ -119,7 +122,7 @@ export function KanjiGo({
         question={q}
         test={test}
         onAnswer={(right) => {
-          if (!retry) api.kanjiAnswer(q.key, right).catch(() => setFailed(true));
+          if (!retry && record) api.kanjiAnswer(q.key, right).catch(() => setFailed(true));
           const next = queue.slice();
           if (!right) next.splice(retryAt(index, queue.length), 0, { q, retry: true });
           update({ queue: next, index: index + 1, missed: !retry && !right ? [...missed, q] : missed });

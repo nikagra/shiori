@@ -290,6 +290,7 @@ export const api = {
   updateKanjiLesson: (id: number, changes: { label?: string; title?: string; group?: string; kanji?: string; was?: string }) => call<{ ok: true }>('PUT', `/kanji-lessons/${id}`, changes),
   deleteKanjiLesson: (id: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${id}`),
   linkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ linked: number }>('POST', '/kanji-lessons/links', { links }),
+  unlinkLessonWords: (links: { lessonId: number; wordId: number }[]) => call<{ unlinked: number }>('POST', '/kanji-lessons/links/remove', { links }),
   unlinkLessonWord: (lessonId: number, wordId: number) => call<{ ok: true }>('DELETE', `/kanji-lessons/${lessonId}/words/${wordId}`),
   wordLessons: (wordId: number) => call<WordLessons>('GET', `/words/${wordId}/kanji-lessons`),
   /** Links a word to a lesson, or takes it out; its other lessons stay. */

@@ -7,7 +7,7 @@ import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type Lesson
 // Kanji courses (#/kanji-courses; Mikita, 8 Dec 2026): a class's or a book's
 // kanji in lessons. Lessons are made here: a lesson's kanji are attached on
 // its page, and words are linked from a list at once (Link words to lessons)
-// or one by one (a word's Kanji lesson). The words stay in their own lists.
+// or one by one (the Kanji lessons in a word's editor; a word can be in several). The words stay in their own lists.
 
 /** Loads the courses and the lists (to pick a course's word list). */
 function useCourses() {
@@ -272,18 +272,26 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
   const [off, setOff] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // The links the last "Link" made, so a slip can be undone at once.
+  const [lastLinks, setLastLinks] = useState<{ lessonId: number; wordId: number }[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const load = (list: number) =>
+  /**
+   * Loads the proposals. After a link the rest start unchecked (Mikita, 9 Dec):
+   * a second tap on the button must not link the whole list.
+   */
+  const load = (list: number, uncheck = false) =>
     api.lessonProposals(courseId, list).then(
       (d) => {
         setData(d);
-        setOff(new Set());
+        setOff(uncheck ? new Set(d.proposals.map((p) => p.word.id)) : new Set());
       },
       (e: Error) => setError(e.message),
     );
   useEffect(() => {
     setData(null);
+    setDone(null);
+    setLastLinks([]);
     if (listId !== null) load(listId);
   }, [listId]);
 
@@ -297,6 +305,21 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
       let linked = 0;
       for (let i = 0; i < links.length; i += MAX_LINKS) linked += (await api.linkLessonWords(links.slice(i, i + MAX_LINKS))).linked;
       setDone(`Linked ${plural(linked, 'word')}.`);
+      setLastLinks(links);
+      if (listId !== null) await load(listId, true);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const undo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      let unlinked = 0;
+      for (let i = 0; i < lastLinks.length; i += MAX_LINKS) unlinked += (await api.unlinkLessonWords(lastLinks.slice(i, i + MAX_LINKS))).unlinked;
+      setDone(`Took ${plural(unlinked, 'word')} out of their lessons again.`);
+      setLastLinks([]);
       if (listId !== null) await load(listId);
     } catch (e) {
       setError((e as Error).message);
@@ -319,7 +342,19 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
         <span>Words from</span>
         <ListSelect lists={lists} value={listId} onChange={setListId} label="Words from list" />
       </label>
-      {done && <Notice kind="success">{done}</Notice>}
+      {done && (
+        <Notice kind="success">
+          <span data-testid="link-done">{done}</span>
+          {lastLinks.length > 0 && (
+            <>
+              {' '}
+              <button type="button" className="link-button" disabled={busy} onClick={undo}>
+                Undo
+              </button>
+            </>
+          )}
+        </Notice>
+      )}
       {listId !== null && !data && !error && <p className="muted">Loading…</p>}
       {data && (
         <>

@@ -319,6 +319,11 @@ app.delete('/kanji-lessons/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+app.post('/kanji-lessons/links/remove', async (c) => {
+  const body = await c.req.json<{ links?: unknown } | null>();
+  return c.json(await courses.unlinkWords(c.env.DB, body?.links));
+});
+
 app.post('/kanji-lessons/links', async (c) => {
   const body = await c.req.json<{ links?: unknown } | null>();
   return c.json(await courses.linkWords(c.env.DB, body?.links, new Date()));

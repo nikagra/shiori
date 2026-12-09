@@ -331,11 +331,7 @@ export async function setWordLesson(db: D1Database, wordId: number, body: unknow
 
 /** Links words to lessons, as checked in a proposal or imported into a lesson. Links a word already has stay. */
 export async function linkWords(db: D1Database, links: unknown, now: Date): Promise<{ linked: number }> {
-  if (!Array.isArray(links) || links.length > MAX_LINKS) throw new AppError(400, `links must list at most ${MAX_LINKS} links`);
-  const clean = links.map((l: { lessonId?: unknown; wordId?: unknown }) => {
-    if (!l || !Number.isInteger(l.lessonId) || !Number.isInteger(l.wordId)) throw new AppError(400, 'each link needs a lessonId and a wordId');
-    return { lessonId: l.lessonId as number, wordId: l.wordId as number };
-  });
+  const clean = cleanLinks(links);
   if (!clean.length) return { linked: 0 };
   const stmts = clean.map(({ lessonId, wordId }) =>
     db
@@ -350,7 +346,23 @@ export async function linkWords(db: D1Database, links: unknown, now: Date): Prom
 }
 
 export async function unlinkWord(db: D1Database, lessonId: number, wordId: number): Promise<void> {
-  await db.prepare('DELETE FROM kanji_lesson_words WHERE lesson_id = ? AND word_id = ?').bind(lessonId, wordId).run();
+  await unlinkWords(db, [{ lessonId, wordId }]);
+}
+
+/** Takes words out of lessons (Undo after Link words to lessons). Their other links stay. */
+export async function unlinkWords(db: D1Database, links: unknown): Promise<{ unlinked: number }> {
+  const clean = cleanLinks(links);
+  if (!clean.length) return { unlinked: 0 };
+  const results = await db.batch(clean.map(({ lessonId, wordId }) => db.prepare('DELETE FROM kanji_lesson_words WHERE lesson_id = ? AND word_id = ?').bind(lessonId, wordId)));
+  return { unlinked: results.reduce((n, r) => n + (r.meta.changes ?? 0), 0) };
+}
+
+function cleanLinks(links: unknown): { lessonId: number; wordId: number }[] {
+  if (!Array.isArray(links) || links.length > MAX_LINKS) throw new AppError(400, `links must list at most ${MAX_LINKS} links`);
+  return links.map((l: { lessonId?: unknown; wordId?: unknown }) => {
+    if (!l || !Number.isInteger(l.lessonId) || !Number.isInteger(l.wordId)) throw new AppError(400, 'each link needs a lessonId and a wordId');
+    return { lessonId: l.lessonId as number, wordId: l.wordId as number };
+  });
 }
 
 export interface LessonProposal {

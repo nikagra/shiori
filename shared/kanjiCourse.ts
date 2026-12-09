@@ -8,7 +8,7 @@ import { shuffle, type Random } from './pageSession';
 // (Sakura N4, N3 Somatome), in lessons. A lesson holds its kanji in order and
 // the words linked to it; the words stay in their own lists. Lessons are made
 // in the app: kanji are attached from the dictionary, and words are linked one
-// by one (a word's Kanji lesson) or a whole list at once, from a proposal you
+// by one (the Kanji lessons in a word's editor; a word can be in several) or a whole list at once, from a proposal you
 // check (lessonFor).
 
 /** Longest course name, lesson label, title or group. */
@@ -103,7 +103,7 @@ export const kanjiToAttach = (text: string) => [...new Set(kanjiCharacters(text)
 
 /** A batch's kanji, as its introduction and check show it. */
 export interface BatchKanji extends TestKanji {
-  /** The dictionary's entry, or null while the kanji aren't loaded. */
+  /** The dictionary's entry, or null (the kanji aren't loaded, or the dictionary doesn't have it). */
   entry: KanjiEntry | null;
   hook: string | null;
   introduced: boolean;
@@ -119,10 +119,8 @@ export interface BatchData {
   /** How many batches the lesson has. */
   batches: number;
   kanji: BatchKanji[];
-  /** The lesson's words written with the batch's kanji: its linked words, and the course list's words not linked to another lesson. */
+  /** The lesson's words written with the batch's kanji: its linked words, and the course list's words in no lesson of the course. */
   words: TestWord[];
-  /** Every kanji of the course with its lesson ("L2"), for the check's kanji to write. */
-  course: Record<string, string>;
 }
 
 /**
@@ -139,13 +137,25 @@ export function usedReadings(k: Pick<KanjiEntry, 'literal' | 'on' | 'kun'>, word
     const ruby = w.furigana?.find(([text]) => text === k.literal)?.[1];
     if (ruby !== undefined) {
       const read = toHiragana(ruby);
-      // A sound change at the join (学校: がっ for がく, 本屋: ぽん) still counts: the reading's start matches.
-      for (const r of all) if (stem(r) === read || (stem(r).length > 1 && read.length > 1 && stem(r).slice(0, -1) === read.slice(0, -1))) used.add(r);
+      const exact = all.filter((r) => stem(r) === read || unvoiced(stem(r)) === unvoiced(read));
+      // Only without an exact match, a sound change: a small っ at the end (学校: がっ for がく), or a voiced start (手紙: がみ for かみ, 一本: ぽん for ほん).
+      const changed = all.filter((r) => {
+        const s = unvoiced(stem(r));
+        const v = unvoiced(read);
+        return s.length > 1 && v.length > 1 && v.endsWith('っ') && s.slice(0, -1) === v.slice(0, -1);
+      });
+      for (const r of exact.length ? exact : changed) used.add(r);
     } else {
       for (const r of readingsIn(k, w.kana)) if (r.used) used.add(r.reading);
     }
   }
   return all.filter((r) => used.has(r));
+}
+
+/** A reading with the dakuten or handakuten of its first kana taken off (がみ → かみ, ぽん → ほん). */
+function unvoiced(reading: string): string {
+  if (!reading) return reading;
+  return reading[0].normalize('NFD').replace(/[\u3099\u309A]/g, '').normalize('NFC') + reading.slice(1);
 }
 
 /** The check asks about at most this many words per kanji. */
@@ -159,7 +169,10 @@ export const CHECK_WORDS_PER_KANJI = 2;
 export function checkQuestions(words: readonly TestWord[], kanji: readonly TestKanji[], random: Random): Question[] {
   const picked: TestWord[] = [];
   for (const k of kanji) {
-    for (const w of words.filter((w) => w.kanji.includes(k.literal) && !picked.includes(w)).slice(0, CHECK_WORDS_PER_KANJI)) picked.push(w);
+    // A word picked for an earlier kanji counts for this one too.
+    const have = picked.filter((w) => w.kanji.includes(k.literal)).length;
+    const more = words.filter((w) => w.kanji.includes(k.literal) && !picked.includes(w)).slice(0, Math.max(0, CHECK_WORDS_PER_KANJI - have));
+    picked.push(...more);
   }
   const questions = testQuestions(picked, kanji, new Set<QuestionKind>(['reading', 'writing', 'lookalike']), random);
   const covered = new Set(picked.flatMap((w) => [...w.kanji]));

@@ -220,6 +220,13 @@ describe('lessons', () => {
     await expect(courses.setWordLesson(db, id('ねこ'), { lessonId: one.id, linked: 'yes' }, now)).rejects.toThrow('true or false');
     await setLesson('むりょうちゅうしゃ', one.id, false);
     expect((await courses.wordLessons(db, id('むりょうちゅうしゃ'))).linked.map((l) => l.label)).toEqual(['2']);
+    // Linking to another lesson, from a proposal or an import, keeps the link it has.
+    await courses.linkWords(db, [{ lessonId: one.id, wordId: id('むりょうちゅうしゃ') }], now);
+    expect((await courses.wordLessons(db, id('むりょうちゅうしゃ'))).linked.map((l) => l.label)).toEqual(['1', '2']);
+    // Undo after linking takes out only those links.
+    expect(await courses.unlinkWords(db, [{ lessonId: one.id, wordId: id('むりょうちゅうしゃ') }])).toEqual({ unlinked: 1 });
+    expect((await courses.wordLessons(db, id('むりょうちゅうしゃ'))).linked.map((l) => l.label)).toEqual(['2']);
+    await expect(courses.unlinkWords(db, [{ lessonId: 1 }])).rejects.toThrow('lessonId and a wordId');
 
     // An import into a lesson links its words, new or yours already (in any list), but not those without the lesson's
     // kanji: 無料 is the course's other lesson, so it isn't moved here.

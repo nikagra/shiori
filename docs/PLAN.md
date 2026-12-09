@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -178,8 +178,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   after pulling.
 - **Kanji batches** (9 Dec, phase 2): each lesson's batches of three are
   learned on their own screen (introduction, then a check), and a lesson
-  shows how many of its kanji are introduced. Migration
-  `0010_kanji_introduced`.
+  shows how many of its kanji are introduced. A word can be in several
+  lessons. Migration `0010_kanji_introduced`: run `npm run db:migrate:local`
+  after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

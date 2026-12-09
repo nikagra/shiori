@@ -80,7 +80,7 @@ export function KanjiTest() {
         save={round === kept ? saveGo : undefined}
         title="Kanji test practice"
         endLabel="Back to the lessons"
-        test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { lesson: `Test ${lessonName(l.label)}`, later: k.later }] as const)))}
+        test={new Map(data.lessons.flatMap((l) => l.kanji.map((k) => [k.literal, { note: `Test ${lessonName(l.label)}`, later: k.later }] as const)))}
         onEnd={(again) => {
           setSession(again.length ? newGo(orderQuestions(again, 'shuffled', {}, Math.random)) : null);
           setRound((r) => r + 1);

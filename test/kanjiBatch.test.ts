@@ -17,6 +17,12 @@ describe('the readings a lesson’s words use', () => {
     expect(usedReadings(school, [word('学ぶ', 'まなぶ', [['学', 'まな'], ['ぶ']])])).toEqual(['まな.ぶ']);
     // Without furigana, by the reading in the word's kana.
     expect(usedReadings(school, [word('学ぶ', 'まなぶ')])).toEqual(['まな.ぶ']);
+    // An exact match doesn't bring in readings that only start alike (上: うえ, not うわ).
+    const up = { literal: '上', on: ['ジョウ'], kun: ['うえ', 'うわ-', 'あ.げる'] };
+    expect(usedReadings(up, [word('上', 'うえ', [['上', 'うえ']])])).toEqual(['うえ']);
+    // A voiced start: 紙 in 手紙 (がみ) is かみ; 本 in 一本 (ぽん) is ホン.
+    expect(usedReadings({ literal: '紙', on: ['シ'], kun: ['かみ'] }, [word('手紙', 'てがみ', [['手', 'て'], ['紙', 'がみ']])])).toEqual(['かみ']);
+    expect(usedReadings({ literal: '本', on: ['ホン'], kun: ['もと'] }, [word('一本', 'いっぽん', [['一', 'いっ'], ['本', 'ぽん']])])).toEqual(['ホン']);
     // Words without the kanji say nothing about it.
     expect(usedReadings(school, [word('本', 'ほん')])).toEqual([]);
   });
@@ -28,6 +34,11 @@ describe('a batch’s check', () => {
   it('asks two words a kanji, each read, written and among look-alikes, and the meaning of a kanji no word asks about', () => {
     const qs = checkQuestions([word(1, '朝'), word(2, '朝日'), word(3, '毎朝')], [kanji('朝', ['潮']), kanji('昼')], () => 0.5);
     expect(qs.map((q) => q.key).sort()).toEqual(['lookalike:1', 'lookalike:2', 'meaning:昼', 'reading:1', 'reading:2', 'writing:1', 'writing:2']);
+  });
+
+  it('counts a word picked for one kanji toward the next', () => {
+    const qs = checkQuestions([word(1, '朝昼'), word(2, '昼朝'), word(3, '昼')], [kanji('朝'), kanji('昼')], () => 0.5);
+    expect(new Set(qs.flatMap((q) => ('word' in q ? [q.word.id] : [])))).toEqual(new Set([1, 2]));
   });
 });
 
@@ -60,7 +71,6 @@ describe('a batch to learn', () => {
     expect(yoru.introduced).toBe(false);
     expect(yoru.entry?.meanings).toEqual(['night', 'evening']);
     expect(yoru.used).toContain('よる');
-    expect(batch.course['夜']).toBe('L10');
     await expect(batchData(db, createDictDb(), l10.id, 4)).rejects.toThrow('no such batch');
 
     // Introduced once the check is through (or "I know these"); the first date stays, and it can be undone.

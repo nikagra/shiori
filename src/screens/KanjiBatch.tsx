@@ -16,13 +16,17 @@ import { orderQuestions } from '../../shared/kanjiTest';
 // memory), then a check that makes you produce them. When every question of
 // the check has been right once, the batch's kanji are introduced.
 
-type Step = { at: 'intro'; index: number } | { at: 'check'; go: Go; round: number };
+// `full`: the whole check, not a go through the ones you missed; only a full
+// check, answered to the end, marks the batch introduced.
+type Step = { at: 'intro'; index: number } | { at: 'check'; go: Go; round: number; full: boolean };
 
 export function KanjiBatch({ lessonId, number }: { lessonId: number; number: number }) {
   const [data, setData] = useState<BatchData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ at: 'intro', index: 0 });
   const [saved, setSaved] = useState<'saving' | 'saved' | 'failed' | null>(null);
+  // Hooks saved during the batch, so going Back shows them.
+  const [hooks, setHooks] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
     api.kanjiBatch(lessonId, number).then(setData, (e: Error) => setError(e.message));
@@ -36,7 +40,14 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
   if (!data) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 
   const literals = data.kanji.map((k) => k.literal);
-  const startCheck = (round: number) => setStep({ at: 'check', go: newGo(checkQuestions(data.words, data.kanji, Math.random)), round });
+  const startCheck = (round: number) => setStep({ at: 'check', go: newGo(checkQuestions(data.words, data.kanji, Math.random)), round, full: true });
+  const markIntroduced = () => {
+    setSaved('saving');
+    api.setKanjiIntroduced(literals, true).then(
+      () => setSaved('saved'),
+      () => setSaved('failed'),
+    );
+  };
 
   if (step.at === 'check') {
     const next = number < data.batches ? batchHref(lessonId, number + 1) : null;
@@ -44,26 +55,26 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
       <KanjiGo
         key={step.round}
         go={step.go}
-        test={new Map(literals.map((k) => [k, { lesson: `Batch ${number}`, later: false }]))}
-        title={`Batch ${number} check`}
+        test={new Map(literals.map((k) => [k, { note: `Batch ${number}`, later: false }]))}
+        record={false}
+        title={step.full ? `Batch ${number} check` : `Batch ${number}: the missed ones`}
         endLabel={`Back to ${lessonName(data.lesson.label)}`}
-        onFinish={() => {
-          setSaved('saving');
-          api.setKanjiIntroduced(literals, true).then(
-            () => setSaved('saved'),
-            () => setSaved('failed'),
-          );
-        }}
+        onFinish={step.full ? markIntroduced : undefined}
         finished={
           <>
-            {saved === 'failed' ? (
-              <Notice kind="error">Couldn't save that the batch is introduced. Check your connection and go through the check again.</Notice>
+            {!step.full ? null : saved === 'failed' ? (
+              <Notice kind="error">
+                Couldn't save that the batch is introduced. Check your connection.{' '}
+                <button type="button" className="link-button" onClick={markIntroduced}>
+                  Try again
+                </button>
+              </Notice>
             ) : (
               <p data-testid="batch-done">
                 <span lang="ja">{literals.join(' ')}</span> {saved === 'saved' ? 'are introduced.' : '…'}
               </p>
             )}
-            {next && (
+            {next && step.full && (
               <a className="button button--primary button--wide" href={next}>
                 Next batch
               </a>
@@ -71,7 +82,7 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
           </>
         }
         onEnd={(again) => {
-          if (again.length) setStep({ at: 'check', go: newGo(orderQuestions(again, 'shuffled', {}, Math.random)), round: step.round + 1 });
+          if (again.length) setStep({ at: 'check', go: newGo(orderQuestions(again, 'shuffled', {}, Math.random)), round: step.round + 1, full: false });
           else location.hash = lessonHref(lessonId);
         }}
       />
@@ -87,7 +98,13 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
         Batch {number} of {data.batches} · kanji {step.index + 1} of {data.kanji.length}
         {data.kanji.every((x) => x.introduced) && ' · introduced already'}
       </p>
-      <KanjiIntro key={k.literal} kanji={k} words={data.words.filter((w) => w.kanji.includes(k.literal))} />
+      <KanjiIntro
+        key={k.literal}
+        kanji={k}
+        hook={k.literal in hooks ? hooks[k.literal] : k.hook}
+        onHook={(text) => setHooks({ ...hooks, [k.literal]: text })}
+        words={data.words.filter((w) => w.kanji.includes(k.literal))}
+      />
       <div className="row row--between">
         <button type="button" className="button" disabled={step.index === 0} onClick={() => setStep({ at: 'intro', index: step.index - 1 })}>
           Back
@@ -107,8 +124,17 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
 }
 
 /** One kanji's introduction. Nothing here links away: you're in the middle of a batch. */
-function KanjiIntro({ kanji: k, words }: { kanji: BatchKanji; words: BatchData['words'] }) {
-  const [hook, setHook] = useState(k.hook);
+function KanjiIntro({
+  kanji: k,
+  hook,
+  onHook,
+  words,
+}: {
+  kanji: BatchKanji;
+  hook: string | null;
+  onHook: (hook: string | null) => void;
+  words: BatchData['words'];
+}) {
   return (
     <div className="stack">
       <section className="kanji-head" aria-label="Kanji">
@@ -121,7 +147,7 @@ function KanjiIntro({ kanji: k, words }: { kanji: BatchKanji; words: BatchData['
       </section>
 
       <StrokeOrder literal={k.literal} />
-      {k.entry && <KanjiFacts kanji={k.entry} partPages={[]} used={k.used} linked={false} />}
+      {k.entry && <KanjiFacts kanji={k.entry} partPages={[]} used={k.used.length ? k.used : undefined} linked={false} />}
       {k.used.length > 0 && <p className="small muted">In bold: the readings your words below use.</p>}
 
       <section className="stack stack--tight" aria-label="Words">
@@ -164,7 +190,7 @@ function KanjiIntro({ kanji: k, words }: { kanji: BatchKanji; words: BatchData['
           placeholder="A picture made of its parts: 休, a person resting by a tree"
           save={async (text) => {
             const saved = await api.setKanjiHook(k.literal, text);
-            setHook(saved.hook);
+            onHook(saved.hook);
             return 'Saved.';
           }}
         />

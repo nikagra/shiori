@@ -111,6 +111,12 @@ test("a word's kanji lessons, a list linked at once, and a Renshuu list imported
   await page.getByRole('button', { name: 'Link 1 word' }).click();
   await expect(page.getByText('Linked 1 word.')).toBeVisible();
   await expect(page.getByTestId('link-none')).toBeVisible();
+  // A slip is undone at once, and linked again.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByText('Took 1 word out of their lessons again.')).toBeVisible();
+  await expect(proposals).toHaveCount(1);
+  await page.getByRole('button', { name: 'Link 1 word' }).click();
+  await expect(page.getByTestId('link-none')).toBeVisible();
 
   // A Renshuu list made for L2: its words are added to the course's list and linked; 猫 isn't a course kanji.
   await page.goto('/#/kanji-courses');
@@ -134,6 +140,31 @@ test("a word's kanji lessons, a list linked at once, and a Renshuu list imported
   await expect(linked).toHaveCount(1);
   const after = (await (await request.get(`/api/lists/${vocab}/words`)).json()) as { kana: string }[];
   expect(after.map((w) => w.kana)).toContain('あした');
+});
+
+test('after a link the rest start unchecked, so a second tap links nothing', async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/lists', { data: { name: 'Two' } })).ok()).toBeTruthy();
+  const text = '夜/よる - night\n明日/あした - tomorrow';
+  expect((await request.post('/api/import', { data: { text, list: 'Two' } })).ok()).toBeTruthy();
+  const two = await listId(request, 'Two');
+  await page.goto('/#/kanji-courses');
+  await page.getByTestId('kanji-course').click();
+  const course = page.url().match(/kanji-courses\/(\d+)/)![1];
+  await page.goto(`/#/kanji-courses/${course}/link?list=${two}`);
+  const proposals = page.getByTestId('link-proposals').getByRole('listitem');
+  await expect(proposals).toHaveCount(2);
+  await proposals.filter({ hasText: '明日' }).getByRole('checkbox').uncheck();
+  await page.getByRole('button', { name: 'Link 1 word' }).click();
+  await expect(page.getByText('Linked 1 word.')).toBeVisible();
+  await expect(proposals).toHaveCount(1);
+  await expect(proposals.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'Link 0 words' })).toBeDisabled();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '138-link-rest-unchecked');
+  // Undo takes 夜 back out: both are proposed again, checked.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(proposals).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Link 2 words' })).toBeEnabled();
 });
 
 test('a batch: each kanji introduced, then a check; done, the batch is introduced', async ({ page, request }, testInfo) => {
@@ -187,7 +218,20 @@ test('a batch: each kanji introduced, then a check; done, the batch is introduce
   await expect(batches.nth(0).getByRole('link', { name: 'Go through again' })).toBeVisible();
   await shot(page, testInfo, '137-lesson-progress');
 
-  // A refresher: the rest of the lesson marked known at once.
+  // A check ended early doesn't introduce its batch.
+  await batches.nth(1).getByRole('link', { name: 'Learn' }).click();
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await page.getByRole('button', { name: 'Next kanji' }).click();
+  await page.getByRole('button', { name: 'Check the batch' }).click();
+  await page.getByRole('button', { name: 'End' }).click();
+  await expect(page.getByTestId('batch-done')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to L10' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('3 of 10 kanji introduced');
+
+  // A refresher: the rest of the lesson marked known at once, and cleared again after a confirm.
   await page.getByRole('button', { name: 'I know these' }).click();
   await expect(page.getByTestId('lesson-introduced')).toHaveText('10 of 10 kanji introduced');
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Introduce them again' }).click();
+  await expect(page.getByTestId('lesson-introduced')).toHaveText('0 of 10 kanji introduced');
 });

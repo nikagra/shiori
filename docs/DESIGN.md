@@ -296,7 +296,8 @@ the kanji test used.
   lesson it's linked to, Mikita, 9 Dec), from a list at once (Link words
   to lessons, for words in no lesson of the course yet: `lessonFor` proposes the latest lesson among the
   word's kanji, as 図形 needs both 図 and 形 taught; you uncheck any that's
-  wrong), or by importing a Renshuu list into a lesson
+  wrong; after a link the rest start unchecked, so a second tap can't link
+  the whole list, and Undo takes the last link back out), or by importing a Renshuu list into a lesson
   (`#/settings/import?lesson=5`: words with none of the lesson's kanji are
   left out and named). Deleting a word, list or course removes its links;
   merging lists keeps the course's list.
@@ -308,10 +309,12 @@ the kanji test used.
   copy (DrawingPad's `ghost`) and a write from memory. Then a check
   (`checkQuestions`: up to two words a kanji, each read, written and among
   look-alikes; the meaning of a kanji no word asks about), run by the same
-  KanjiGo as test practice. Once every question has been right,
-  `kanji.introduced_at` is set for the batch's kanji (the first date
+  KanjiGo as test practice (its answers don't go into Weakest first). Once
+  every question of the whole check has been right (not ended early, and
+  not a go through the missed ones), `kanji.introduced_at` is set for the batch's kanji (the first date
   stays). "I know these" on a lesson sets it for all its kanji, for a
-  refresher; "Introduce them again" clears it. The words are the lesson's
+  refresher; "Introduce them again" clears it, after a confirm, as a kanji
+  is introduced once for every course. The words are the lesson's
   linked words, and the course list's words linked to no lesson. Editing a
   lesson's kanji is behind Edit kanji, so learning comes first.
 - **Backups** carry the four tables. Restoring a backup from before them
@@ -334,7 +337,7 @@ FSRS (kanji cards come after the test).
   Later (tap it; `kanji.later`); a whole lesson can be put off at once.
 - **Questions come from your words**: the course's list (picked under
   "Words from"; Sakura Kanji Vocab) and the words linked to its lessons
-  from any list (a linked word is asked only when its lesson is picked),
+  from any list (a linked word is asked when any of its lessons is picked),
   its words written with a Now kanji of the lessons you pick. Each such
   word gives a **Reading** question (typed and checked like review; a miss
   names the detail the test's wrong choices turn on: dakuten, small っ,

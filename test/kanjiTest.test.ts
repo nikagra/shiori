@@ -135,11 +135,13 @@ describe('a go of some questions', () => {
 
 describe('the words of the lessons picked', () => {
   const word = (id: number, lessons?: number[]): TestWord => ({ id, kanji: '明日', kana: 'あした', coreMeaning: 'tomorrow', furigana: null, lessons });
-  const words = [word(1), word(2, [2]), word(3, [10]), word(4, [])];
+  const words = [word(1), word(2, [2]), word(3, [10]), word(4, []), word(5, [2, 10])];
 
   it('takes a linked word only with its lesson, and any other word by its kanji', () => {
-    expect(wordsForLessons(words, new Set([2])).map((w) => w.id)).toEqual([1, 2, 4]);
-    expect(wordsForLessons(words, new Set([2, 10])).map((w) => w.id)).toEqual([1, 2, 3, 4]);
+    expect(wordsForLessons(words, new Set([2])).map((w) => w.id)).toEqual([1, 2, 4, 5]);
+    // A word in two lessons comes with either, once.
+    expect(wordsForLessons(words, new Set([10])).map((w) => w.id)).toEqual([1, 3, 4, 5]);
+    expect(wordsForLessons(words, new Set([2, 10])).map((w) => w.id)).toEqual([1, 2, 3, 4, 5]);
     expect(wordsForLessons(words, new Set()).map((w) => w.id)).toEqual([1, 4]);
   });
 });

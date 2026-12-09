@@ -91,14 +91,19 @@ export function KanjiLesson({ id }: { id: number }) {
         {kanji.length > 0 && (
           <div className="row row--between">
             <span className="small muted" data-testid="lesson-introduced">
-              {[...lesson.introducedKanji].length} of {plural(kanji.length, 'kanji', 'kanji')} introduced
+              {lesson.introduced} of {plural(kanji.length, 'kanji', 'kanji')} introduced
             </span>
-            {[...lesson.introducedKanji].length < kanji.length ? (
+            {lesson.introduced < kanji.length ? (
               <button type="button" className="button button--small" disabled={busy} onClick={() => run(() => api.setKanjiIntroduced(kanji, true))}>
                 I know these
               </button>
             ) : (
-              <button type="button" className="button button--small" disabled={busy} onClick={() => run(() => api.setKanjiIntroduced(kanji, false))}>
+              <button type="button" className="button button--small" disabled={busy} onClick={() => {
+                  // A kanji is introduced once, for every course it's in.
+                  if (window.confirm(`Mark ${kanji.join(' ')} as not introduced, in every course? Their batches ask you to learn them again.`))
+                    run(() => api.setKanjiIntroduced(kanji, false));
+                }}
+              >
                 Introduce them again
               </button>
             )}
