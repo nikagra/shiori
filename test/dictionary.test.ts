@@ -351,7 +351,10 @@ describe('your words and the dictionary', () => {
       listId: MANGA,
     });
     expect(w.senses).toEqual(senseStrings(sensesFor(entry, '食べる', 'たべる')));
-    await expect(repo.addFromDict(db, 2, entry, { kanji: '食べる', kana: 'たべる' }, now)).rejects.toThrow('you already have this word in Manga');
+    // Added again to another list, the word you have joins it.
+    const again = await repo.addFromDict(db, 2, entry, { kanji: '食べる', kana: 'たべる' }, now);
+    expect(again).toMatchObject({ id: w.id, lists: [MANGA, 2], listId: MANGA });
+    await expect(repo.addFromDict(db, 2, entry, { kanji: '食べる', kana: 'たべる' }, now)).rejects.toThrow('already have this word in Books');
     await expect(repo.addFromDict(db, MANGA, entry, { kanji: '食る', kana: 'たべる' }, now)).rejects.toThrow('not in this dictionary entry');
   });
 

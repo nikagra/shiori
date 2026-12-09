@@ -6,6 +6,7 @@
 export const BACKUP_TABLES = [
   'lists',
   'words',
+  'list_words',
   'pages',
   'page_words',
   'cards',
@@ -28,6 +29,7 @@ const COURSE_TABLES: readonly BackupTable[] = ['kanji_courses', 'kanji_lessons',
 export const TABLE_SINCE: Record<BackupTable, string> = {
   lists: '0003_lists',
   words: '0001_init',
+  list_words: '0011_list_words',
   pages: '0001_init',
   page_words: '0001_init',
   cards: '0001_init',
@@ -43,7 +45,7 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0010_kanji_introduced';
+export const BACKUP_SCHEMA = '0011_list_words';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -72,6 +74,14 @@ UPDATE pages SET list_id = (
  */
 export const OLD_LEECHES = `UPDATE words SET leech_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   WHERE status = 'graduated' AND id IN (SELECT word_id FROM cards WHERE lapses >= 4);`;
+
+/**
+ * The end of migrations/0011_list_words.sql, word for word (a test checks):
+ * every word starts in the one list it was in. Loading a backup from before
+ * a word could be in several lists runs it too.
+ */
+export const LIST_MEMBERS = `INSERT OR IGNORE INTO list_words (list_id, word_id, position, added_at)
+  SELECT list_id, id, source_order, created_at FROM words WHERE list_id IS NOT NULL;`;
 
 export const BACKUP_FORMAT = 1;
 
@@ -192,5 +202,6 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   }
   if (backup.schema < TABLE_SINCE.lists) lines.push('-- From before lists: give every word and page its list.', LISTS_FROM_LABELS);
   if (backup.schema < '0006_leeches') lines.push('-- From before leeches: flag the words that already are.', OLD_LEECHES);
+  if (backup.schema < TABLE_SINCE.list_words) lines.push('-- From before a word could be in several lists: each in its own list.', LIST_MEMBERS);
   return lines.join('\n') + '\n';
 }

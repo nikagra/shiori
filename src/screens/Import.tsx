@@ -131,7 +131,8 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
         <Notice kind="success">
           <p data-testid="import-result">
             Added <strong>{result.added}</strong> words
-            {result.duplicates > 0 && <>, skipped {result.duplicates} you already had</>} ({result.format} format).
+            {result.joined > 0 && <>, put {result.joined} you had in other lists in this one too</>}
+            {result.duplicates > 0 && <>, skipped {result.duplicates} already in it</>} ({result.format} format).
           </p>
           {result.issues.length > 0 && (
             <details>

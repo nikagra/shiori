@@ -140,6 +140,16 @@ test('import into a list you made', async ({ page, request }) => {
   await expect(page.getByTestId('import-result')).toContainText('Added 5 words');
   await page.goto('/#/lists');
   await expect(page.getByRole('region', { name: 'Marugoto A2' }).getByTestId('list-counts')).toContainText('5 to check');
+
+  // The same words into another list: the ones you have join it, not copied.
+  await page.goto('/#/import');
+  await page.getByLabel('…or paste it').fill(SCHOOL_WORDS);
+  await page.getByLabel('Which list is it?').selectOption({ label: 'School' });
+  await page.getByRole('button', { name: 'Import' }).click();
+  await expect(page.getByTestId('import-result')).toContainText('Added 0 words, put 5 you had in other lists in this one too');
+  await page.goto('/#/lists');
+  await expect(page.getByRole('region', { name: 'School' }).getByTestId('list-counts')).toContainText('5 to check');
+  await expect(page.getByRole('region', { name: 'Marugoto A2' }).getByTestId('list-counts')).toContainText('5 to check');
 });
 
 test('check words from one list, and the choice is remembered', async ({ page, request }, testInfo) => {

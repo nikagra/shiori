@@ -22,6 +22,13 @@ beforeEach(() => {
   db = createTestDb();
 });
 
+/** Takes a word out of its list and into another one only. */
+async function moveTo(wordId: number, listId: number) {
+  const before = await repo.getListWord(db, wordId);
+  await repo.setWordList(db, wordId, listId, true, now);
+  for (const id of before.lists) await repo.setWordList(db, wordId, id, false, now);
+}
+
 async function importAndSort(known: number, unknown: number) {
   await repo.importWords(db, words, MANGA, now);
   const { words: batch } = await repo.triageNext(db, known + unknown);
@@ -32,10 +39,25 @@ async function importAndSort(known: number, unknown: number) {
 
 describe('import', () => {
   it('adds words as unverified and skips duplicates on re-import', async () => {
-    expect(await repo.importWords(db, words, MANGA, now)).toEqual({ added: 48, duplicates: 0 });
-    expect(await repo.importWords(db, words, MANGA, now)).toEqual({ added: 0, duplicates: 48 });
+    expect(await repo.importWords(db, words, MANGA, now)).toEqual({ added: 48, joined: 0, duplicates: 0 });
+    expect(await repo.importWords(db, words, MANGA, now)).toEqual({ added: 0, joined: 0, duplicates: 48 });
     const s = await repo.stats(db, dayStart, dayEnd);
     expect(s).toMatchObject({ toCheck: 48, inbox: 0, learned: 0, reviewsDue: 0 });
+  });
+
+  it('puts words you have in another list in this one too, with their progress', async () => {
+    await importAndSort(1, 0);
+    expect(await repo.importWords(db, words.slice(0, 3), BOOKS, now)).toEqual({ added: 0, joined: 3, duplicates: 0 });
+    expect(await repo.importWords(db, words.slice(0, 4), BOOKS, now)).toEqual({ added: 0, joined: 1, duplicates: 3 });
+    const books = await repo.listWords(db, BOOKS);
+    expect(books.map((w) => w.kana)).toEqual(words.slice(0, 4).map((w) => w.kana));
+    expect(books[0].lists).toEqual([MANGA, BOOKS]);
+    // One word, one status: the same in both lists, paced by the list it came in with.
+    const manga = await repo.listWords(db, MANGA);
+    expect(manga.find((w) => w.id === books[0].id)!.status).toBe(books[0].status);
+    expect(books[0].listId).toBe(MANGA);
+    const lists = await repo.listLists(db, dayStart, dayEnd, now);
+    expect(lists.find((l) => l.id === BOOKS)!.counts).toMatchObject({ toCheck: 4 - books.filter((w) => w.status === 'graduated').length });
   });
 
   it('stores a short core meaning next to the full senses', async () => {
@@ -219,10 +241,11 @@ describe('leeches', () => {
     await grade(other, Rating.Again, nextDay(now, 2));
     for (let i = 1; i <= 4; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
     const leech = await word(wordId);
-    // Saving it unchanged, clearing a hook or moving it is no new approach.
-    for (const changes of [{ coreMeaning: leech.coreMeaning }, { hook: null }, { listId: BOOKS }]) {
+    // Saving it unchanged, clearing a hook or putting it in another list is no new approach.
+    for (const changes of [{ coreMeaning: leech.coreMeaning }, { hook: null }]) {
       expect((await repo.updateWord(db, wordId, changes, now)).leechAt).not.toBeNull();
     }
+    expect((await repo.setWordList(db, wordId, BOOKS, true, now)).leechAt).not.toBeNull();
     await expect(repo.updateWord(db, wordId, { hook: 'nu-keru: a nut falls out' }, now)).resolves.toMatchObject({ leechAt: null });
     expect(await inQueue(wordId, 30)).toBe(true);
     // The other card had one lapse before: it takes four more, not four minus one or seven.
@@ -255,10 +278,16 @@ describe('leeches', () => {
     const { wordId, cardId, pageId } = await learnedWord();
     for (let i = 1; i <= 4; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
     await importAndSort(0, 3);
+    // In Books too, after two others.
+    await repo.importWords(db, words.slice(40, 42), BOOKS, now);
+    await repo.setWordList(db, wordId, BOOKS, true, now);
+    expect((await repo.listWords(db, BOOKS)).map((w) => w.id).at(-1)).toBe(wordId);
     const moved = await repo.relearn(db, wordId, now);
     expect(moved).toMatchObject({ status: 'inbox', leechAt: null, page: null });
     expect((await repo.getPage(db, pageId)).words).toHaveLength(0);
     await expect(repo.relearn(db, wordId, now)).rejects.toMatchObject({ status: 409 });
+    // First in each of its lists.
+    expect((await repo.listWords(db, BOOKS)).map((w) => w.id)[0]).toBe(wordId);
 
     const page = await repo.createPage(db, 2, MANGA, now);
     expect(page.words[0].id).toBe(wordId);
@@ -564,8 +593,8 @@ describe('pages you shape', () => {
     await expect(repo.createPage(db, 12, null, now, [waiting[0], waiting[0]])).rejects.toMatchObject({ status: 400 });
     await expect(repo.createPage(db, 12, null, now, [waiting[0], learned])).rejects.toMatchObject({ status: 409 });
     await expect(repo.createPage(db, 12, 3, now, [waiting[0]])).rejects.toThrow('another list');
-    // A word from another list.
-    await repo.updateWord(db, waiting[1], { listId: 3 }, now);
+    // A word from another list only.
+    await moveTo(waiting[1], 3);
     await expect(repo.createPage(db, 12, null, now, [waiting[0], waiting[1]])).rejects.toThrow('one list');
     expect(await repo.listPages(db)).toEqual([]);
   });
@@ -618,7 +647,7 @@ describe('pages you shape', () => {
     await expect(repo.changePageWord(db, page.id, { wordId: page.words[0].id, replacement: null }, now)).rejects.toThrow('delete the page');
     await expect(repo.changePageWord(db, page.id, { wordId: other, replacement: 'next' }, now)).rejects.toMatchObject({ status: 404 });
     await expect(repo.changePageWord(db, page.id, { wordId: null, replacement: null }, now)).rejects.toMatchObject({ status: 400 });
-    await repo.updateWord(db, other, { listId: 3 }, now);
+    await moveTo(other, 3);
     await expect(repo.changePageWord(db, page.id, { wordId: page.words[0].id, replacement: other }, now)).rejects.toThrow('one list');
     await repo.completeStage(db, page.id, 'ordered', dayEnd, now);
     await expect(repo.changePageWord(db, page.id, { wordId: page.words[0].id, replacement: 'next' }, now)).rejects.toThrow('step 1');

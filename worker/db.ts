@@ -106,13 +106,49 @@ export class AppError extends Error {
 export const iso = (d: Date) => d.toISOString();
 const daysBefore = (d: Date, days: number) => new Date(d.getTime() - days * 86_400_000);
 
-/** SQL: the word (aliased w) isn't in an archived list. */
-const NOT_ARCHIVED = 'NOT EXISTS (SELECT 1 FROM lists l WHERE l.id = w.list_id AND l.archived_at IS NOT NULL)';
+/** SQL: the word (aliased w) is in a list that isn't archived (or in none). */
+const NOT_ARCHIVED = `(w.list_id IS NULL OR EXISTS (SELECT 1 FROM list_words m JOIN lists l ON l.id = m.list_id WHERE m.word_id = w.id AND l.archived_at IS NULL))`;
+
+/** SQL: the word `word` (an id column, `w.id` by default) is in the list `list` (`?` by default). */
+export const inList = (word = 'w.id', list = '?') => `EXISTS (SELECT 1 FROM list_words m WHERE m.word_id = ${word} AND m.list_id = ${list})`;
+const IN_LIST = inList();
+
+/** SQL: the ids of the lists word `word` is in, comma-separated (read with listIds). */
+const LIST_IDS = (word = 'w.id') => `(SELECT group_concat(list_id) FROM list_words m WHERE m.word_id = ${word})`;
+const listIds = (ids: string | null) => (ids ? ids.split(',').map(Number).sort((a, b) => a - b) : []);
+
+/**
+ * A statement that has list ? pace the words in it that an archived list
+ * paced, so their new cards get a share again (an archived list gets none).
+ */
+const paceFromArchived = (db: D1Database, listId: number) =>
+  db
+    .prepare(
+      `UPDATE words SET list_id = ?1 WHERE list_id IN (SELECT id FROM lists WHERE archived_at IS NOT NULL) AND status != 'on_page'
+       AND ${inList('words.id', '?1')} AND (SELECT archived_at FROM lists WHERE id = ?1) IS NULL`,
+    )
+    .bind(listId);
+
+/** SQL: the next place at the end of any list (one counter for all, like source_order). */
+const NEXT_POSITION = '(SELECT IFNULL(MAX(position), 0) + 1 FROM list_words)';
+
+/** A statement that puts the word with this kanji and kana in list ?, at its end, unless it's there already. */
+const joinList = (db: D1Database, listId: number, kana: string, kanji: string | null, now: Date) =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO list_words (list_id, word_id, position, added_at)
+       SELECT ?, id, ${NEXT_POSITION}, ? FROM words WHERE kana = ? AND IFNULL(kanji, '') = IFNULL(?, '')`,
+    )
+    .bind(listId, iso(now), kana, kanji);
 
 // ---------------------------------------------------------------- import
 
 export interface ImportSummary {
+  /** New words. */
   added: number;
+  /** Words you had in other lists, now in this one too. */
+  joined: number;
+  /** Words already in this list. */
   duplicates: number;
 }
 
@@ -128,10 +164,12 @@ export async function importWords(db: D1Database, words: ImportedWord[], listId:
      VALUES (?, ?, ?, ?, ?, 'renshuu', ?, ?, ?, ?, 'unverified', ?, ?)`,
   );
   let added = 0;
+  let joined = 0;
   const chunk = 50;
   for (let i = 0; i < words.length; i += chunk) {
+    // Each word, then its place in the list: a word you had elsewhere joins this list too.
     const results = await db.batch(
-      words.slice(i, i + chunk).map((w, j) =>
+      words.slice(i, i + chunk).flatMap((w, j) => [
         stmt.bind(
           w.kana,
           w.kanji,
@@ -145,11 +183,13 @@ export async function importWords(db: D1Database, words: ImportedWord[], listId:
           iso(now),
           iso(now),
         ),
-      ),
+        joinList(db, listId, w.kana, w.kanji, now),
+      ]),
     );
-    added += results.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
+    results.forEach((r, k) => (k % 2 ? (joined += r.meta.changes ?? 0) : (added += r.meta.changes ?? 0)));
   }
-  return { added, duplicates: words.length - added };
+  await paceFromArchived(db, listId).run();
+  return { added, joined: joined - added, duplicates: words.length - joined };
 }
 
 // ---------------------------------------------------------------- words
@@ -162,6 +202,10 @@ export async function getWord(db: D1Database, id: number): Promise<Word> {
 
 /** A word as its list shows it: where it is and how its reviews go. */
 export interface ListWord extends Word {
+  /** Every list it's in, by id (listId is the one that paces it). */
+  lists: number[];
+  /** The lists it can't be taken out of: its only one, or its unfinished page's. setWordList refuses them. */
+  fixedLists: number[];
   page: { id: number; number: number; stage: PageStage } | null;
   /** The earlier of its two cards' due dates, or null before it has cards. */
   nextDue: string | null;
@@ -174,6 +218,7 @@ export interface ListWord extends Word {
 }
 
 type ListWordRow = WordRow & {
+  list_ids: string | null;
   page_id: number | null;
   page_number: number | null;
   page_stage: PageStage | null;
@@ -191,7 +236,8 @@ const LIST_WORD_SQL = `SELECT w.*, pw.page_id, p.number AS page_number, p.stage 
     (SELECT MIN(due) FROM cards c WHERE c.word_id = w.id) AS next_due,
     (SELECT MAX(lapses) FROM cards c WHERE c.word_id = w.id) AS lapses,
     (SELECT COUNT(*) FROM cards c WHERE c.word_id = w.id) AS cards,
-    r.reviews, r.since_check
+    r.reviews, r.since_check,
+    ${LIST_IDS()} AS list_ids
   FROM words w LEFT JOIN page_words pw ON pw.word_id = w.id LEFT JOIN pages p ON p.id = pw.page_id
   LEFT JOIN (
     SELECT word_id, SUM(kind = 'review') AS reviews, SUM(kind != 'triage') AS since_check FROM review_log GROUP BY word_id
@@ -206,8 +252,11 @@ const UNTOUCHED_SINCE_CHECK = `NOT EXISTS (SELECT 1 FROM page_words WHERE word_i
 
 function toListWord(r: ListWordRow): ListWord {
   const status = r.status;
+  const lists = listIds(r.list_ids);
   return {
     ...toWord(r),
+    lists,
+    fixedLists: lists.length === 1 ? lists : status === 'on_page' && r.list_id !== null ? [r.list_id] : [],
     page: r.page_id === null ? null : { id: r.page_id, number: r.page_number!, stage: r.page_stage! },
     nextDue: r.next_due,
     lapses: r.lapses ?? 0,
@@ -218,10 +267,13 @@ function toListWord(r: ListWordRow): ListWord {
   };
 }
 
-/** Every word of a list, in the order they were imported (a word put on a fresh page moves first). */
+/** Every word of a list, in the order they joined it (a word put on a fresh page moves first). */
 export async function listWords(db: D1Database, listId: number): Promise<ListWord[]> {
   await getListRow(db, listId);
-  const rows = await db.prepare(`${LIST_WORD_SQL} WHERE w.list_id = ? ORDER BY w.source_order`).bind(listId).all<ListWordRow>();
+  const rows = await db
+    .prepare(`${LIST_WORD_SQL} JOIN list_words lm ON lm.word_id = w.id AND lm.list_id = ? ORDER BY lm.position`)
+    .bind(listId)
+    .all<ListWordRow>();
   return rows.results.map(toListWord);
 }
 
@@ -235,7 +287,6 @@ export interface WordChanges {
   kana?: unknown;
   kanji?: unknown;
   coreMeaning?: unknown;
-  listId?: unknown;
   hook?: unknown;
 }
 
@@ -254,11 +305,13 @@ function changedMeanwhile(result: D1Result | undefined) {
 const KANA = /^[\p{Script=Hiragana}\p{Script=Katakana}ー〜・ ]+$/u;
 
 /**
- * Edits a word's kanji, kana, core meaning or memory hook, or moves it to another list.
+ * Edits a word's kanji, kana, core meaning or memory hook. Its lists change with setWordList.
  * The full senses stay as they were imported. Changing how a leech is shown
  * (spelling, meaning or a new hook) lets it back into review (letIn).
  */
 export async function updateWord(db: D1Database, id: number, changes: WordChanges, now: Date): Promise<ListWord> {
+  // An app from before a word could be in several lists moved it so: say it didn't, rather than nothing.
+  if ('listId' in changes) throw new AppError(400, "a word's lists change with PUT /words/:id/lists; reload the app");
   const word = await getListWord(db, id);
   const sets: string[] = [];
   const values: (string | number | null)[] = [];
@@ -296,25 +349,14 @@ export async function updateWord(db: D1Database, id: number, changes: WordChange
     if ([...hook].length > MAX_HOOK) throw new AppError(400, `a hook is at most ${MAX_HOOK} characters`);
     set('hook', hook || null);
   }
-  if (changes.listId !== undefined) {
-    const listId = Number(changes.listId);
-    if (!Number.isInteger(listId)) throw new AppError(400, 'listId must be an integer');
-    if (listId !== word.listId) {
-      notOnPage(word, 'move it');
-      await getListRow(db, listId);
-      set('list_id', listId);
-    }
-  }
   if (sets.length === 0) return word;
   const reshown = (col: string, before: string | null) => sets.some((s, i) => s === `${col} = ?` && values[i] !== before);
   const fixed = reshown('kana', word.kana) || reshown('kanji', word.kanji) || reshown('core_meaning', word.coreMeaning) || (reshown('hook', word.hook) && values[sets.indexOf('hook = ?')] !== null);
   if (word.leechAt && fixed) set('leech_at', null);
   set('updated_at', iso(now));
-  // A move doesn't take a word that was just put on a page.
-  const guard = sets.some((s) => s.startsWith('list_id')) ? ` AND status != 'on_page'` : '';
   try {
     const results = await db.batch([
-      db.prepare(`UPDATE words SET ${sets.join(', ')} WHERE id = ?${guard}`).bind(...values, id),
+      db.prepare(`UPDATE words SET ${sets.join(', ')} WHERE id = ?`).bind(...values, id),
       ...(word.leechAt && fixed ? [letIn(db, id)] : []),
     ]);
     changedMeanwhile(results[0]);
@@ -376,6 +418,10 @@ export async function relearn(db: D1Database, id: number, now: Date): Promise<Li
       .bind(iso(now), id),
     // Only once the word really moved (not when the other device got there first).
     db.prepare(`DELETE FROM page_words WHERE word_id = ? AND (SELECT status FROM words WHERE id = ?) = 'inbox'`).bind(id, id),
+    // First in each of its lists, too.
+    db
+      .prepare(`UPDATE list_words SET position = (SELECT MIN(position) FROM list_words) - 1 WHERE word_id = ? AND (SELECT status FROM words WHERE id = ?) = 'inbox'`)
+      .bind(id, id),
     // Set aside and brought back before its new page, it doesn't start as a leech.
     letIn(db, id),
   ]);
@@ -419,6 +465,7 @@ export async function deleteWord(db: D1Database, id: number): Promise<void> {
     db.prepare(`DELETE FROM kanji_hints WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM kanji_lesson_words WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM page_words WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
+    db.prepare(`DELETE FROM list_words WHERE word_id = ? AND ${notOnAPage}`).bind(id, id),
     db.prepare(`DELETE FROM words WHERE id = ? AND status != 'on_page'`).bind(id),
   ]);
   changedMeanwhile(results.at(-1));
@@ -569,7 +616,8 @@ export interface NewWord {
 
 /**
  * Adds a word from the dictionary to a list. It waits for a page, like a word
- * you didn't know in the check pass: you looked it up because you didn't.
+ * you didn't know in the check pass: you looked it up because you didn't. A
+ * word you have already joins the list as it is, with its progress.
  */
 export async function addFromDict(db: D1Database, listId: number, entry: DictEntry, chosen: NewWord, now: Date): Promise<ListWord> {
   const list = await getListRow(db, listId);
@@ -577,42 +625,93 @@ export async function addFromDict(db: D1Database, listId: number, entry: DictEnt
   const ok = pairs(entry, true).some(([k, r]) => r === chosen.kana && (chosen.kanji === null || k === chosen.kanji));
   if (!ok) throw new AppError(400, 'that spelling is not in this dictionary entry');
   const existing = await db
-    .prepare(`SELECT l.name FROM words w LEFT JOIN lists l ON l.id = w.list_id WHERE w.kana = ? AND IFNULL(w.kanji, '') = IFNULL(?, '')`)
-    .bind(chosen.kana, chosen.kanji)
-    .first<{ name: string | null }>();
-  if (existing) throw new AppError(409, `you already have this word${existing.name ? ` in ${existing.name}` : ''}`);
+    .prepare(`SELECT id, ${inList('id')} AS here FROM words WHERE kana = ? AND IFNULL(kanji, '') = IFNULL(?, '')`)
+    .bind(listId, chosen.kana, chosen.kanji)
+    .first<{ id: number; here: number }>();
+  if (existing?.here) throw new AppError(409, `you already have this word in ${list.name}`);
+  if (existing) return setWordList(db, existing.id, listId, true, now);
   const senses = sensesFor(entry, chosen.kanji, chosen.kana);
   const core = String(chosen.coreMeaning ?? '').trim() || entryCoreMeaning(senses);
   const info = dictInfo({ kanji: chosen.kanji, kana: chosen.kana }, { entry, kanji: chosen.kanji ?? pairFor(entry, null, chosen.kana)?.[0] ?? null, kana: chosen.kana });
-  const row = await db
-    .prepare(
-      `INSERT INTO words
-         (kana, kanji, senses, core_meaning, pos, source, source_list, list_id, source_order, renshuu_mastery, status,
-          dict_seq, dict_checked, furigana, usually_kana, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'dictionary', ?, ?, (SELECT IFNULL(MAX(source_order), 0) + 1 FROM words), NULL, 'inbox', ?, ?, ?, ?, ?, ?)
-       RETURNING id`,
-    )
-    .bind(
-      chosen.kana,
-      chosen.kanji,
-      JSON.stringify(senseStrings(senses)),
-      core,
-      posLabel(senses[0]?.pos ?? []) || null,
-      list.name,
-      listId,
-      entry.seq,
-      DICT_CHOSEN,
-      info.furigana ? JSON.stringify(info.furigana) : null,
-      info.usuallyKana ? 1 : 0,
-      iso(now),
-      iso(now),
-    )
-    .first<{ id: number }>()
+  // The word and its place in the list, in one batch.
+  const [inserted] = await db
+    .batch<{ id: number }>([
+      db
+        .prepare(
+          `INSERT INTO words
+             (kana, kanji, senses, core_meaning, pos, source, source_list, list_id, source_order, renshuu_mastery, status,
+              dict_seq, dict_checked, furigana, usually_kana, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'dictionary', ?, ?, (SELECT IFNULL(MAX(source_order), 0) + 1 FROM words), NULL, 'inbox', ?, ?, ?, ?, ?, ?)
+           RETURNING id`,
+        )
+        .bind(
+          chosen.kana,
+          chosen.kanji,
+          JSON.stringify(senseStrings(senses)),
+          core,
+          posLabel(senses[0]?.pos ?? []) || null,
+          list.name,
+          listId,
+          entry.seq,
+          DICT_CHOSEN,
+          info.furigana ? JSON.stringify(info.furigana) : null,
+          info.usuallyKana ? 1 : 0,
+          iso(now),
+          iso(now),
+        ),
+      joinList(db, listId, chosen.kana, chosen.kanji, now),
+    ])
     .catch((e: unknown) => {
       if (isUniqueViolation(e)) throw new AppError(409, 'you already have this word');
       throw e;
     });
-  return getListWord(db, row!.id);
+  return getListWord(db, inserted.results[0].id);
+}
+
+/**
+ * Puts a word in a list, or takes it out (Mikita, 9 Dec: a word can be in
+ * several lists; its progress is the word's, whichever list shows it). A word
+ * stays in at least one list, and one on an unfinished page stays in that
+ * page's list. Taken out of the list that paces it, it's paced by another of
+ * its lists.
+ */
+export async function setWordList(db: D1Database, wordId: number, listId: number, member: boolean, now: Date): Promise<ListWord> {
+  const word = await getListWord(db, wordId);
+  const list = await getListRow(db, listId);
+  if (member === word.lists.includes(listId)) return word;
+  if (member) {
+    if (list.archived_at) throw new AppError(409, 'that list is archived; unarchive it first');
+    await db.batch([
+      db.prepare(`INSERT OR IGNORE INTO list_words (list_id, word_id, position, added_at) VALUES (?, ?, ${NEXT_POSITION}, ?)`).bind(listId, wordId, iso(now)),
+      // A word in no list yet (from before lists) is paced by this one.
+      db.prepare('UPDATE words SET list_id = ?, updated_at = ? WHERE id = ? AND list_id IS NULL').bind(listId, iso(now), wordId),
+      paceFromArchived(db, listId),
+    ]);
+    return getListWord(db, wordId);
+  }
+  if (word.fixedLists.includes(listId)) {
+    throw new AppError(
+      409,
+      word.lists.length === 1
+        ? `this word is only in ${list.name}; put it in another list first, or delete it`
+        : `this word is on page ${word.page?.number ?? '?'} from ${list.name}, which isn't finished; take it out after the page`,
+    );
+  }
+  // Guarded, as the other device may have changed it: a word put on a page
+  // from this list in between stays in it, and a word stays in one list.
+  const notOnItsPage = `NOT EXISTS (SELECT 1 FROM words WHERE id = ? AND status = 'on_page' AND list_id = ?)`;
+  const notItsLast = `(SELECT COUNT(*) FROM list_words WHERE word_id = ?) > 1`;
+  const results = await db.batch([
+    db.prepare(`DELETE FROM list_words WHERE list_id = ? AND word_id = ? AND ${notOnItsPage} AND ${notItsLast}`).bind(listId, wordId, wordId, listId, wordId),
+    db
+      .prepare(
+        `UPDATE words SET list_id = (SELECT list_id FROM list_words WHERE word_id = ?1 ORDER BY position LIMIT 1), updated_at = ?2
+         WHERE id = ?1 AND list_id = ?3 AND NOT EXISTS (SELECT 1 FROM list_words WHERE word_id = ?1 AND list_id = ?3)`,
+      )
+      .bind(wordId, iso(now), listId),
+  ]);
+  changedMeanwhile(results[0]);
+  return getListWord(db, wordId);
 }
 
 /** One of your words linked to a dictionary entry. */
@@ -664,7 +763,7 @@ export async function triageNext(
   limit: number,
   { listId = null, now = new Date() }: { listId?: number | null; now?: Date } = {},
 ): Promise<{ words: Word[]; remaining: number }> {
-  const where = `w.status = 'unverified' AND ${NOT_ARCHIVED}${listId === null ? '' : ' AND w.list_id = ?'}`;
+  const where = `w.status = 'unverified' AND ${NOT_ARCHIVED}${listId === null ? '' : ` AND ${IN_LIST}`}`;
   const params = listId === null ? [] : [listId];
   const rows = await db
     .prepare(
@@ -749,11 +848,17 @@ const MAX_MISSES = 99;
 const PICKABLE = `status IN (${PAGE_READY.map((s) => `'${s}'`).join(', ')})`;
 
 /**
- * SQL for a word that goes on a page: word ? (from list ?), or NULL if it
+ * SQL for a word that goes on a page: word ? (in list ?), or NULL if it
  * just became unpickable (checked, set aside or put on another page), which
  * fails the NOT NULL on page_words.word_id and rolls the whole batch back.
  */
-const PICKED_WORD = `(SELECT id FROM words WHERE id = ? AND list_id = ? AND ${PICKABLE})`;
+const PICKED_WORD = `(SELECT id FROM words w WHERE id = ? AND ${IN_LIST} AND ${PICKABLE})`;
+
+/** SQL: the next words waiting in list ?, in its order (bind the list, then how many). */
+const NEXT_WAITING = `SELECT w.id FROM words w JOIN list_words m ON m.word_id = w.id AND m.list_id = ? WHERE w.status = 'inbox' ORDER BY m.position LIMIT ?`;
+
+/** A word put on a page from list ? is paced by that list from now on. */
+const ON_PAGE_FROM = `status = 'on_page', list_id = ?`;
 
 /** A batch that put words on a page failed because one of them changed in between. */
 const wordsTakenMeanwhile = (e: unknown) =>
@@ -775,13 +880,17 @@ export async function createPage(db: D1Database, size: number, listId: number | 
   const lists = await listInfo(db, now);
   if (wordIds) {
     const placeholders = wordIds.map(() => '?').join(', ');
-    const picked = await db.prepare(`SELECT id, list_id, status FROM words WHERE id IN (${placeholders})`).bind(...wordIds).all<{ id: number; list_id: number; status: WordStatus }>();
+    const picked = await db
+      .prepare(`SELECT w.id, w.status, ${LIST_IDS()} AS list_ids FROM words w WHERE w.id IN (${placeholders})`)
+      .bind(...wordIds)
+      .all<{ id: number; status: WordStatus; list_ids: string | null }>();
     if (picked.results.length !== wordIds.length) throw new AppError(404, 'word not found');
-    const from = new Set(picked.results.map((w) => w.list_id));
-    if (from.size !== 1) throw new AppError(400, 'a page takes its words from one list');
-    const [only] = from;
-    if (listId !== null && listId !== only) throw new AppError(400, 'those words are in another list');
-    listId = only;
+    // The lists every picked word is in: the page comes from the one given, or the first open one of them.
+    const memberOf = picked.results.map((w) => listIds(w.list_ids));
+    const shared = memberOf[0].filter((id) => memberOf.every((m) => m.includes(id))).sort((a, b) => Number(lists.find((l) => l.id === a)?.archived) - Number(lists.find((l) => l.id === b)?.archived) || a - b);
+    if (listId !== null && !shared.includes(listId)) throw new AppError(400, shared.length ? 'those words are in another list' : 'a page takes its words from one list');
+    if (listId === null && shared.length === 0) throw new AppError(400, 'a page takes its words from one list');
+    listId ??= shared[0];
     if (picked.results.some((w) => !PAGE_READY.includes(w.status))) {
       throw new AppError(409, 'only words waiting or still to check can go on a new page');
     }
@@ -800,7 +909,7 @@ export async function createPage(db: D1Database, size: number, listId: number | 
     wordIds ??
     (
       await db
-        .prepare(`SELECT id FROM words WHERE status = 'inbox' AND list_id = ? ORDER BY source_order LIMIT ?`)
+        .prepare(NEXT_WAITING)
         .bind(listId, size)
         .all<{ id: number }>()
     ).results.map((w) => w.id);
@@ -815,7 +924,7 @@ export async function createPage(db: D1Database, size: number, listId: number | 
         .bind(listId, iso(now)),
       ...ids.flatMap((id, i) => [
         db.prepare(`INSERT INTO page_words (page_id, word_id, position) VALUES (${newPage}, ${PICKED_WORD}, ?)`).bind(id, listId, i),
-        db.prepare(`UPDATE words SET status = 'on_page', updated_at = ? WHERE id = ?`).bind(iso(now), id),
+        db.prepare(`UPDATE words SET ${ON_PAGE_FROM}, updated_at = ? WHERE id = ?`).bind(listId, iso(now), id),
       ]),
     ]);
   } catch (e) {
@@ -852,17 +961,17 @@ export async function changePageWord(db: D1Database, pageId: number, change: Pag
 
   let incoming: number | null = null;
   if (change.replacement === 'next') {
-    const next = await db
-      .prepare(`SELECT id FROM words WHERE status = 'inbox' AND list_id = ? ORDER BY source_order LIMIT 1`)
-      .bind(listId)
-      .first<{ id: number }>();
+    const next = await db.prepare(NEXT_WAITING).bind(listId, 1).first<{ id: number }>();
     if (!next) throw new AppError(409, `no other words from ${page.listName ?? 'this list'} are waiting`);
     incoming = next.id;
   } else if (change.replacement !== null) {
     if (!Number.isInteger(change.replacement)) throw new AppError(400, 'replacement must be a word id, "next" or null');
-    const word = await db.prepare('SELECT list_id, status FROM words WHERE id = ?').bind(change.replacement).first<{ list_id: number; status: WordStatus }>();
+    const word = await db
+      .prepare(`SELECT w.status, ${IN_LIST} AS in_list FROM words w WHERE w.id = ?`)
+      .bind(listId, change.replacement)
+      .first<{ status: WordStatus; in_list: number }>();
     if (!word) throw new AppError(404, 'word not found');
-    if (word.list_id !== listId) throw new AppError(400, `a page takes its words from one list: pick one from ${page.listName ?? 'its list'}`);
+    if (!word.in_list) throw new AppError(400, `a page takes its words from one list: pick one from ${page.listName ?? 'its list'}`);
     if (!PAGE_READY.includes(word.status)) throw new AppError(409, 'only a word waiting or still to check can go on the page');
     incoming = change.replacement;
   }
@@ -905,7 +1014,9 @@ export async function changePageWord(db: D1Database, pageId: number, change: Pag
   }
   if (incoming !== null) {
     stmts.push(
-      db.prepare(`UPDATE words SET status = 'on_page', updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM page_words WHERE word_id = ? AND page_id = ?)`).bind(iso(now), incoming, incoming, pageId),
+      db
+        .prepare(`UPDATE words SET ${ON_PAGE_FROM}, updated_at = ? WHERE id = ? AND EXISTS (SELECT 1 FROM page_words WHERE word_id = ? AND page_id = ?)`)
+        .bind(listId, iso(now), incoming, incoming, pageId),
     );
   }
   let results: D1Result[];
@@ -1372,7 +1483,7 @@ export interface ListSummary {
 async function listInfo(db: D1Database, now: Date) {
   const [lists, words, pages] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT * FROM lists ORDER BY id'),
-    db.prepare('SELECT list_id, status, COUNT(*) AS n FROM words GROUP BY list_id, status'),
+    db.prepare('SELECT m.list_id, w.status, COUNT(*) AS n FROM list_words m JOIN words w ON w.id = m.word_id GROUP BY m.list_id, w.status'),
     db
       .prepare('SELECT list_id, SUM(created_at >= ?) AS week, SUM(created_at >= ?) AS recent FROM pages GROUP BY list_id')
       .bind(iso(daysBefore(now, 7)), iso(daysBefore(now, RECENT_DAYS))),
@@ -1493,6 +1604,19 @@ export async function updateList(db: D1Database, id: number, changes: ListChange
     if (typeof changes.archived !== 'boolean') throw new AppError(400, 'archived must be true or false');
     set('archived_at', changes.archived ? (row.archived_at ?? iso(now)) : null);
   }
+  if (archiving && !row.archived_at) {
+    // Its words that are in an open list too are paced by that one from now on.
+    stmts.push(
+      db
+        .prepare(
+          `UPDATE words SET list_id = (SELECT m.list_id FROM list_words m JOIN lists l ON l.id = m.list_id
+             WHERE m.word_id = words.id AND m.list_id != ?1 AND l.archived_at IS NULL ORDER BY m.position LIMIT 1)
+           WHERE list_id = ?1 AND status != 'on_page'
+             AND EXISTS (SELECT 1 FROM list_words m JOIN lists l ON l.id = m.list_id WHERE m.word_id = words.id AND m.list_id != ?1 AND l.archived_at IS NULL)`,
+        )
+        .bind(id),
+    );
+  }
   if (changes.focusUntil !== undefined) {
     let until: string | null = null;
     if (changes.focusUntil !== null) {
@@ -1523,6 +1647,9 @@ export async function mergeList(db: D1Database, id: number, into: number, now: D
   await getListRow(db, id);
   await getListRow(db, into);
   await db.batch([
+    // A word in both keeps its place in the list it's merged into.
+    db.prepare('INSERT OR IGNORE INTO list_words (list_id, word_id, position, added_at) SELECT ?, word_id, position, added_at FROM list_words WHERE list_id = ?').bind(into, id),
+    db.prepare('DELETE FROM list_words WHERE list_id = ?').bind(id),
     db.prepare('UPDATE words SET list_id = ?, updated_at = ? WHERE list_id = ?').bind(into, iso(now), id),
     db.prepare('UPDATE pages SET list_id = ? WHERE list_id = ?').bind(into, id),
     db.prepare('UPDATE kanji_courses SET list_id = ? WHERE list_id = ?').bind(into, id),
@@ -1534,8 +1661,8 @@ export async function mergeList(db: D1Database, id: number, into: number, now: D
 export async function deleteList(db: D1Database, id: number): Promise<void> {
   await getListRow(db, id);
   const used = await db
-    .prepare('SELECT (SELECT COUNT(*) FROM words WHERE list_id = ?) + (SELECT COUNT(*) FROM pages WHERE list_id = ?) AS n')
-    .bind(id, id)
+    .prepare('SELECT (SELECT COUNT(*) FROM list_words WHERE list_id = ?) + (SELECT COUNT(*) FROM words WHERE list_id = ?) + (SELECT COUNT(*) FROM pages WHERE list_id = ?) AS n')
+    .bind(id, id, id)
     .first<{ n: number }>();
   if (used!.n > 0) throw new AppError(409, 'this list has words; merge it into another list or archive it instead');
   await db.batch([db.prepare('UPDATE kanji_courses SET list_id = NULL WHERE list_id = ?').bind(id), db.prepare('DELETE FROM lists WHERE id = ?').bind(id)]);
@@ -1830,7 +1957,7 @@ export async function kanjiTestWords(db: D1Database, listId: number | null, cour
       `SELECT w.*, (SELECT group_concat(lw.lesson_id) FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id
                     WHERE lw.word_id = w.id AND kl.course_id = ?2) AS lesson_ids
        FROM words w WHERE w.kanji IS NOT NULL AND w.kanji != '' AND w.status != 'ignored'
-       AND (w.list_id = ?1 OR EXISTS (SELECT 1 FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id WHERE lw.word_id = w.id AND kl.course_id = ?2))
+       AND (${inList('w.id', '?1')} OR EXISTS (SELECT 1 FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id WHERE lw.word_id = w.id AND kl.course_id = ?2))
        ORDER BY w.source_order`,
     )
     .bind(listId, courseId)

@@ -149,6 +149,7 @@ test('after a link the rest start unchecked, so a second tap links nothing', asy
   const two = await listId(request, 'Two');
   await page.goto('/#/kanji-courses');
   await page.getByTestId('kanji-course').click();
+  await expect(page).toHaveURL(/kanji-courses\/\d+/);
   const course = page.url().match(/kanji-courses\/(\d+)/)![1];
   await page.goto(`/#/kanji-courses/${course}/link?list=${two}`);
   const proposals = page.getByTestId('link-proposals').getByRole('listitem');

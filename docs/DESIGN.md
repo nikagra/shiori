@@ -68,11 +68,29 @@ moves on to all lists.
 
 ### Lists (`shared/lists.ts`, Lists screen)
 
-Every word belongs to one list, picked at import. The app starts with Manga,
-Books, School and Other; Lists adds, renames, merges, archives and deletes
+A word can be in several lists (Mikita, 9 Dec 2026: "Word progress is a
+property of a user and dictionary, not list"). It's one word with one
+status and one set of cards, whichever list shows it: learned once, it's
+learned in each. Importing a word you have into another list puts it there
+too (`list_words`, the import says how many joined); so does "Add to list"
+in the dictionary, and the word's lists can be ticked in its editor and
+under its dictionary entry (WordLists). A word stays in at least one list,
+and in the list of the unfinished page it's on (the server's `fixedLists`,
+which the checkboxes follow). An archived list takes no words, as before.
+
+The list that **paces** a word (`words.list_id`: its share of new review
+cards) is the first it came in with, then the list of each page it's put
+on (a swap or a deleted page doesn't change it back). A word paced by an
+archived list is paced by an open list it's in, once there is one, as an
+archived list gets no new cards. The check pass's priority and Home's
+leeches by list go by the pacing list too.
+
+The app starts with Manga, Books, School and Other; Lists adds, renames,
+merges (a word in both is in the merged list once), archives and deletes
 them (only a list with no words at all, set-aside ones included, can be
-deleted). Names are unique, ignoring the case of Latin letters.
-`words.source_list` keeps the name the word was imported under, as history.
+deleted). A word is checked while any of its lists is open. Names are
+unique, ignoring the case of Latin letters. `words.source_list` keeps the
+name the word was imported under, as history.
 
 Each list has its own pace:
 
@@ -82,11 +100,12 @@ Each list has its own pace:
 | Weekly target (optional, pages a week) | Until it's met (pages started in the last 7 days), "Pick for me" takes this list first |
 | Pause | No new pages from "Pick for me" and no new review cards. You can still start a page from it by hand |
 | Focus until a date | Before a test: "Pick for me" takes this list first, and its weight counts `FOCUS_BOOST` (3) times for new cards. One list at a time; it ends by itself after the date |
-| Archive | No new pages (not even by hand) and no new review cards. Hidden from import and the check pass, and its words to check or waiting leave the counts on Home. Its learned words still come up for review |
+| Archive | No new pages (not even by hand) and no new review cards. Hidden from import and the check pass, and its words to check or waiting leave the counts on Home (unless they're in an open list too). Its learned words still come up for review |
 
 - **One list per page**, so the word group stays a clean memory anchor
-  (a learned word moved to another list later leaves its page as it was). "New
-  page" asks which list. "Pick for me" (`pickList`) takes a focused list
+  (a learned word put in other lists later leaves its page as it was). A
+  word in several lists goes on the first page any of them makes, in the
+  order it joined each list. "New page" asks which list. "Pick for me" (`pickList`) takes a focused list
   first, then the list furthest behind its weekly target, then the list with
   the fewest pages in the last 28 days for its weight.
 - **New review cards** (`shareNewCards`): today's `TYPING_CARDS_PER_DAY`
@@ -111,16 +130,17 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
 - **Filters** by state: to check, waiting, on a page, learned, set aside.
 - **Edit** the kanji, kana (romaji turns into kana) and core meaning. The
   imported senses stay. Kanji and kana must stay unique across all lists.
-- **Move** to another list, **set aside** (out of the check pass, pages and
+- **Lists** it's in, to tick (moving is putting it in one and taking it out
+  of the other), **set aside** (out of the check pass, pages and
   review; cards and history kept), **bring back** (to review if it has
   cards, otherwise to the check pass) and **delete** (with its cards,
   reviews and furigana peeks; a learned page keeps its other words).
 - **Check again** undoes a check pass answer: its cards and the check's log
   row go, and the word is unchecked. Only while it has no page and no real
   reviews; after that, Again in review is the honest way back.
-- A word on an unfinished page can only be edited, so the page keeps its
-  words and its one list. A learned word can move: its learned page stays
-  in its old list, as history.
+- A word on an unfinished page can only be edited and put in or taken out
+  of its other lists, so the page keeps its words and its list. Deleting a word in several lists
+  deletes it from all of them (the confirm says so).
 
 ### Dictionary (`shared/dictionary.ts`, `shared/deinflect.ts`, `worker/dict.ts`, Dictionary, DictSearch, AddToList)
 
@@ -528,7 +548,7 @@ touching misses, grades or the schedule.
   review says so, Home lists leeches by list, and each list has a "Leeches
   only" filter (`#/lists/<id>/leeches`). From the word's editor:
   - **Put it on a fresh page** (`relearn`): the word waits again, first in
-    its list, and leaves its old page. When the new page graduates its two
+    each of its lists, and leaves its old page. When the new page graduates its two
     cards start afresh (same card ids, so the review history stays).
   - **Show it a new way**: saving a changed spelling or meaning, or a new
     memory hook, lets it back into review (`updateWord`). Saving it
@@ -747,12 +767,16 @@ again (its deletes come first), or rewind with Time Travel.
 - `lists`: name, `weight`, `pages_per_week`, `paused`, `focus_until`,
   `archived_at`.
 - `words`: kana, kanji, `senses` (JSON), `core_meaning`, pos, source,
-  `source_list` (the import label), `list_id`, `source_order`,
+  `source_list` (the import label), `list_id` (the list that paces it),
+  `source_order`,
   `renshuu_mastery`, `status` (`unverified` → `inbox` → `on_page` →
   `graduated`, or `ignored`), and from the dictionary `dict_seq`,
   `dict_checked` (how many dictionary chunks were loaded when it was looked
   up), `furigana` and `usually_kana`. `source` is `renshuu` or `dictionary`.
 - `words` also keeps `leech_at` and `hook`, and `cards` keeps `lapse_base` (Leeches above).
+- `list_words` (migration `0011_list_words`): every list a word is in, with
+  its `position` there (one counter across lists; relearning a word puts it
+  first in each).
 - `pages` and `page_words`: page number, stage, `list_id`, each word's
   fixed position, and its drill misses per step and direction (migration
   `0005_drill_misses`).

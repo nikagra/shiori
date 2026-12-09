@@ -119,7 +119,7 @@ describe('lists in the database', () => {
   /** Imports words into a list and sends them to the inbox, or to review when known. */
   async function addWords(listId: number, from: number, count: number, result: 'known' | 'unknown' = 'unknown') {
     await repo.importWords(db, words.slice(from, from + count), listId, now);
-    for (const w of (await db.prepare(`SELECT id FROM words WHERE list_id = ? AND status = 'unverified'`).bind(listId).all<{ id: number }>()).results) {
+    for (const w of (await db.prepare(`SELECT w.id FROM words w WHERE ${repo.inList()} AND w.status = 'unverified'`).bind(listId).all<{ id: number }>()).results) {
       await repo.triageAnswer(db, w.id, result, now);
     }
   }
@@ -260,9 +260,49 @@ describe('lists in the database', () => {
     await expect(repo.mergeList(db, BOOKS, MANGA, now)).rejects.toThrow('list not found');
   });
 
+  it('a word in several lists: counted in each, on the next page of either, merged once', async () => {
+    await addWords(MANGA, 0, 3);
+    // Books takes Manga's last word, then two of its own: it comes first there, as it joined first.
+    const shared = (await repo.listWords(db, MANGA))[2];
+    await repo.setWordList(db, shared.id, BOOKS, true, now);
+    await addWords(BOOKS, 3, 2);
+    expect((await repo.listWords(db, BOOKS)).map((w) => w.id)[0]).toBe(shared.id);
+    expect((await byName('Manga')).counts.inbox).toBe(3);
+    expect((await byName('Books')).counts.inbox).toBe(3);
+    // A page from Books takes it first; it's on that page in Manga's view too, and Books paces it.
+    const page = await repo.createPage(db, 1, BOOKS, now);
+    expect(page.words.map((w) => w.id)).toEqual([shared.id]);
+    expect(await repo.getListWord(db, shared.id)).toMatchObject({ status: 'on_page', listId: BOOKS });
+    expect((await byName('Manga')).counts).toMatchObject({ inbox: 2, onPage: 1 });
+    // Picked words in several lists: the page comes from an open list they share.
+    const [x] = (await repo.listWords(db, BOOKS)).filter((w) => w.status === 'inbox');
+    await repo.setWordList(db, x.id, MANGA, true, now);
+    await repo.updateList(db, MANGA, { archived: true }, now);
+    expect((await repo.createPage(db, 1, null, now, [x.id])).listId).toBe(BOOKS);
+    await repo.updateList(db, MANGA, { archived: false }, now);
+    // Merged, it's in Manga once.
+    await repo.mergeList(db, BOOKS, MANGA, now);
+    const manga = await repo.listWords(db, MANGA);
+    expect(manga.filter((w) => w.id === shared.id)).toHaveLength(1);
+    expect(manga).toHaveLength(5);
+    expect(manga.filter((w) => w.id === x.id)).toHaveLength(1);
+    expect(await repo.getListWord(db, shared.id)).toMatchObject({ lists: [MANGA], listId: MANGA });
+  });
+
+  it('checks a word while any of its lists is open', async () => {
+    await repo.importWords(db, words.slice(0, 2), SCHOOL, now);
+    await repo.importWords(db, words.slice(0, 1), BOOKS, now);
+    await repo.updateList(db, SCHOOL, { archived: true }, now);
+    expect((await repo.triageNext(db, 50)).remaining).toBe(1);
+    expect((await repo.triageNext(db, 50, { listId: BOOKS })).remaining).toBe(1);
+  });
+
   it('deletes only a list with no words', async () => {
     await addWords(MANGA, 0, 2);
     await expect(repo.deleteList(db, MANGA)).rejects.toThrow('merge it into another list or archive it');
+    // Nor one whose words are all in other lists too.
+    await repo.importWords(db, words.slice(0, 1), SCHOOL, now);
+    await expect(repo.deleteList(db, SCHOOL)).rejects.toThrow('this list has words');
     await repo.deleteList(db, BOOKS);
     expect((await lists()).map((l) => l.name)).toEqual(['Manga', 'School', 'Other']);
   });
