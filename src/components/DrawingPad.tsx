@@ -14,11 +14,25 @@ type Strokes = Point[][];
 /** Line width as a share of the square's side. */
 const LINE = 0.04;
 
-function draw(canvas: HTMLCanvasElement, strokes: Strokes) {
+/** How strong a kanji to trace over shows. */
+const GHOST = 0.16;
+
+function draw(canvas: HTMLCanvasElement, strokes: Strokes, ghost?: string) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const side = canvas.width;
   ctx.clearRect(0, 0, side, side);
+  if (ghost) {
+    const style = getComputedStyle(canvas);
+    ctx.save();
+    ctx.globalAlpha = GHOST;
+    ctx.fillStyle = style.color;
+    ctx.font = `${Math.round(side * 0.82)}px ${style.getPropertyValue('--font-jp') || 'serif'}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ghost, side / 2, side / 2 + side * 0.03);
+    ctx.restore();
+  }
   ctx.strokeStyle = getComputedStyle(canvas).color;
   ctx.lineWidth = side * LINE;
   ctx.lineCap = 'round';
@@ -49,7 +63,7 @@ function strokeEnded() {
   if (strokesDrawn === 0) document.documentElement.classList.remove('drawing');
 }
 
-function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: Strokes) => void; label: string }) {
+function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChange: (s: Strokes) => void; label: string; ghost?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<Point[] | null>(null);
 
@@ -60,13 +74,13 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
     const size = () => {
       const px = Math.round(c.clientWidth * (window.devicePixelRatio || 1));
       if (px > 0 && c.width !== px) c.width = c.height = px;
-      draw(c, strokes);
+      draw(c, strokes, ghost);
     };
     size();
     const observer = new ResizeObserver(size);
     observer.observe(c);
     return () => observer.disconnect();
-  }, [strokes]);
+  }, [strokes, ghost]);
 
   const point = (e: PointerEvent<HTMLCanvasElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -96,12 +110,12 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
         if (!current.current) strokeStarted();
         e.currentTarget.setPointerCapture(e.pointerId);
         current.current = [point(e)];
-        draw(e.currentTarget, [...strokes, current.current]);
+        draw(e.currentTarget, [...strokes, current.current], ghost);
       }}
       onPointerMove={(e) => {
         if (!current.current) return;
         current.current.push(point(e));
-        draw(e.currentTarget, [...strokes, current.current]);
+        draw(e.currentTarget, [...strokes, current.current], ghost);
       }}
       onPointerUp={() => {
         if (current.current) onChange([...strokes, current.current]);
@@ -109,13 +123,14 @@ function Square({ strokes, onChange, label }: { strokes: Strokes; onChange: (s: 
       }}
       onPointerCancel={() => {
         end();
-        if (canvas.current) draw(canvas.current, strokes);
+        if (canvas.current) draw(canvas.current, strokes, ghost);
       }}
     />
   );
 }
 
-export function DrawingPad({ count }: { count: number }) {
+/** `ghost`: a kanji per square shown faintly, to trace over (a batch introduction). */
+export function DrawingPad({ count, ghost }: { count: number; ghost?: readonly string[] }) {
   const empty = () => Array.from({ length: count }, (): Strokes => []);
   const [squares, setSquares] = useState<Strokes[]>(empty);
   // Undo takes back the last stroke drawn, in whichever square.
@@ -135,7 +150,8 @@ export function DrawingPad({ count }: { count: number }) {
           <Square
             key={i}
             strokes={strokes}
-            label={`Square ${i + 1} of ${count}: ${strokes.length} strokes`}
+            ghost={ghost?.[i]}
+            label={`Square ${i + 1} of ${count}${ghost?.[i] ? `, tracing ${ghost[i]}` : ''}: ${strokes.length} strokes`}
             onChange={(s) => {
               setSquares(squares.map((x, j) => (j === i ? s : x)));
               setOrder([...order, i]);

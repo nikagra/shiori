@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonDetail } from '../api';
 import { rememberKanji, kanjiMeanings, useKanji } from '../components/KanjiStrip';
 import { Notice, plural } from '../components/ui';
-import { courseHref, hashFor, kanjiHref, wordHref } from '../nav';
+import { batchHref, courseHref, hashFor, kanjiHref, wordHref } from '../nav';
 import { batches, kanjiToAttach, lessonHeading, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
 import { kanjiQuery } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -19,6 +19,8 @@ export function KanjiLesson({ id }: { id: number }) {
   const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Moving, taking out and adding kanji show only while editing, so learning the batches comes first.
+  const [editing, setEditing] = useState(false);
   const load = () => api.kanjiLesson(id).then(setLesson, (e: Error) => setError(e.message));
   useEffect(() => {
     load();
@@ -54,7 +56,12 @@ export function KanjiLesson({ id }: { id: number }) {
       {error && <Notice kind="error">{error}</Notice>}
 
       <section className="stack stack--tight" aria-label="Kanji">
-        <h2>{plural(kanji.length, 'kanji', 'kanji')}</h2>
+        <div className="row row--between">
+          <h2>{plural(kanji.length, 'kanji', 'kanji')}</h2>
+          <button type="button" className="link-button" aria-pressed={editing || kanji.length === 0} onClick={() => setEditing(!editing)} hidden={kanji.length === 0}>
+            {editing ? 'Done' : 'Edit kanji'}
+          </button>
+        </div>
         {kanji.length === 0 ? (
           <p className="muted small">No kanji yet. Add them below.</p>
         ) : (
@@ -63,6 +70,9 @@ export function KanjiLesson({ id }: { id: number }) {
             {batches(kanji).map((batch, b) => (
               <LessonBatch
                 key={b}
+                href={batchHref(id, b + 1)}
+                introduced={batch.every((k) => lesson.introducedKanji.includes(k))}
+                editing={editing}
                 number={b + 1}
                 batch={batch}
                 busy={busy}
@@ -78,7 +88,23 @@ export function KanjiLesson({ id }: { id: number }) {
             ))}
           </>
         )}
-        <AddKanji have={kanji} busy={busy} add={(more) => setKanji([...kanji, ...more])} />
+        {kanji.length > 0 && (
+          <div className="row row--between">
+            <span className="small muted" data-testid="lesson-introduced">
+              {[...lesson.introducedKanji].length} of {plural(kanji.length, 'kanji', 'kanji')} introduced
+            </span>
+            {[...lesson.introducedKanji].length < kanji.length ? (
+              <button type="button" className="button button--small" disabled={busy} onClick={() => run(() => api.setKanjiIntroduced(kanji, true))}>
+                I know these
+              </button>
+            ) : (
+              <button type="button" className="button button--small" disabled={busy} onClick={() => run(() => api.setKanjiIntroduced(kanji, false))}>
+                Introduce them again
+              </button>
+            )}
+          </div>
+        )}
+        {(editing || kanji.length === 0) && <AddKanji have={kanji} busy={busy} add={(more) => setKanji([...kanji, ...more])} />}
       </section>
 
       <section className="stack stack--tight" aria-label="Words">
@@ -124,7 +150,7 @@ export function KanjiLesson({ id }: { id: number }) {
             Link words from a list
           </a>
         </div>
-        <p className="muted small">One word at a time: open it in its list and pick its Kanji lesson.</p>
+        <p className="muted small">One word at a time: open it in its list and tick its kanji lessons. A word can be in several lessons.</p>
       </section>
 
       <details className="more">
@@ -152,6 +178,9 @@ export function KanjiLesson({ id }: { id: number }) {
 /** One batch of a lesson's kanji: each with its meanings, moved up or down, or taken out. */
 function LessonBatch({
   number,
+  href,
+  introduced,
+  editing,
   batch,
   first,
   last,
@@ -160,6 +189,10 @@ function LessonBatch({
   remove,
 }: {
   number: number;
+  /** The batch's introduction and check. */
+  href: string;
+  introduced: boolean;
+  editing: boolean;
   batch: string[];
   first: number;
   last: number;
@@ -170,7 +203,15 @@ function LessonBatch({
   const entries = useKanji(batch.join(''));
   return (
     <div className="kanji-lesson" data-testid="lesson-batch">
-      <span className="kanji-lesson__name">Batch {number}</span>
+      <div className="row row--between">
+        <span className="kanji-lesson__name">
+          Batch {number}
+          {introduced && <span className="badge badge--state-graduated">Introduced</span>}
+        </span>
+        <a className={`button button--small${introduced ? '' : ' button--primary'}`} href={href}>
+          {introduced ? 'Go through again' : 'Learn'}
+        </a>
+      </div>
       <ul className="plain-list">
         {entries.map(({ literal, entry }, i) => {
           const at = first + i;
@@ -180,7 +221,7 @@ function LessonBatch({
                 {literal}
               </a>
               <span className="lesson-kanji__meaning small">{entry ? kanjiMeanings(entry) : ''}</span>
-              <span className="row">
+              <span className="row" hidden={!editing}>
                 <button type="button" className="icon-button" aria-label={`Move ${literal} earlier`} disabled={busy || at === 0} onClick={() => move(at, -1)}>
                   ↑
                 </button>

@@ -16,7 +16,7 @@ import { useFurigana } from '../furigana';
 // ones with their lesson (Mikita, 3 Dec: a word's other kanji are often on
 // the test too), without links: leaving would end the practice.
 
-/** Where a test kanji is: its lesson ("L2"), and whether it's for later. */
+/** Where a test kanji is, as its note after an answer says it ("Test L2"), and whether it's for later. */
 export type TestKanjiPlace = ReadonlyMap<string, { lesson: string; later: boolean }>;
 
 export function KanjiQuestion({ question, test, onAnswer }: { question: Question; test: TestKanjiPlace; onAnswer: (right: boolean) => void }) {
@@ -48,7 +48,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   // Every kanji in the word, not only the ones asked about (set apart): the others are anchors, and often on the test too.
   const strip = (text: string, label = 'Kanji in the answer', extra: Record<string, string> = {}) => {
     const notes: Record<string, string> = {};
-    for (const [literal, place] of test) notes[literal] = `Test ${place.lesson}${place.later ? ', later' : ''}`;
+    for (const [literal, place] of test) notes[literal] = `${place.lesson}${place.later ? ', later' : ''}`;
     return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
   };
   const kanjiAfter = (result || shown) && strip(question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji);

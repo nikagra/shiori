@@ -1,0 +1,53 @@
+import { batches, lessonName, usedReadings, type BatchData } from '../shared/kanjiCourse';
+import { N4_KANJI, N5_KANJI } from '../shared/furigana';
+import { similarKanji, wordsForLessons } from '../shared/kanjiTest';
+import * as db from './db';
+import { getLesson, listCourses } from './kanjiCourses';
+import { kanjiEntries } from './dict';
+
+// One batch of a lesson to learn (phase 2 of the kanji learning path,
+// Mikita, 8 Dec): its kanji with their entries, hooks and the readings the
+// lesson's words use, and those words for the check.
+
+export async function batchData(study: D1Database, dict: D1Database, lessonId: number, number: number): Promise<BatchData> {
+  const lesson = await getLesson(study, lessonId);
+  const cut = batches([...lesson.kanji]);
+  const batch = cut[number - 1];
+  if (!batch) throw new db.AppError(404, 'the lesson has no such batch');
+  const course = (await listCourses(study)).find((c) => c.id === lesson.courseId)!;
+  const courseKanji = course.lessons.flatMap((l) => [...l.kanji].map((k) => [k, lessonName(l.label)] as const));
+  const pool = [...new Set([...courseKanji.map(([k]) => k), ...N5_KANJI, ...N4_KANJI])];
+  const [entries, hooks, introduced, listWords] = await Promise.all([
+    kanjiEntries(dict, pool),
+    Promise.all(batch.map((k) => db.kanjiHook(study, k))),
+    db.introducedKanji(study, batch),
+    db.kanjiTestWords(study, lesson.listId, lesson.courseId),
+  ]);
+  const byLiteral = new Map(entries.map((e) => [e.literal, e]));
+  // The lesson's linked words, and the list's words linked to no lesson of the course; each written with a kanji of the batch.
+  const words = wordsForLessons(
+    listWords.map((w) => ({ id: w.id, kanji: w.kanji!, kana: w.kana, coreMeaning: w.coreMeaning, furigana: w.furigana, lessons: w.lessons })),
+    new Set([lessonId]),
+  ).filter((w) => batch.some((k) => w.kanji.includes(k)));
+  return {
+    lesson: { id: lessonId, courseId: lesson.courseId, courseName: lesson.courseName, label: lesson.label, title: lesson.title, listId: lesson.listId },
+    number,
+    batches: cut.length,
+    kanji: batch.map((literal, i) => {
+      const entry = byLiteral.get(literal) ?? null;
+      return {
+        literal,
+        lesson: lessonId,
+        meanings: entry?.meanings.slice(0, 4) ?? [],
+        readings: entry ? [...entry.on, ...entry.kun] : [],
+        similar: entry ? similarKanji(entry, entries) : [],
+        entry,
+        hook: hooks[i],
+        introduced: introduced.has(literal),
+        used: entry ? usedReadings(entry, words) : [],
+      };
+    }),
+    words,
+    course: Object.fromEntries(courseKanji),
+  };
+}

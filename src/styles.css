@@ -1621,3 +1621,12 @@ html.drawing * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* A batch introduction: the readings the lesson's words use stand out. */
+.kanji-facts__reading--used {
+  font-weight: 700;
+}
+
+.kanji-facts__reading--other {
+  opacity: 0.55;
+}

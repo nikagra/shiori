@@ -36,11 +36,18 @@ export async function listCourses(db: D1Database): Promise<CourseSummary[]> {
   const [courses, lessons, kanji, words] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT c.id, c.name, c.list_id, l.name AS list_name FROM kanji_courses c LEFT JOIN lists l ON l.id = c.list_id ORDER BY c.position, c.id'),
     db.prepare('SELECT id, course_id, label, title, group_label FROM kanji_lessons ORDER BY position, id'),
-    db.prepare('SELECT lesson_id, literal FROM kanji_lesson_kanji ORDER BY lesson_id, position'),
+    db.prepare(
+      `SELECT lk.lesson_id, lk.literal, k.introduced_at IS NOT NULL AS introduced
+       FROM kanji_lesson_kanji lk LEFT JOIN kanji k ON k.literal = lk.literal ORDER BY lk.lesson_id, lk.position`,
+    ),
     db.prepare('SELECT lesson_id, COUNT(*) AS n FROM kanji_lesson_words GROUP BY lesson_id'),
   ]);
   const kanjiOf = new Map<number, string>();
-  for (const r of kanji.results as { lesson_id: number; literal: string }[]) kanjiOf.set(r.lesson_id, (kanjiOf.get(r.lesson_id) ?? '') + r.literal);
+  const introducedOf = new Map<number, number>();
+  for (const r of kanji.results as { lesson_id: number; literal: string; introduced: number }[]) {
+    kanjiOf.set(r.lesson_id, (kanjiOf.get(r.lesson_id) ?? '') + r.literal);
+    introducedOf.set(r.lesson_id, (introducedOf.get(r.lesson_id) ?? 0) + r.introduced);
+  }
   const wordsOf = new Map((words.results as { lesson_id: number; n: number }[]).map((r) => [r.lesson_id, r.n]));
   const lessonRows = lessons.results as { id: number; course_id: number; label: string; title: string; group_label: string | null }[];
   return (courses.results as { id: number; name: string; list_id: number | null; list_name: string | null }[]).map((c) => ({
@@ -50,7 +57,17 @@ export async function listCourses(db: D1Database): Promise<CourseSummary[]> {
     listName: c.list_name,
     lessons: lessonRows
       .filter((l) => l.course_id === c.id)
-      .map((l): LessonSummary => ({ id: l.id, label: l.label, title: l.title, group: l.group_label, kanji: kanjiOf.get(l.id) ?? '', words: wordsOf.get(l.id) ?? 0 })),
+      .map(
+        (l): LessonSummary => ({
+          id: l.id,
+          label: l.label,
+          title: l.title,
+          group: l.group_label,
+          kanji: kanjiOf.get(l.id) ?? '',
+          words: wordsOf.get(l.id) ?? 0,
+          introduced: introducedOf.get(l.id) ?? 0,
+        }),
+      ),
   }));
 }
 
@@ -219,12 +236,16 @@ export interface LessonDetail extends LessonSummary {
   listName: string | null;
   /** Its words, learned first, then on a page, waiting, to check, set aside. */
   wordList: KanjiWord[];
+  /** Its kanji that are introduced, in lesson order. */
+  introducedKanji: string;
 }
 
 export async function getLesson(db: D1Database, id: number): Promise<LessonDetail> {
   const lesson = await lessonRow(db, id);
   const [kanji, words, course] = await db.batch<Record<string, unknown>>([
-    db.prepare('SELECT literal FROM kanji_lesson_kanji WHERE lesson_id = ? ORDER BY position').bind(id),
+    db
+      .prepare('SELECT lk.literal, k.introduced_at IS NOT NULL AS introduced FROM kanji_lesson_kanji lk LEFT JOIN kanji k ON k.literal = lk.literal WHERE lk.lesson_id = ? ORDER BY lk.position')
+      .bind(id),
     db
       .prepare(
         `SELECT w.*, l.name AS list_name FROM kanji_lesson_words lw JOIN words w ON w.id = lw.word_id LEFT JOIN lists l ON l.id = w.list_id
@@ -236,13 +257,16 @@ export async function getLesson(db: D1Database, id: number): Promise<LessonDetai
   ]);
   const wordList = (words.results as unknown as (WordRow & { list_name: string | null })[]).map((r) => ({ ...toWord(r), listName: r.list_name }));
   const c = course.results[0] as { list_id: number | null; list_name: string | null };
+  const kanjiRows = kanji.results as { literal: string; introduced: number }[];
   return {
     id,
     label: lesson.label,
     title: lesson.title,
     group: lesson.group_label,
-    kanji: (kanji.results as { literal: string }[]).map((r) => r.literal).join(''),
+    kanji: kanjiRows.map((r) => r.literal).join(''),
     words: wordList.length,
+    introduced: kanjiRows.filter((r) => r.introduced).length,
+    introducedKanji: kanjiRows.filter((r) => r.introduced).map((r) => r.literal).join(''),
     courseId: lesson.course_id,
     courseName: lesson.course_name,
     listId: c.list_id,
@@ -289,28 +313,23 @@ export async function wordLessons(db: D1Database, wordId: number): Promise<{ lin
 }
 
 /**
- * Puts a word in one lesson of a course, or in none (lessonId null). Its
- * lessons in other courses stay as they are.
+ * Links a word to a lesson, or takes it out (Mikita, 9 Dec: a word stays in
+ * every lesson you link it to, as a class lists it in the lesson that taught
+ * it). Only a lesson whose kanji it's written with takes it.
  */
 export async function setWordLesson(db: D1Database, wordId: number, body: unknown, now: Date): Promise<{ linked: LessonRef[]; options: LessonRef[] }> {
-  const { courseId, lessonId } = fields<{ courseId: number; lessonId: number }>(body);
-  if (!Number.isInteger(courseId)) throw new AppError(400, 'courseId must be a course id');
-  if (lessonId !== null && !Number.isInteger(lessonId)) throw new AppError(400, 'lessonId must be a lesson id or null');
-  const { options } = await wordLessons(db, wordId);
-  if (lessonId !== null && !options.some((o) => o.id === lessonId && o.courseId === courseId)) {
-    throw new AppError(400, "a word goes only in a lesson of the course whose kanji it's written with");
-  }
-  await db.batch([
-    db.prepare('DELETE FROM kanji_lesson_words WHERE word_id = ? AND lesson_id IN (SELECT id FROM kanji_lessons WHERE course_id = ?)').bind(wordId, courseId),
-    ...(lessonId === null ? [] : [db.prepare('INSERT INTO kanji_lesson_words (lesson_id, word_id, created_at) VALUES (?, ?, ?)').bind(lessonId, wordId, iso(now))]),
-  ]);
+  const { lessonId, linked } = fields<{ lessonId: number; linked: boolean }>(body);
+  if (!Number.isInteger(lessonId)) throw new AppError(400, 'lessonId must be a lesson id');
+  if (typeof linked !== 'boolean') throw new AppError(400, 'linked must be true or false');
+  if (linked) {
+    const { options } = await wordLessons(db, wordId);
+    if (!options.some((o) => o.id === lessonId)) throw new AppError(400, "a word goes only in a lesson whose kanji it's written with");
+    await linkWords(db, [{ lessonId, wordId }], now);
+  } else await unlinkWord(db, lessonId as number, wordId);
   return wordLessons(db, wordId);
 }
 
-/**
- * Links words to lessons, as checked in a proposal or added on a lesson. A
- * word already in another lesson of the same course moves to this one.
- */
+/** Links words to lessons, as checked in a proposal or imported into a lesson. Links a word already has stay. */
 export async function linkWords(db: D1Database, links: unknown, now: Date): Promise<{ linked: number }> {
   if (!Array.isArray(links) || links.length > MAX_LINKS) throw new AppError(400, `links must list at most ${MAX_LINKS} links`);
   const clean = links.map((l: { lessonId?: unknown; wordId?: unknown }) => {
@@ -318,22 +337,16 @@ export async function linkWords(db: D1Database, links: unknown, now: Date): Prom
     return { lessonId: l.lessonId as number, wordId: l.wordId as number };
   });
   if (!clean.length) return { linked: 0 };
-  const stmts = clean.flatMap(({ lessonId, wordId }) => [
-    db
-      .prepare(
-        `DELETE FROM kanji_lesson_words WHERE word_id = ? AND lesson_id != ?
-         AND lesson_id IN (SELECT id FROM kanji_lessons WHERE course_id = (SELECT course_id FROM kanji_lessons WHERE id = ?))`,
-      )
-      .bind(wordId, lessonId, lessonId),
+  const stmts = clean.map(({ lessonId, wordId }) =>
     db
       .prepare(
         `INSERT OR IGNORE INTO kanji_lesson_words (lesson_id, word_id, created_at)
          SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM kanji_lessons WHERE id = ?) AND EXISTS (SELECT 1 FROM words WHERE id = ?)`,
       )
       .bind(lessonId, wordId, iso(now), lessonId, wordId),
-  ]);
+  );
   const results = await db.batch(stmts);
-  return { linked: results.filter((_, i) => i % 2 === 1).reduce((n, r) => n + (r.meta.changes ?? 0), 0) };
+  return { linked: results.reduce((n, r) => n + (r.meta.changes ?? 0), 0) };
 }
 
 export async function unlinkWord(db: D1Database, lessonId: number, wordId: number): Promise<void> {
@@ -381,8 +394,7 @@ export async function lessonProposals(db: D1Database, listId: number, courseId: 
  * After an import into a lesson (Mikita: one Renshuu list per lesson): links
  * the imported words, new or already yours, to the lesson. Words written with
  * none of the lesson's kanji are left out and named, so stray entries don't
- * land in a lesson (a word of another lesson goes there, through its editor
- * or Link words to lessons).
+ * land in a lesson.
  */
 export async function linkImported(db: D1Database, lessonId: number, words: readonly { kana: string; kanji: string | null }[], now: Date): Promise<{ linked: number; skipped: string[] }> {
   await lessonRow(db, lessonId);

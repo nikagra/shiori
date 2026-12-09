@@ -1,4 +1,8 @@
+import { toHiragana } from 'wanakana';
 import { kanjiCharacters } from './furigana';
+import { readingsIn, type KanjiEntry } from './kanjiEntry';
+import { testQuestions, type Question, type QuestionKind, type TestKanji, type TestWord } from './kanjiTest';
+import { shuffle, type Random } from './pageSession';
 
 // Kanji courses (Mikita, 8 Dec 2026): a course is a class's or a book's kanji
 // (Sakura N4, N3 Somatome), in lessons. A lesson holds its kanji in order and
@@ -31,6 +35,8 @@ export interface LessonSummary {
   /** Its kanji in order, as one string. */
   kanji: string;
   words: number;
+  /** How many of its kanji are introduced (phase 2). */
+  introduced: number;
 }
 
 export interface CourseSummary {
@@ -92,3 +98,71 @@ export function lessonsUsing<L extends { id: number; kanji: string }>(written: s
 
 /** The kanji in some text, each once, in order: what a lesson is given to attach. */
 export const kanjiToAttach = (text: string) => [...new Set(kanjiCharacters(text))];
+
+// ---------------------------------------------------------------- batches (phase 2)
+
+/** A batch's kanji, as its introduction and check show it. */
+export interface BatchKanji extends TestKanji {
+  /** The dictionary's entry, or null while the kanji aren't loaded. */
+  entry: KanjiEntry | null;
+  hook: string | null;
+  introduced: boolean;
+  /** The readings (as KANJIDIC writes them) the lesson's words use. */
+  used: string[];
+}
+
+/** GET /api/kanji-lessons/:id/batches/:n: one batch to learn. */
+export interface BatchData {
+  lesson: LessonRef & { listId: number | null };
+  /** 1-based. */
+  number: number;
+  /** How many batches the lesson has. */
+  batches: number;
+  kanji: BatchKanji[];
+  /** The lesson's words written with the batch's kanji: its linked words, and the course list's words not linked to another lesson. */
+  words: TestWord[];
+  /** Every kanji of the course with its lesson ("L2"), for the check's kanji to write. */
+  course: Record<string, string>;
+}
+
+/**
+ * The readings of a kanji (KANJIDIC's: コウ, かま.える) that these words
+ * use: by the word's per-kanji furigana when it has them (屋 in 本屋 is や),
+ * else when the reading shows in the word's kana.
+ */
+export function usedReadings(k: Pick<KanjiEntry, 'literal' | 'on' | 'kun'>, words: readonly Pick<TestWord, 'kanji' | 'kana' | 'furigana'>[]): string[] {
+  const stem = (r: string) => toHiragana(r.replace(/-/g, '').split('.')[0]);
+  const all = [...k.on, ...k.kun];
+  const used = new Set<string>();
+  for (const w of words) {
+    if (!w.kanji.includes(k.literal)) continue;
+    const ruby = w.furigana?.find(([text]) => text === k.literal)?.[1];
+    if (ruby !== undefined) {
+      const read = toHiragana(ruby);
+      // A sound change at the join (学校: がっ for がく, 本屋: ぽん) still counts: the reading's start matches.
+      for (const r of all) if (stem(r) === read || (stem(r).length > 1 && read.length > 1 && stem(r).slice(0, -1) === read.slice(0, -1))) used.add(r);
+    } else {
+      for (const r of readingsIn(k, w.kana)) if (r.used) used.add(r.reading);
+    }
+  }
+  return all.filter((r) => used.has(r));
+}
+
+/** The check asks about at most this many words per kanji. */
+export const CHECK_WORDS_PER_KANJI = 2;
+
+/**
+ * The check after a batch's introduction: for each kanji up to two of its
+ * words, each asked to read, to write and among look-alikes; and the meaning
+ * of each kanji no word asks about. Shuffled.
+ */
+export function checkQuestions(words: readonly TestWord[], kanji: readonly TestKanji[], random: Random): Question[] {
+  const picked: TestWord[] = [];
+  for (const k of kanji) {
+    for (const w of words.filter((w) => w.kanji.includes(k.literal) && !picked.includes(w)).slice(0, CHECK_WORDS_PER_KANJI)) picked.push(w);
+  }
+  const questions = testQuestions(picked, kanji, new Set<QuestionKind>(['reading', 'writing', 'lookalike']), random);
+  const covered = new Set(picked.flatMap((w) => [...w.kanji]));
+  const meanings = testQuestions([], kanji.filter((k) => !covered.has(k.literal)), new Set<QuestionKind>(['meaning']), random);
+  return shuffle([...questions, ...meanings], random);
+}

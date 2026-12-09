@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { api, type KanjiPageData } from '../api';
 import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
+import { KanjiFacts } from '../components/KanjiFacts';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
-import { Notice, SpeakButton, Written } from '../components/ui';
-import { dictHref, entryHref, kanjiHref, lessonHref, wordHref } from '../nav';
+import { Notice, Written } from '../components/ui';
+import { dictHref, entryHref, lessonHref, wordHref } from '../nav';
 import { lessonHeading, lessonTitle, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
-import { gradeLabel, kunReading, kunWord, radicalChar, type KanjiEntry } from '../../shared/kanjiEntry';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -137,71 +137,6 @@ export function KanjiPage({ literal }: { literal: string }) {
         )}
       </section>
     </div>
-  );
-}
-
-/** Readings, strokes, radical, parts and how common it is, as on jisho. */
-function KanjiFacts({ kanji, partPages }: { kanji: KanjiEntry; partPages: string[] }) {
-  const radical = radicalChar(kanji.radical);
-  const grade = gradeLabel(kanji.grade);
-  // The radical is always a kanji of its own (木, 夕); a part only when it has a page (日 does, ⺌ doesn't).
-  const char = (c: string, linked: boolean) =>
-    linked && c !== kanji.literal ? (
-      <a key={c} href={kanjiHref(c)} lang="ja">
-        {c}
-      </a>
-    ) : (
-      <span key={c} lang="ja">
-        {c}
-      </span>
-    );
-  return (
-    <section className="kanji-facts stack stack--tight" aria-label="Readings and parts">
-      {kanji.kun.length > 0 && (
-        <p className="kanji-facts__readings" data-testid="kanji-kun">
-          <span className="kanji-facts__label">Kun</span>
-          {kanji.kun.map((k) => (
-            <span key={k} className="kanji-facts__reading">
-              <a href={dictHref({ q: kunWord(kanji.literal, k) })} lang="ja">
-                {k}
-              </a>
-              <SpeakButton text={kunReading(k)} label={`Play ${kunReading(k)}`} />
-            </span>
-          ))}
-        </p>
-      )}
-      {kanji.on.length > 0 && (
-        <p className="kanji-facts__readings" data-testid="kanji-on">
-          <span className="kanji-facts__label">On</span>
-          {kanji.on.map((k) => (
-            <span key={k} className="kanji-facts__reading">
-              <span lang="ja">{k}</span>
-              <SpeakButton text={k} label={`Play ${k}`} />
-            </span>
-          ))}
-        </p>
-      )}
-      <p className="small">
-        <strong>{kanji.strokes}</strong> strokes
-        {radical && (
-          <>
-            {' · '}radical {char(radical, true)} <span className="muted">(no. {kanji.radical})</span>
-          </>
-        )}
-      </p>
-      {kanji.parts && kanji.parts.length > 0 && (
-        <p className="small kanji-facts__parts" data-testid="kanji-parts">
-          Parts: {kanji.parts.map((p) => char(p, partPages.includes(p)))}
-        </p>
-      )}
-      {(grade || kanji.freq) && (
-        <p className="small muted">
-          {grade}
-          {grade && kanji.freq && ' · '}
-          {kanji.freq && `${kanji.freq} of the 2,500 kanji most used in newspapers`}
-        </p>
-      )}
-    </section>
   );
 }
 

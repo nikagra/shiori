@@ -203,19 +203,22 @@ describe('lessons', () => {
     ]);
     expect(free.linked.map((l) => l.label)).toEqual(['2']);
     const sakura = free.options.find((l) => l.courseName === 'Sakura N4')!;
-    const setLesson = (kana: string, course: number, lessonId: number | null) => courses.setWordLesson(db, id(kana), { courseId: course, lessonId }, now);
-    expect((await setLesson('むりょうちゅうしゃ', courseId, one.id)).linked.map((l) => l.label)).toEqual(['1']);
-    // A lesson in another course leaves this one's link alone, and None takes out only that course's.
-    expect((await setLesson('むりょうちゅうしゃ', sakura.courseId, sakura.id)).linked.map((l) => [l.courseName, l.label])).toEqual([
+    const setLesson = (kana: string, lessonId: number, linked: boolean) => courses.setWordLesson(db, id(kana), { lessonId, linked }, now);
+    // A word stays in every lesson it's linked to, in any course.
+    expect((await setLesson('むりょうちゅうしゃ', one.id, true)).linked.map((l) => [l.courseName, l.label])).toEqual([
+      ['N3', '1'],
+      ['N3', '2'],
+    ]);
+    expect((await setLesson('むりょうちゅうしゃ', sakura.id, true)).linked.map((l) => [l.courseName, l.label])).toEqual([
       ['Sakura N4', '14'],
       ['N3', '1'],
+      ['N3', '2'],
     ]);
-    expect((await setLesson('むりょうちゅうしゃ', sakura.courseId, null)).linked.map((l) => l.label)).toEqual(['1']);
-    await expect(setLesson('ねこ', courseId, one.id)).rejects.toThrow("whose kanji it's written with");
-    await expect(setLesson('むりょうちゅうしゃ', sakura.courseId, one.id)).rejects.toThrow("whose kanji it's written with");
+    expect((await setLesson('むりょうちゅうしゃ', sakura.id, false)).linked.map((l) => l.label)).toEqual(['1', '2']);
+    await expect(setLesson('ねこ', one.id, true)).rejects.toThrow("whose kanji it's written with");
     await expect(courses.setWordLesson(db, id('ねこ'), null, now)).rejects.toThrow('as an object');
-    // Linking it to the other lesson of the course moves the link.
-    await courses.linkWords(db, [{ lessonId: two.id, wordId: id('むりょうちゅうしゃ') }], now);
+    await expect(courses.setWordLesson(db, id('ねこ'), { lessonId: one.id, linked: 'yes' }, now)).rejects.toThrow('true or false');
+    await setLesson('むりょうちゅうしゃ', one.id, false);
     expect((await courses.wordLessons(db, id('むりょうちゅうしゃ'))).linked.map((l) => l.label)).toEqual(['2']);
 
     // An import into a lesson links its words, new or yours already (in any list), but not those without the lesson's

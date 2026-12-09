@@ -166,7 +166,11 @@ export function KanjiCourse({ id }: { id: number }) {
                       <span lang="ja" className="kanji-row">
                         {l.kanji || '—'}
                       </span>
-                      <span className="muted small"> · {plural(l.words, 'word')}</span>
+                      <span className="muted small">
+                        {' '}
+                        · {plural(l.words, 'word')}
+                        {l.kanji && ` · ${l.introduced === [...l.kanji].length ? 'all' : l.introduced} introduced`}
+                      </span>
                     </span>
                     <span aria-hidden="true">›</span>
                   </a>
@@ -307,8 +311,8 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
       </a>
       <h1>Link words to lessons</h1>
       <p className="muted">
-        Each word goes in the latest lesson that teaches one of its kanji. Uncheck any that's wrong; you can change a word later in its editor
-        (Kanji lesson).
+        Each word not in a lesson yet is proposed for the latest lesson that teaches one of its kanji. Uncheck any that's wrong; in a word's
+        editor you can put it in other lessons too.
       </p>
       {(error || loadError) && <Notice kind="error">{error ?? loadError}</Notice>}
       <label className="row row--between">

@@ -77,3 +77,6 @@ export const courseHref = (id: number, link?: { list: number | null }) => (link 
 
 /** A kanji lesson's page. */
 export const lessonHref = (id: number) => hashFor(`kanji-lessons/${id}`);
+
+/** A batch of a lesson to learn (1-based). */
+export const batchHref = (lessonId: number, number: number) => hashFor(`kanji-lessons/${lessonId}/batches/${number}`);
