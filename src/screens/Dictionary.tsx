@@ -208,8 +208,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
           {mine.map((m) => (
             <div key={m.id} className="stack stack--tight">
               <p>
-                You have <span lang="ja">{m.kanji ?? m.kana}</span>
-                {m.listName ? ` in ${m.listName}` : ''}, {STATE_LABELS[m.status].toLowerCase()}.{' '}
+                You have <span lang="ja">{m.kanji ?? m.kana}</span>, {STATE_LABELS[m.status].toLowerCase()}.{' '}
                 {m.listId !== null && <a href={wordHref(m.listId, m.id)}>Open it{m.listName ? ` in ${m.listName}` : ''}</a>}
               </p>
               <WordLists wordId={m.id} onChange={(_, message) => setAdded(message)} onError={setListError} />

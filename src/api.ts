@@ -41,6 +41,8 @@ export interface Word {
 export interface ListWord extends Word {
   /** Every list it's in (listId is the one that paces it). */
   lists: number[];
+  /** The lists it can't be taken out of: its only one, or its unfinished page's. */
+  fixedLists: number[];
   page: { id: number; number: number; stage: PageStage } | null;
   nextDue: string | null;
   lapses: number;

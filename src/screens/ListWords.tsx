@@ -12,7 +12,7 @@ import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from 
 import { MAX_HOOK } from '../../shared/study';
 import { dictHref, entryHref } from '../nav';
 
-// One list's words: find them, then edit, move, set aside or delete one.
+// One list's words: find them, then edit one, put it in other lists, set it aside or delete it.
 
 /** Long lists show this many at a time, so the phone stays quick. */
 const SHOW_AT_ONCE = 100;

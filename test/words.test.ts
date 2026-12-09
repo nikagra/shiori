@@ -172,6 +172,31 @@ describe('words in a list', () => {
     await expect(repo.deleteWord(db, b.id)).rejects.toMatchObject({ status: 409 });
   });
 
+  it('keeps a word in one list when two devices take it out of both at once', async () => {
+    const [a] = await seed(0, 1);
+    await repo.setWordList(db, a.id, SCHOOL, true, now);
+    const both = await Promise.allSettled([repo.setWordList(db, a.id, MANGA, false, now), repo.setWordList(db, a.id, SCHOOL, false, now)]);
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect((await repo.getListWord(db, a.id)).lists).toHaveLength(1);
+  });
+
+  it('refuses an archived list, and an old app moving a word', async () => {
+    const [a] = await seed(0, 1);
+    await repo.updateList(db, SCHOOL, { archived: true }, now);
+    await expect(repo.setWordList(db, a.id, SCHOOL, true, now)).rejects.toThrow('archived');
+    await expect(repo.updateWord(db, a.id, { listId: SCHOOL } as repo.WordChanges, now)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('a word paced by a list that gets archived is paced by its open list', async () => {
+    const [a, b] = await seed(0, 2);
+    await repo.setWordList(db, a.id, SCHOOL, true, now);
+    await repo.updateList(db, MANGA, { archived: true }, now);
+    expect((await repo.getListWord(db, a.id)).listId).toBe(SCHOOL);
+    // One in no open list stays; joining an open list later, that list paces it.
+    expect((await repo.getListWord(db, b.id)).listId).toBe(MANGA);
+    expect((await repo.setWordList(db, b.id, SCHOOL, true, now)).listId).toBe(SCHOOL);
+  });
+
   it('deletes a word from every list it is in', async () => {
     const [a] = await seed(0, 1);
     await repo.setWordList(db, a.id, SCHOOL, true, now);

@@ -241,10 +241,11 @@ describe('leeches', () => {
     await grade(other, Rating.Again, nextDay(now, 2));
     for (let i = 1; i <= 4; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
     const leech = await word(wordId);
-    // Saving it unchanged, clearing a hook or moving it is no new approach.
-    for (const changes of [{ coreMeaning: leech.coreMeaning }, { hook: null }, { listId: BOOKS }]) {
+    // Saving it unchanged, clearing a hook or putting it in another list is no new approach.
+    for (const changes of [{ coreMeaning: leech.coreMeaning }, { hook: null }]) {
       expect((await repo.updateWord(db, wordId, changes, now)).leechAt).not.toBeNull();
     }
+    expect((await repo.setWordList(db, wordId, BOOKS, true, now)).leechAt).not.toBeNull();
     await expect(repo.updateWord(db, wordId, { hook: 'nu-keru: a nut falls out' }, now)).resolves.toMatchObject({ leechAt: null });
     expect(await inQueue(wordId, 30)).toBe(true);
     // The other card had one lapse before: it takes four more, not four minus one or seven.
@@ -277,10 +278,16 @@ describe('leeches', () => {
     const { wordId, cardId, pageId } = await learnedWord();
     for (let i = 1; i <= 4; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
     await importAndSort(0, 3);
+    // In Books too, after two others.
+    await repo.importWords(db, words.slice(40, 42), BOOKS, now);
+    await repo.setWordList(db, wordId, BOOKS, true, now);
+    expect((await repo.listWords(db, BOOKS)).map((w) => w.id).at(-1)).toBe(wordId);
     const moved = await repo.relearn(db, wordId, now);
     expect(moved).toMatchObject({ status: 'inbox', leechAt: null, page: null });
     expect((await repo.getPage(db, pageId)).words).toHaveLength(0);
     await expect(repo.relearn(db, wordId, now)).rejects.toMatchObject({ status: 409 });
+    // First in each of its lists.
+    expect((await repo.listWords(db, BOOKS)).map((w) => w.id)[0]).toBe(wordId);
 
     const page = await repo.createPage(db, 2, MANGA, now);
     expect(page.words[0].id).toBe(wordId);

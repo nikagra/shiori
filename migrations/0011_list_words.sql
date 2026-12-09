@@ -2,7 +2,7 @@
 -- property of a user and dictionary, not list"). list_words holds every list
 -- a word is in, with its place in that list; words.list_id stays as the list
 -- that paces it (its share of new cards): the first list it came in with,
--- then the list of the page it's learned on.
+-- then the list of each page it's put on.
 CREATE TABLE list_words (
   list_id INTEGER NOT NULL REFERENCES lists (id),
   word_id INTEGER NOT NULL REFERENCES words (id),

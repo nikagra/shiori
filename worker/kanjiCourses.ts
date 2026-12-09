@@ -1,6 +1,6 @@
 import { isKanjiCharacter } from '../shared/furigana';
 import { lessonFor, lessonsUsing, MAX_COURSE_TEXT, MAX_LESSON_KANJI, MAX_LINKS, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
-import { AppError, cleanText, getListRow, isUniqueViolation, iso, toWord, type KanjiWord, type Word, type WordRow } from './db';
+import { AppError, cleanText, getListRow, inList, isUniqueViolation, iso, toWord, type KanjiWord, type Word, type WordRow } from './db';
 
 // Kanji courses and their lessons (shared/kanjiCourse.ts; migration
 // 0009_kanji_courses). Each change here is one D1 batch; an import into a
@@ -382,7 +382,7 @@ export async function lessonProposals(db: D1Database, listId: number, courseId: 
     allLessons(db, courseId),
     db
       .prepare(
-        `SELECT w.* FROM words w WHERE EXISTS (SELECT 1 FROM list_words m WHERE m.word_id = w.id AND m.list_id = ?) AND w.status != 'ignored' AND IFNULL(w.kanji, '') != ''
+        `SELECT w.* FROM words w WHERE ${inList()} AND w.status != 'ignored' AND IFNULL(w.kanji, '') != ''
          AND NOT EXISTS (SELECT 1 FROM kanji_lesson_words lw JOIN kanji_lessons kl ON kl.id = lw.lesson_id WHERE lw.word_id = w.id AND kl.course_id = ?)
          ORDER BY w.source_order`,
       )

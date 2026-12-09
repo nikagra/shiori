@@ -4,9 +4,9 @@ import { api, writtenForm, type ListSummary, type ListWord } from '../api';
 /**
  * The lists a word is in, to tick (Mikita, 9 Dec: "it should be possible to
  * keep word in multiple lists"; its progress is the word's, whichever list
- * shows it). In a word's editor and under a dictionary entry you have. A
- * word stays in at least one list, and in the list of the page it's on.
- * Archived lists show only while the word is in one.
+ * shows it). In a word's editor and under a dictionary entry you have. The
+ * lists it can't leave (fixedLists) come from the server. Archived lists
+ * show only while the word is in one.
  */
 export function WordLists({
   word: given,
@@ -46,7 +46,6 @@ export function WordLists({
   if (!word || !lists) return null;
   const shown = lists.filter((l) => !l.archived || word.lists.includes(l.id));
   const names = shown.filter((l) => word.lists.includes(l.id)).map((l) => l.name);
-  const onPageFrom = word.status === 'on_page' ? word.listId : null;
 
   const toggle = async (list: ListSummary, member: boolean) => {
     // Ticked at once; the server's answer confirms it, or puts it back.
@@ -73,13 +72,14 @@ export function WordLists({
         <p className="small muted">Its progress is the same in every list it's in.</p>
         {shown.map((l) => {
           const member = word.lists.includes(l.id);
-          const locked = member && (word.lists.length === 1 || l.id === onPageFrom);
+          // The server says which it can't leave; adding to an archived list is refused too.
+          const locked = member && word.fixedLists.includes(l.id);
           return (
             <label key={l.id} className="toggle">
               <input type="checkbox" checked={member} disabled={busy || locked || (!member && l.archived)} onChange={() => toggle(l, !member)} />
               {l.name}
               {l.archived && <span className="small muted"> (archived)</span>}
-              {member && l.id === onPageFrom && <span className="small muted"> (its page is from here)</span>}
+              {locked && word.lists.length > 1 && <span className="small muted"> (its page is from here)</span>}
             </label>
           );
         })}
