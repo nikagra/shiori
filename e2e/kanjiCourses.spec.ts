@@ -190,13 +190,20 @@ test('a batch: each kanji introduced, then a check; done, the batch is introduce
   await page.getByRole('button', { name: 'Next kanji' }).click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('夜');
+  // Back too.
+  await page.getByRole('button', { name: 'Back' }).scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole('button', { name: 'Next kanji' }).click();
   await expect(page.getByTestId('intro-words')).toContainText('night');
   await expect(page.getByRole('img', { name: /Square 1 of 1, tracing 夜/ })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '135-batch-intro');
 
   // The check: 夜 the word read, written and among look-alikes; 朝 and 昼 by their meaning.
+  await page.getByRole('button', { name: 'Check the batch' }).scrollIntoViewIfNeeded();
   await page.getByRole('button', { name: 'Check the batch' }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   const question = page.getByTestId('kanji-question');
   for (let i = 0; i < 6; i++) {
     await expect(question).toBeVisible();
