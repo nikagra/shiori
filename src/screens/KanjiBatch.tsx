@@ -31,6 +31,11 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
   useEffect(() => {
     api.kanjiBatch(lessonId, number).then(setData, (e: Error) => setError(e.message));
   }, [lessonId, number]);
+  // Each kanji (and the check) starts at the top, as a new screen would
+  // (Mikita, 11 Dec: Next kanji kept the scroll, at the trace pad).
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step.at, step.at === 'intro' ? step.index : step.round]);
 
   const back = (
     <a href={lessonHref(lessonId)} className="link-button link-button--back">

@@ -184,7 +184,11 @@ test('a batch: each kanji introduced, then a check; done, the batch is introduce
   await expect(page.getByTestId('batch-place')).toHaveText('Batch 1 of 3 · kanji 1 of 3');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('朝');
   await page.getByRole('button', { name: 'Next kanji' }).click();
+  // Each kanji starts at the top, not where the last one's button was.
+  await page.getByRole('button', { name: 'Next kanji' }).scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Next kanji' }).click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('夜');
   await expect(page.getByTestId('intro-words')).toContainText('night');
   await expect(page.getByRole('img', { name: /Square 1 of 1, tracing 夜/ })).toBeVisible();
