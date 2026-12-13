@@ -2,8 +2,9 @@
 -- shared/kanjiReview.ts): an introduced kanji is kept by FSRS along four
 -- separate sides, each its own card with its own schedule: its meaning, its
 -- on readings, its kun readings, and writing it (stroke order included). The
--- on or kun card exists only while the kanji has a reading of that kind to
--- ask: one your lesson words use, or one you switched on by hand.
+-- on or kun side is asked only while the kanji has a reading of that kind to
+-- ask: one your lesson words use, or one you switched on by hand. A side
+-- that goes away keeps its card, unasked.
 CREATE TABLE kanji_cards (
   id INTEGER PRIMARY KEY,
   literal TEXT NOT NULL,
@@ -23,7 +24,7 @@ CREATE TABLE kanji_review_log (
   id INTEGER PRIMARY KEY,
   card_id INTEGER NOT NULL REFERENCES kanji_cards (id),
   literal TEXT NOT NULL,
-  vector TEXT NOT NULL,
+  vector TEXT NOT NULL CHECK (vector IN ('meaning', 'on', 'kun', 'writing')),
   rating INTEGER NOT NULL,
   state_before INTEGER NOT NULL,
   answer TEXT,

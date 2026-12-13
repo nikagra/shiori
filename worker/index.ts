@@ -36,6 +36,13 @@ function dateParam(value: string | undefined, name: string): Date {
   return d;
 }
 
+/** An FSRS grade from a request: Again, Hard, Good or Easy. */
+function gradeParam(value: unknown): Grade {
+  const grades: unknown[] = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
+  if (!grades.includes(value)) throw new db.AppError(400, 'rating must be 1–4');
+  return value as Grade;
+}
+
 function intParam(value: unknown, name: string): number {
   const n = Number(value);
   if (!Number.isInteger(n)) throw new db.AppError(400, `${name} must be an integer`);
@@ -155,13 +162,11 @@ app.get('/review', async (c) => {
 
 app.post('/review/:cardId', async (c) => {
   const body = await c.req.json<{ rating: number; hintUsed?: boolean; answer?: string; correct?: boolean; durationMs?: number; due?: string }>();
-  const grades: number[] = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
-  if (!grades.includes(body.rating)) throw new db.AppError(400, 'rating must be 1–4');
   const result = await db.submitReview(
     c.env.DB,
     {
       cardId: intParam(c.req.param('cardId'), 'cardId'),
-      rating: body.rating as Grade,
+      rating: gradeParam(body.rating),
       hintUsed: Boolean(body.hintUsed),
       answer: body.answer ?? null,
       correct: body.correct ?? null,
@@ -272,14 +277,12 @@ app.get('/kanji-review/count', async (c) => {
 
 app.post('/kanji-review/:cardId', async (c) => {
   const body = await c.req.json<{ rating?: unknown; answer?: unknown; correct?: unknown; durationMs?: unknown; due?: unknown }>();
-  const grades: unknown[] = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
-  if (!grades.includes(body.rating)) throw new db.AppError(400, 'rating must be 1–4');
   return c.json(
     await submitKanjiReview(
       c.env.DB,
       {
         cardId: intParam(c.req.param('cardId'), 'cardId'),
-        rating: body.rating as Grade,
+        rating: gradeParam(body.rating),
         answer: typeof body.answer === 'string' ? body.answer.slice(0, 200) : null,
         correct: typeof body.correct === 'boolean' ? body.correct : null,
         durationMs: typeof body.durationMs === 'number' ? Math.round(body.durationMs) : null,

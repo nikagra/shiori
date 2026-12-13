@@ -359,16 +359,22 @@ scheduler as words (`review`, young cards capped the same way).
   wins (`askedReadings`). A kanji has an on (or kun) side only while it has
   such a reading to ask (`vectorsOf`); a side that goes away keeps its card,
   unasked. Without per-kanji furigana, a reading counts when its whole word
-  shows in the kana (明るい: あか.るい, not あ.ける), and one inside another
-  found (よ in よる) is that one.
+  shows in the kana (明るい: あか.るい, not あ.ける), failing that its stem
+  and a kana of its okurigana's row (好き: す.く), affixes left out, and
+  one inside another found (よ in よる) is that one. With furigana,
+  readings sharing the stem are told apart by the kana after the kanji
+  (夜明け: あ, then け, so あ.ける).
 - **Cards are made when review needs them** (`today`): every side each
-  introduced kanji should have and lacks gets a new card, due now, or at the
-  end of the study day for a kanji introduced during it (so a batch learned
-  today starts tomorrow; "I know these" the same). Linking a word that uses
-  another reading adds that side the same way.
+  introduced kanji should have and lacks gets a card, due now, or at the
+  end of the study day for a kanji introduced during it. The batch (or "I
+  know these") counts as the card's first review, as a page does for a
+  word (`graduate`), so the first gaps grow 1, 2, 4, 8 days. A kanji
+  introduced today (again, too) isn't asked until tomorrow. Linking a word
+  that uses another reading adds that side the same way. Cards go in 14 to
+  an INSERT (D1's 100 bound values).
 - **Today's kanji** (`pickToday`): the sides due before the day ends,
   grouped by kanji. Kanji already in review come first, the longest overdue
-  first; then new kanji (every side new) in the order they were introduced,
+  first; then new kanji (no side reviewed yet) in the order they were introduced,
   up to `KANJI_NEW_PER_DAY` (10) a day less those started today. A side
   added to a kanji already in review doesn't count as new. `KANJI_PER_GO`
   (30) at a time, then Continue.
@@ -380,7 +386,8 @@ scheduler as words (`review`, young cards capped the same way).
   together. Then the kanji shows: meaning (Show answer, self-marked), and
   on and kun typed, a box per reading asked, in any order (`checkReadings`:
   hiragana for on is fine; a kun box sits between the kanji and its
-  okurigana, 明＿るい, and takes the stem or the whole word). A wrong typed
+  okurigana, 明＿るい, and takes the stem or the whole word; only boxes
+  with the same okurigana swap readings). A wrong typed
   answer counts as Again (with "It was a typo"). Each side is graded on its
   own with the grade buttons word review uses (`GradeButtons`,
   `AgainButton`). Sides missed come back later in the session as practice,

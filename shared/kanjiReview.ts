@@ -1,5 +1,5 @@
 import { normalizeKana } from './kana';
-import type { KanjiEntry } from './kanjiEntry';
+import { kunReading, type KanjiEntry } from './kanjiEntry';
 import type { TestWord } from './kanjiTest';
 import type { GradeIntervals } from './study';
 
@@ -11,7 +11,8 @@ import type { GradeIntervals } from './study';
 // comes back only for the kun reading. The sides of one kanji due on the
 // same day are asked together, one kanji at a time, each graded on its own.
 // The readings asked are the ones your lesson words use (per-kanji
-// furigana), unless you switched one on or off by hand on the kanji's page.
+// furigana, or the kana of a word without them), unless you switched one on
+// or off by hand on the kanji's page.
 // No FSRS import here: the client bundle uses it.
 
 export type KanjiVector = 'writing' | 'meaning' | 'on' | 'kun';
@@ -28,8 +29,6 @@ export const VECTOR_LABELS: Record<KanjiVector, string> = {
   on: 'On reading',
   kun: 'Kun reading',
 };
-
-export const isKanjiVector = (v: unknown): v is KanjiVector => typeof v === 'string' && (KANJI_VECTORS as readonly string[]).includes(v);
 
 /**
  * New kanji a day that start review (all their sides at once). A side added
@@ -57,7 +56,7 @@ export function askedReadings(entry: Pick<KanjiEntry, 'on' | 'kun'>, used: reado
   return { on: entry.on.filter(asked), kun: entry.kun.filter(asked) };
 }
 
-/** The sides a kanji has cards for: meaning and writing always, on and kun while it has a reading of that kind to ask. */
+/** The sides a kanji is asked: meaning and writing always, on and kun while it has a reading of that kind to ask (a side that goes away keeps its card, unasked). */
 export const vectorsOf = (readings: AskedReadings): KanjiVector[] =>
   KANJI_VECTORS.filter((v) => (v === 'on' ? readings.on.length > 0 : v === 'kun' ? readings.kun.length > 0 : true));
 
@@ -74,26 +73,30 @@ export interface ReadingAnswer {
 }
 
 /**
- * Typed readings checked against the readings asked, in any order. An on
- * reading is typed in kana (hiragana is fine for コウ); a kun reading as
- * its stem (あか for あか.るい) or whole (あかるい). Right when every
- * reading asked was typed.
+ * Typed readings checked against the readings asked, a box per reading. An
+ * on reading is typed in kana (hiragana is fine for コウ), in any box. A kun
+ * reading is typed as its stem (あか for あか.るい) or whole (あかるい), in a
+ * box showing its okurigana (明＿るい): boxes with the same okurigana take
+ * their readings in any order. Right when every reading asked was typed.
  */
 export function checkReadings(typed: readonly string[], readings: readonly string[], kind: 'on' | 'kun'): { answers: ReadingAnswer[]; right: boolean } {
-  const whole = (r: string) => normalizeKana(kind === 'on' ? r : kunParts(r).stem + kunParts(r).okurigana);
+  const whole = (r: string) => normalizeKana(kunReading(r));
   const stem = (r: string) => normalizeKana(kind === 'on' ? r : kunParts(r).stem);
+  // The okurigana a box shows: only readings with the same go in it.
+  const shows = (r: string) => (kind === 'kun' ? kunParts(r).okurigana : '');
   const answers: ReadingAnswer[] = typed.map((t) => ({ typed: normalizeKana(t), reading: null }));
   const left = new Set(readings);
   // Whole readings first, so あげる takes あ.げる before a bare あ could.
   for (const match of [whole, stem]) {
-    for (const a of answers) {
-      if (a.reading !== null || !a.typed) continue;
-      const r = [...left].find((x) => match(x) === a.typed);
+    answers.forEach((a, i) => {
+      if (a.reading !== null || !a.typed) return;
+      const box = readings[i] === undefined ? '' : shows(readings[i]);
+      const r = [...left].find((x) => shows(x) === box && match(x) === a.typed);
       if (r !== undefined) {
         a.reading = r;
         left.delete(r);
       }
-    }
+    });
   }
   return { answers, right: left.size === 0 && answers.every((a) => a.reading !== null) };
 }
@@ -104,17 +107,17 @@ export interface KanjiCardRow {
   cardId: number;
   literal: string;
   vector: KanjiVector;
-  /** FSRS state: 0 is new. */
-  state: number;
   due: string;
+  /** Graded in review at least once (a card starts as graduated from its batch, so its FSRS state says nothing here). */
+  reviewed: boolean;
 }
 
 /**
  * Today's kanji, each with its sides to ask, in asking order. A side is
  * asked when its card is due before the day ends and the kanji still has
  * it (`sides`). Kanji already in review come first, the longest overdue
- * first; then new kanji (every side new), in the order given, up to the day's
- * limit less those started today.
+ * first; then new kanji (no side reviewed yet), in the order given, up to
+ * the day's limit less those started today.
  */
 export function pickToday(
   cards: readonly KanjiCardRow[],
@@ -134,8 +137,8 @@ export function pickToday(
     const all = byKanji.get(literal) ?? [];
     const due = all.filter((c) => c.due < end).sort((a, b) => KANJI_VECTORS.indexOf(a.vector) - KANJI_VECTORS.indexOf(b.vector));
     if (!due.length) continue;
-    if (all.every((c) => c.state === 0)) fresh.push({ literal, cards: due });
-    else reviews.push({ literal, cards: due, first: due.filter((c) => c.state !== 0).map((c) => c.due).sort()[0] ?? end });
+    if (all.every((c) => !c.reviewed)) fresh.push({ literal, cards: due });
+    else reviews.push({ literal, cards: due, first: due.filter((c) => c.reviewed).map((c) => c.due).sort()[0] ?? end });
   }
   reviews.sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : 0));
   const room = Math.max(0, (opts.newPerDay ?? KANJI_NEW_PER_DAY) - opts.newToday);
@@ -147,7 +150,6 @@ export function pickToday(
 export interface KanjiReviewCard {
   cardId: number;
   vector: KanjiVector;
-  state: number;
   /** As shown, sent back with the grade so a retried answer isn't counted twice. */
   due: string;
   /** When the side comes back after each grade, in days, without the jitter. */
@@ -180,5 +182,5 @@ export interface KanjiReviewInfo {
   byHand: Record<string, boolean>;
   readings: AskedReadings;
   /** Each side it has, in asking order (due null: its card isn't made yet); none before it's introduced. */
-  cards: { vector: KanjiVector; due: string | null; state: number }[];
+  cards: { vector: KanjiVector; due: string | null; reviewed: boolean }[];
 }

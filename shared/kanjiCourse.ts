@@ -126,15 +126,21 @@ export interface BatchData {
 /**
  * The readings of a kanji (KANJIDIC's: コウ, かま.える) that these words
  * use: by the word's per-kanji furigana when it has them (屋 in 本屋 is や),
- * else when the reading shows in the word's kana.
+ * else when the reading shows in the word's kana. Kanji review asks these
+ * readings, so a word must not bring in readings it doesn't use: 明 in
+ * 夜明け (furigana あ, then け) is あ.ける, not the other nine あ… readings.
  */
 export function usedReadings(k: Pick<KanjiEntry, 'literal' | 'on' | 'kun'>, words: readonly Pick<TestWord, 'kanji' | 'kana' | 'furigana'>[]): string[] {
   const stem = (r: string) => toHiragana(r.replace(/-/g, '').split('.')[0]);
+  const okurigana = (r: string) => toHiragana(r.replace(/-/g, '').split('.')[1] ?? '');
+  const whole = (r: string) => toHiragana(kunReading(r));
+  const affix = (r: string) => r.includes('-');
   const all = [...k.on, ...k.kun];
   const used = new Set<string>();
   for (const w of words) {
     if (!w.kanji.includes(k.literal)) continue;
-    const ruby = w.furigana?.find(([text]) => text === k.literal)?.[1];
+    const at = w.furigana?.findIndex(([text]) => text === k.literal) ?? -1;
+    const ruby = at >= 0 ? w.furigana![at][1] : undefined;
     if (ruby !== undefined) {
       const read = toHiragana(ruby);
       const exact = all.filter((r) => stem(r) === read || unvoiced(stem(r)) === unvoiced(read));
@@ -144,18 +150,47 @@ export function usedReadings(k: Pick<KanjiEntry, 'literal' | 'on' | 'kun'>, word
         const v = unvoiced(read);
         return s.length > 1 && v.length > 1 && v.endsWith('っ') && s.slice(0, -1) === v.slice(0, -1);
       });
-      for (const r of exact.length ? exact : changed) used.add(r);
+      // Several readings share the stem (あ.ける, あ.かり, あ.く…): the kana after the kanji tells which.
+      const after = toHiragana(w.furigana![at + 1]?.[1] === undefined ? (w.furigana![at + 1]?.[0] ?? '') : '');
+      for (const r of narrow(exact.length ? exact : changed, after, okurigana, affix)) used.add(r);
     } else {
-      // Without furigana, a reading whose whole word shows in the kana (明るい: あか.るい, not あ.ける); one
-      // inside another found (よ in よる) is that one.
+      // Without furigana, readings whose whole word shows in the kana (明るい: あか.るい); failing that, a
+      // stem and a kana of its okurigana's row (好き: す.く, 休み: やす.む, the shortest okurigana). Affixes (-か, -う) only match
+      // too much (日課, 誕生日). One found inside another (よ in よる) is that one.
       const kana = toHiragana(w.kana);
-      const whole = (r: string) => toHiragana(kunReading(r));
-      const found = all.filter((r) => kana.includes(whole(r)));
+      const words = all.filter((r) => !affix(r));
+      const bent = (r: string) => okurigana(r) !== '' && [...kana].some((c, i) => sameRow(c, okurigana(r)[0]) && kana.slice(0, i).endsWith(stem(r)));
+      const wholeFound = words.filter((r) => kana.includes(whole(r)));
+      // Of bent ones, the shortest okurigana: 休み is やす.む, not やす.まる.
+      const bentFound = words.filter(bent);
+      const shortest = Math.min(...bentFound.map((r) => okurigana(r).length));
+      const found = wholeFound.length ? wholeFound : bentFound.filter((r) => okurigana(r).length === shortest);
       for (const r of found) if (!found.some((o) => o !== r && whole(o).length > whole(r).length && whole(o).includes(whole(r)))) used.add(r);
     }
   }
   return all.filter((r) => used.has(r));
 }
+
+/**
+ * Of readings with the same stem, the ones the kana after the kanji fits:
+ * okurigana starting with that kana (け: あ.ける), else with one of its row
+ * (き for す.く in 好き); a whole reading over an affix (あ.ける over -あ.け).
+ */
+function narrow(readings: string[], after: string, okurigana: (r: string) => string, affix: (r: string) => boolean): string[] {
+  if (readings.length < 2) return readings;
+  const next = after[0] ?? '';
+  const same = readings.filter((r) => okurigana(r) !== '' && okurigana(r)[0] === next);
+  const row = readings.filter((r) => okurigana(r) !== '' && sameRow(okurigana(r)[0], next));
+  const bare = readings.filter((r) => okurigana(r) === '');
+  const fits = same.length ? same : row.length ? row : bare.length ? bare : readings;
+  const whole = fits.filter((r) => !affix(r));
+  return whole.length ? whole : fits;
+}
+
+const KANA_ROWS = ['あいうえお', 'かきくけこ', 'がぎぐげご', 'さしすせそ', 'ざじずぜぞ', 'たちつてと', 'だぢづでど', 'なにぬねの', 'はひふへほ', 'ばびぶべぼ', 'ぱぴぷぺぽ', 'まみむめも', 'やゆよ', 'らりるれろ', 'わを'];
+
+/** Whether two kana are in the same row (く and き: a verb's okurigana as the word bends it). */
+const sameRow = (a: string, b: string) => a !== '' && b !== '' && KANA_ROWS.some((row) => row.includes(a) && row.includes(b));
 
 /** A reading with the dakuten or handakuten of its first kana taken off (がみ → かみ, ぽん → ほん). */
 function unvoiced(reading: string): string {

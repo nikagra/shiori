@@ -188,6 +188,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   when imported or added to it, or ticked in its editor or under its
   dictionary entry; its progress is the same in each. Migration
   `0011_list_words`: run `npm run db:migrate:local` after pulling.
+- **Kanji review** (13 Dec, phase 3a): `#/kanji-review`, introduced
+  kanji in FSRS along four sides (writing, meaning, on, kun). Migration
+  `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
@@ -342,11 +345,12 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        `0010_kanji_introduced`). "I know these" marks a lesson known at
        once. Sakura N4 goes through them as a refresher. Not yet: a missed
        kanji asking for one more trace.
-     - Phase 3a: ~~kanji review~~ Done (13 Dec, built before the test,
-       merged after it): introduced kanji get FSRS cards for four sides
+     - Phase 3a: ~~kanji review~~ Done (13 Dec, PR #35; to merge after
+       the test unless Mikita says otherwise): introduced kanji get FSRS cards for four sides
        (writing with strokes, meaning, on, kun), asked together per kanji
        and graded each on its own (`#/kanji-review`, Home shows how many
-       are due), up to 10 new kanji a day, from the day after the batch.
+       are due), up to 10 new kanji a day, from the day after the batch
+       (which counts as each side's first review: gaps 1, 2, 4, 8 days).
        Readings asked are those the lesson's words use; a kanji's page can
        switch one on or off. Migration `0012_kanji_cards`: run
        `npm run db:migrate:local` after pulling. Not yet: kanji leeches.

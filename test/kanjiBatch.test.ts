@@ -21,6 +21,14 @@ describe('the readings a lesson’s words use', () => {
     const bright = { literal: '明', on: ['メイ'], kun: ['あ.かり', 'あか.るい', 'あ.ける'] };
     expect(usedReadings(bright, [word('明るい', 'あかるい')])).toEqual(['あか.るい']);
     expect(usedReadings({ literal: '夜', on: ['ヤ'], kun: ['よ', 'よる'] }, [word('夜', 'よる')])).toEqual(['よる']);
+    // Readings sharing a stem: the kana after the kanji tells which (夜明け: 明 あ, then け).
+    const akeru = { literal: '明', on: ['メイ'], kun: ['あ.かり', 'あか.るい', 'あ.ける', '-あ.け', 'あ.く', 'あ.かす'] };
+    expect(usedReadings(akeru, [word('夜明け', 'よあけ', [['夜', 'よ'], ['明', 'あ'], ['け']])])).toEqual(['あ.ける']);
+    expect(usedReadings(akeru, [word('明るい', 'あかるい', [['明', 'あか'], ['るい']])])).toEqual(['あか.るい']);
+    // Without furigana, a bent verb or adjective still counts (好き: す.く, 休み: やす.む), and affixes don't (日課: not -か).
+    expect(usedReadings({ literal: '好', on: ['コウ'], kun: ['この.む', 'す.く'] }, [word('好き', 'すき')])).toEqual(['す.く']);
+    expect(usedReadings({ literal: '休', on: ['キュウ'], kun: ['やす.む', 'やす.まる'] }, [word('休み', 'やすみ')])).toEqual(['やす.む']);
+    expect(usedReadings({ literal: '日', on: ['ニチ', 'ジツ'], kun: ['ひ', '-び', '-か'] }, [word('日課', 'にっか')])).toEqual([]);
     // An exact match doesn't bring in readings that only start alike (上: うえ, not うわ).
     const up = { literal: '上', on: ['ジョウ'], kun: ['うえ', 'うわ-', 'あ.げる'] };
     expect(usedReadings(up, [word('上', 'うえ', [['上', 'うえ']])])).toEqual(['うえ']);

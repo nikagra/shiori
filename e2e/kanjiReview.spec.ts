@@ -89,16 +89,22 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await expect(page.getByTestId('kanji-review-done')).toHaveText('Done: 2 kanji reviewed.');
   await shot(page, testInfo, '144-kanji-review-done');
 
-  // Graded once each: six sides.
+  // Graded once each: nothing due today, and no side of either kanji still new (practice isn't a grade, but each was graded first).
   await page.goto('/#/');
   await expect(page.getByTestId('kanji-review-link')).toHaveText('Kanji review: none due today');
+  for (const k of ['明', '夜']) {
+    await page.goto(`/#/kanji/${encodeURIComponent(k)}`);
+    await expect(page.getByTestId('kanji-in-review')).toContainText('Writing: next');
+    await expect(page.getByTestId('kanji-in-review')).not.toContainText(': new');
+  }
 });
 
 test('a kanji’s page: the readings asked, switched on or off by hand', async ({ page, request }, testInfo) => {
   await introduced(request);
   // Its cards are made with the first review that needs them.
   const { start, end } = studyDay();
-  await request.get(`/api/kanji-review/count?dayStart=${start.toISOString()}&dayEnd=${end.toISOString()}`);
+  const count = await request.get(`/api/kanji-review/count?dayStart=${start.toISOString()}&dayEnd=${end.toISOString()}`);
+  expect(await count.json()).toEqual({ due: 2, introduced: 2 });
   await page.goto(`/#/kanji/${encodeURIComponent('夜')}`);
   const review = page.getByTestId('kanji-in-review');
   await expect(review).toContainText('Writing: new · Meaning: new · Kun reading: new');

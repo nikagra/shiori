@@ -7,7 +7,7 @@ import { KanjiFacts } from '../components/KanjiFacts';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
 import { Notice, plural, Progress, SaveStatus, SpeakButton, useKeys } from '../components/ui';
-import { checkReadings, kunParts, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
+import { checkReadings, KANJI_PER_GO, kunParts, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
 import { writingPrompt } from '../../shared/kanjiTest';
 import { kunReading } from '../../shared/kanjiEntry';
 import { retryAt } from '../../shared/pageSession';
@@ -63,7 +63,7 @@ export function KanjiReview() {
         </Notice>
         {left > 0 ? (
           <button className="button button--primary" onClick={load}>
-            Continue with the next {Math.min(items.length, left)}
+            Continue with the next {Math.min(KANJI_PER_GO, left)}
           </button>
         ) : (
           <p className="muted small">Kanji start review the day after their batch is introduced, or after “I know these” on a lesson.</p>
@@ -198,6 +198,9 @@ function Side({
   const started = useRef(Date.now());
   // A writing question gives one of your words in kana, a different one each time when there are several.
   const [word] = useState(() => item.words[Math.floor(Math.random() * item.words.length)]);
+  const prompt = word ? writingPrompt(word, [item.literal]) : null;
+  // A kanji with no reading of its own in the word (明日: あした) is boxed with its neighbour: a square each.
+  const toWrite = prompt ? Math.max(1, prompt.filter((p) => p.blank).reduce((n, p) => n + [...p.text].length, 0)) : 1;
   const reading = card.vector === 'on' || card.vector === 'kun';
   const asked = card.vector === 'on' ? item.readings.on : item.readings.kun;
   const answered = reading ? typed !== null : shown;
@@ -248,9 +251,9 @@ function Side({
     card.vector === 'writing' ? (
       <>
         <span className="flash__kind">Write the kanji</span>
-        {word ? (
+        {prompt ? (
           <>
-            <WritingPrompt prompt={writingPrompt(word, [item.literal])} />
+            <WritingPrompt prompt={prompt} />
             <p className="prompt-meaning">{word.coreMeaning}</p>
           </>
         ) : (
@@ -259,7 +262,7 @@ function Side({
           </p>
         )}
         {/* Stays as you drew it after Show answer, to compare. */}
-        <DrawingPad count={1} />
+        <DrawingPad count={toWrite} />
       </>
     ) : card.vector === 'meaning' ? (
       <span className="flash__kind">What does it mean?</span>

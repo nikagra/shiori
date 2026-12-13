@@ -42,8 +42,11 @@ describe('typed readings', () => {
   it('take a kun reading’s stem or the whole word, the whole one first', () => {
     expect(checkReadings(['あか'], ['あか.るい'], 'kun').right).toBe(true);
     expect(checkReadings(['あかるい'], ['あか.るい'], 'kun').right).toBe(true);
-    // あける is あ.ける, so the bare あ goes to あ.く.
-    expect(checkReadings(['あ', 'あける'], ['あ.ける', 'あ.く'], 'kun').answers.map((a) => a.reading)).toEqual(['あ.く', 'あ.ける']);
+    // A box shows its okurigana (明＿ける, 明＿く): a reading goes in its own box only.
+    expect(checkReadings(['あ', 'あ'], ['あ.ける', 'あ.く'], 'kun').right).toBe(true);
+    expect(checkReadings(['あく', 'あける'], ['あ.ける', 'あ.く'], 'kun').right).toBe(false);
+    // Boxes with the same okurigana (none here) take their readings in any order.
+    expect(checkReadings(['よる', 'よ'], ['よ', 'よる'], 'kun').right).toBe(true);
     // An empty box is a miss.
     expect(checkReadings([''], ['よる'], 'kun').right).toBe(false);
   });
@@ -51,7 +54,7 @@ describe('typed readings', () => {
 
 describe('today’s kanji', () => {
   const end = new Date('2026-12-14T03:00:00Z');
-  const card = (cardId: number, literal: string, vector: KanjiVector, state: number, due: string): KanjiCardRow => ({ cardId, literal, vector, state, due });
+  const card = (cardId: number, literal: string, vector: KanjiVector, state: number, due: string): KanjiCardRow => ({ cardId, literal, vector, due, reviewed: state !== 0 });
   const all: KanjiVector[] = ['writing', 'meaning', 'on', 'kun'];
 
   it('come with their due sides in asking order, reviews (most overdue first) before new kanji', () => {
@@ -74,6 +77,12 @@ describe('today’s kanji', () => {
       ['明', ['writing', 'meaning']],
       ['夜', ['writing', 'meaning']],
     ]);
+  });
+
+  it('count a kanji with a side already reviewed as in review, not new, its new side coming along', () => {
+    const cards = [card(1, '明', 'meaning', 2, '2026-12-20T10:00:00Z'), card(2, '明', 'kun', 0, '2026-12-13T10:00:00Z')];
+    const sides = new Map([['明', all]]);
+    expect(pickToday(cards, sides, { dayEnd: end, newToday: KANJI_NEW_PER_DAY })).toEqual([{ literal: '明', cards: [cards[1]] }]);
   });
 
   it('leave out sides a kanji no longer has, and new kanji past the day’s limit', () => {
@@ -110,8 +119,9 @@ describe('kanji review', () => {
     await repo.setKanjiIntroduced(db, ['夜'], true, now);
     // Introduced today: its cards wait for tomorrow.
     expect(await kanjiReviewCount(db, dict, dayStart, dayEnd, now)).toEqual({ due: 0, introduced: 1 });
-    const cards = await db.prepare("SELECT vector, due, state FROM kanji_cards WHERE literal = '夜' ORDER BY vector").all<{ vector: string; due: string; state: number }>();
-    expect(cards.results).toEqual(['kun', 'meaning', 'writing'].map((vector) => ({ vector, due: dayEnd.toISOString(), state: 0 })));
+    // The batch counts as their first review, as a page does for a word's cards.
+    const cards = await db.prepare("SELECT vector, due, fsrs FROM kanji_cards WHERE literal = '夜' ORDER BY vector").all<{ vector: string; due: string; fsrs: string }>();
+    expect(cards.results.map((c) => [c.vector, c.due, (JSON.parse(c.fsrs) as { reps: number }).reps])).toEqual(['kun', 'meaning', 'writing'].map((vector) => [vector, dayEnd.toISOString(), 1]));
 
     const tomorrow = { start: dayEnd, end: new Date(dayEnd.getTime() + DAY), now: new Date(now.getTime() + DAY) };
     const queue = await kanjiReviewQueue(db, dict, tomorrow.start, tomorrow.end, tomorrow.now);
@@ -148,13 +158,38 @@ describe('kanji review', () => {
     await expect(submitKanjiReview(db, { cardId: 999, rating: Rating.Good, answer: null, correct: null, durationMs: null, due: null }, now)).rejects.toThrow('not found');
   });
 
-  it('counts a kanji started today toward the day’s new kanji', async () => {
+  it('counts a kanji started today toward the day’s new kanji, and keeps asking its other sides', async () => {
+    const { db, dict } = await setUp();
+    // 明 (L2) and 夜 (L10), one new kanji a day.
+    await repo.setKanjiIntroduced(db, ['夜', '明'], true, new Date(now.getTime() - DAY));
+    let queue = await kanjiReviewQueue(db, dict, dayStart, dayEnd, now, 1);
+    expect(queue.items.map((k) => k.literal)).toEqual(['明']);
+    const [writing] = queue.items[0].cards;
+    await submitKanjiReview(db, { cardId: writing.cardId, rating: Rating.Good, answer: null, correct: null, durationMs: null, due: writing.due }, now);
+    // 明 is started: its other sides (its kun あ.ける from 夜明け) are still asked today, and there's no room for 夜.
+    queue = await kanjiReviewQueue(db, dict, dayStart, dayEnd, now, 1);
+    expect(queue.items.map((k) => [k.literal, k.cards.map((c) => c.vector)])).toEqual([['明', ['meaning', 'kun']]]);
+    // Tomorrow 夜 starts.
+    const next = await kanjiReviewQueue(db, dict, dayEnd, new Date(dayEnd.getTime() + DAY), new Date(now.getTime() + DAY), 1);
+    expect(next.items.map((k) => k.literal)).toContain('夜');
+  });
+
+  it('gives a side’s first gaps 1, 2, 4 days as a word’s, the batch counting as its first review', async () => {
     const { db, dict } = await setUp();
     await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - DAY));
-    const [yoru] = (await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).items;
-    await submitKanjiReview(db, { cardId: yoru.cards[0].cardId, rating: Rating.Good, answer: null, correct: null, durationMs: null, due: yoru.cards[0].due }, now);
-    const started = await db.prepare('SELECT COUNT(*) AS n FROM (SELECT literal FROM kanji_review_log GROUP BY literal HAVING MIN(reviewed_at) >= ?)').bind(dayStart.toISOString()).first<{ n: number }>();
-    expect(started!.n).toBe(1);
+    const [meaning] = (await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).items[0].cards.filter((c) => c.vector === 'meaning');
+    expect(meaning.intervals.good).toBeLessThanOrEqual(2);
+    const { due } = await submitKanjiReview(db, { cardId: meaning.cardId, rating: Rating.Good, answer: null, correct: null, durationMs: null, due: meaning.due }, now);
+    expect((new Date(due).getTime() - now.getTime()) / DAY).toBeLessThanOrEqual(2);
+  });
+
+  it('starts a kanji introduced again today tomorrow, though its cards are older', async () => {
+    const { db, dict } = await setUp();
+    await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - DAY));
+    expect((await kanjiReviewCount(db, dict, dayStart, dayEnd, now)).due).toBe(1);
+    await repo.setKanjiIntroduced(db, ['夜'], false, now);
+    await repo.setKanjiIntroduced(db, ['夜'], true, now);
+    expect(await kanjiReviewCount(db, dict, dayStart, dayEnd, now)).toEqual({ due: 0, introduced: 1 });
   });
 
   it('asks a reading switched on by hand, and not one switched off, and the kanji page says why', async () => {
@@ -163,7 +198,7 @@ describe('kanji review', () => {
     let info = (await kanjiReviewInfo(db, dict, '夜'))!;
     expect(info).toMatchObject({ introduced: true, used: ['よ', 'よる'], byHand: {}, readings: { on: [], kun: ['よ', 'よる'] } });
     // Cards are made when review needs them; until then each side is new.
-    expect(info.cards).toEqual(['writing', 'meaning', 'kun'].map((vector) => ({ vector, due: null, state: 0 })));
+    expect(info.cards).toEqual(['writing', 'meaning', 'kun'].map((vector) => ({ vector, due: null, reviewed: false })));
 
     info = await setKanjiReading(db, dict, '夜', { reading: 'ヤ', asked: true }, now);
     info = await setKanjiReading(db, dict, '夜', { reading: 'よ', asked: false }, now);
