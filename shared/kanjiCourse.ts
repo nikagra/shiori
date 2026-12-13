@@ -1,6 +1,6 @@
 import { toHiragana } from 'wanakana';
 import { kanjiCharacters } from './furigana';
-import { readingsIn, type KanjiEntry } from './kanjiEntry';
+import { kunReading, type KanjiEntry } from './kanjiEntry';
 import { testQuestions, type Question, type QuestionKind, type TestKanji, type TestWord } from './kanjiTest';
 import { shuffle, type Random } from './pageSession';
 
@@ -146,7 +146,12 @@ export function usedReadings(k: Pick<KanjiEntry, 'literal' | 'on' | 'kun'>, word
       });
       for (const r of exact.length ? exact : changed) used.add(r);
     } else {
-      for (const r of readingsIn(k, w.kana)) if (r.used) used.add(r.reading);
+      // Without furigana, a reading whose whole word shows in the kana (明るい: あか.るい, not あ.ける); one
+      // inside another found (よ in よる) is that one.
+      const kana = toHiragana(w.kana);
+      const whole = (r: string) => toHiragana(kunReading(r));
+      const found = all.filter((r) => kana.includes(whole(r)));
+      for (const r of found) if (!found.some((o) => o !== r && whole(o).length > whole(r).length && whole(o).includes(whole(r)))) used.add(r);
     }
   }
   return all.filter((r) => used.has(r));

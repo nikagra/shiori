@@ -4,11 +4,13 @@ import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
 import { KanjiFacts } from '../components/KanjiFacts';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
-import { Notice, Written } from '../components/ui';
+import { Notice, shortDate, Written } from '../components/ui';
 import { dictHref, entryHref, lessonHref, wordHref } from '../nav';
 import { lessonHeading, lessonTitle, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
+import { VECTOR_LABELS, type KanjiReviewInfo } from '../../shared/kanjiReview';
+import type { KanjiEntry } from '../../shared/kanjiEntry';
 
 // A kanji's own page, like jisho's (#/kanji/構): what it means, how it's
 // read and drawn, your words written with it first (they're your anchors),
@@ -59,6 +61,8 @@ export function KanjiPage({ literal }: { literal: string }) {
       {kanji && <KanjiFacts kanji={kanji} partPages={data.partPages} />}
 
       <StrokeOrderDetails literals={[literal]} />
+
+      {kanji && data.review && <KanjiInReview kanji={kanji} review={data.review} onChange={(review) => setData((d) => d && { ...d, review })} />}
 
       <KanjiLessons literal={literal} lessons={data.lessons} onAdded={(lessons) => setData((d) => d && { ...d, lessons })} />
 
@@ -205,6 +209,61 @@ function KanjiLessons({ literal, lessons, onAdded }: { literal: string; lessons:
           </button>
         </div>
       )}
+      {error && <Notice kind="error">{error}</Notice>}
+    </section>
+  );
+}
+
+/**
+ * The kanji in review (phase 3 of the kanji learning path): which readings
+ * are asked, those your lesson words use unless you switch one on or off
+ * here (Mikita, 8 Dec), and when each side comes back.
+ */
+function KanjiInReview({ kanji, review, onChange }: { kanji: KanjiEntry; review: KanjiReviewInfo; onChange: (review: KanjiReviewInfo) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const asked = new Set([...review.readings.on, ...review.readings.kun]);
+  const toggle = async (reading: string) => {
+    const want = !asked.has(reading);
+    setBusy(true);
+    setError(null);
+    try {
+      // Back to following the words when they'd ask the same.
+      onChange(await api.setKanjiReading(kanji.literal, reading, want === review.used.includes(reading) ? null : want));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const why = (r: string) => (r in review.byHand ? (review.byHand[r] ? 'on by hand' : 'off by hand') : review.used.includes(r) ? 'your words' : null);
+  const row = (label: string, readings: string[]) =>
+    readings.length > 0 && (
+      <div className="stack stack--tight">
+        <span className="kanji-facts__label">{label}</span>
+        <ul className="kanji-readings-asked">
+          {readings.map((r) => (
+            <li key={r}>
+              <label>
+                <input type="checkbox" checked={asked.has(r)} disabled={busy} onChange={() => toggle(r)} />
+                <span lang="ja">{r}</span>
+                {why(r) && <span className="muted small">({why(r)})</span>}
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  return (
+    <section className="card stack stack--tight" aria-label="In review" data-testid="kanji-in-review">
+      <h2>In review</h2>
+      <p className="muted small">
+        {review.introduced
+          ? review.cards.map((c) => `${VECTOR_LABELS[c.vector]}: ${c.state === 0 || !c.due ? 'new' : `next ${shortDate(new Date(c.due))}`}`).join(' · ')
+          : 'Not introduced yet: it starts review the day after its batch is learned.'}
+      </p>
+      <p className="small">Readings asked: the ones your lesson words use. Tick or untick one to decide yourself.</p>
+      {row('Kun', kanji.kun)}
+      {row('On', kanji.on)}
       {error && <Notice kind="error">{error}</Notice>}
     </section>
   );

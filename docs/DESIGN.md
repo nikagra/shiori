@@ -343,6 +343,55 @@ the kanji test used.
   the kanji test goes back on the course the next time its settings are
   saved.
 
+### Kanji review (`shared/kanjiReview.ts`, `worker/kanjiReview.ts`, KanjiReview, Grades)
+
+Phase 3 of the kanji learning path (Mikita, 8 Dec; built 13 Dec). An
+introduced kanji is kept alive by FSRS along four separate sides, as
+Renshuu does: **writing** (stroke order included), **meaning**, **on**
+readings and **kun** readings. Each side is its own card (`kanji_cards`,
+one per kanji and side) with its own schedule, graded by the same
+scheduler as words (`review`, young cards capped the same way).
+
+- **Readings asked** are the ones the kanji's lesson words use
+  (`usedReadings`, the same words a batch introduction shows: the lesson's
+  linked words and the course list's words in no lesson), unless one is
+  switched on or off by hand on the kanji's page (`kanji_readings`), which
+  wins (`askedReadings`). A kanji has an on (or kun) side only while it has
+  such a reading to ask (`vectorsOf`); a side that goes away keeps its card,
+  unasked. Without per-kanji furigana, a reading counts when its whole word
+  shows in the kana (明るい: あか.るい, not あ.ける), and one inside another
+  found (よ in よる) is that one.
+- **Cards are made when review needs them** (`today`): every side each
+  introduced kanji should have and lacks gets a new card, due now, or at the
+  end of the study day for a kanji introduced during it (so a batch learned
+  today starts tomorrow; "I know these" the same). Linking a word that uses
+  another reading adds that side the same way.
+- **Today's kanji** (`pickToday`): the sides due before the day ends,
+  grouped by kanji. Kanji already in review come first, the longest overdue
+  first; then new kanji (every side new) in the order they were introduced,
+  up to `KANJI_NEW_PER_DAY` (10) a day less those started today. A side
+  added to a kanji already in review doesn't count as new. `KANJI_PER_GO`
+  (30) at a time, then Continue.
+- **Asking** (`#/kanji-review`): one kanji at a time, its due sides in
+  order: writing first, while the kanji is hidden (one of its words in kana
+  with the kanji boxed, `WritingPrompt`, and the word's meaning; the
+  kanji's meanings when it has no words), on the drawing pad, then Show
+  answer plays the stroke order and you mark yourself on shape and order
+  together. Then the kanji shows: meaning (Show answer, self-marked), and
+  on and kun typed, a box per reading asked, in any order (`checkReadings`:
+  hiragana for on is fine; a kun box sits between the kanji and its
+  okurigana, 明＿るい, and takes the stem or the whole word). A wrong typed
+  answer counts as Again (with "It was a typo"). Each side is graded on its
+  own with the grade buttons word review uses (`GradeButtons`,
+  `AgainButton`). Sides missed come back later in the session as practice,
+  not graded, as in word review. Logged in `kanji_review_log`.
+- **Ways in**: Home and Kanji courses show "Review N kanji" once a kanji is
+  introduced (`/api/kanji-review/count`). The kanji's page has an In review
+  card: when each side comes back, and each reading ticked when it's asked,
+  with why (your words, on or off by hand).
+- Not yet: kanji leeches, and a lesson's or a test's kanji reviewed on
+  their own.
+
 ### Kanji test practice (`shared/kanjiTest.ts`, `shared/kanjiLessons.ts`, `worker/kanjiTest.ts`, KanjiTest, KanjiQuestion)
 
 Practice for the class's N4 kanji test (about 16 Dec 2026), the way it
@@ -791,6 +840,10 @@ again (its deletes come first), or rewind with Time Travel.
   above), `later` for a test kanji put off (Kanji test practice), and
   `introduced_at` once its batch is learned (migration
   `0010_kanji_introduced`, Kanji courses above).
+- `kanji_cards` (migration `0012_kanji_cards`): one per introduced kanji
+  and side (`writing`, `meaning`, `on`, `kun`), FSRS state as `cards` has;
+  `kanji_review_log` logs each grade; `kanji_readings` holds readings
+  switched on or off by hand (Kanji review above).
 - `kanji_practice`: per test question (`reading:12`, `meaning:構`), its
   misses and rights.
 - `kanji_courses`, `kanji_lessons`, `kanji_lesson_kanji` and

@@ -17,6 +17,10 @@ describe('the readings a lesson’s words use', () => {
     expect(usedReadings(school, [word('学ぶ', 'まなぶ', [['学', 'まな'], ['ぶ']])])).toEqual(['まな.ぶ']);
     // Without furigana, by the reading in the word's kana.
     expect(usedReadings(school, [word('学ぶ', 'まなぶ')])).toEqual(['まな.ぶ']);
+    // The whole word, not just its start (明るい is あか.るい, not あ.ける), and よ inside よる is よる.
+    const bright = { literal: '明', on: ['メイ'], kun: ['あ.かり', 'あか.るい', 'あ.ける'] };
+    expect(usedReadings(bright, [word('明るい', 'あかるい')])).toEqual(['あか.るい']);
+    expect(usedReadings({ literal: '夜', on: ['ヤ'], kun: ['よ', 'よる'] }, [word('夜', 'よる')])).toEqual(['よる']);
     // An exact match doesn't bring in readings that only start alike (上: うえ, not うわ).
     const up = { literal: '上', on: ['ジョウ'], kun: ['うえ', 'うわ-', 'あ.げる'] };
     expect(usedReadings(up, [word('上', 'うえ', [['上', 'うえ']])])).toEqual(['うえ']);

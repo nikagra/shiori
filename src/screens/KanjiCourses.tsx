@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonProposals, type ListSummary } from '../api';
 import { Notice, plural } from '../components/ui';
+import { KanjiReviewLink } from '../components/KanjiReviewLink';
 import { courseHref, lessonHref } from '../nav';
 import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
 
@@ -64,6 +65,7 @@ export function KanjiCourses() {
         A course is a class's or a book's kanji, in lessons. Its word list holds the words you learn for it; words from other lists can be linked to
         its lessons too.
       </p>
+      <KanjiReviewLink />
       {error && <Notice kind="error">{error}</Notice>}
       {!courses ? (
         !error && <p className="muted">Loading…</p>

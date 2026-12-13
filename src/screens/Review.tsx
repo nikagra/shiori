@@ -4,18 +4,13 @@ import { PageGrid } from '../components/PageGrid';
 import { HookEditor } from '../components/HookEditor';
 import { KanjiStrip } from '../components/KanjiStrip';
 import { LeechLinks } from '../components/Leeches';
+import { AGAIN, AgainButton, EASY, GOOD, GradeButtons, HARD } from '../components/Grades';
 import { Hook, JapaneseWord, KanaInput, Meaning, Notice, Progress, SaveStatus, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { checkReading } from '../../shared/kana';
 import { retryAt } from '../../shared/pageSession';
-import { formatInterval } from '../../shared/study';
 import { useSettings } from '../settings';
 import { speak } from '../speech';
 
-// FSRS grades (Rating in ts-fsrs). Spelled out so the client bundle needn't load the scheduler.
-const AGAIN = 1;
-const HARD = 2;
-const GOOD = 3;
-const EASY = 4;
 
 /**
  * A card in this session. `retry`: a card graded Again earlier today, asked
@@ -397,45 +392,10 @@ function ReviewCard({
       {answered && !copying && !retry && (
         <div className="stack stack--tight">
           {passed ? (
-            <>
-              <div className="grade-row" data-testid="grade-row">
-                <button className="button button--again" onClick={() => grade(AGAIN)} disabled={sending}>
-                  Again
-                </button>
-                <button className="button button--hard" onClick={() => grade(HARD)} disabled={sending}>
-                  Hard
-                </button>
-                <button className="button button--good" onClick={() => grade(GOOD)} disabled={sending || hintUsed}>
-                  Good
-                </button>
-                <button className="button button--easy" onClick={() => grade(EASY)} disabled={sending || hintUsed}>
-                  Easy
-                </button>
-              </div>
-              {showIntervals && (
-                <>
-                  <div className="grade-row grade-intervals" data-testid="grade-intervals" aria-label="When the word comes back">
-                    {(['again', 'hard', 'good', 'easy'] as const).map((g) => (
-                      <span key={g}>
-                        <span className="approx">~</span>
-                        {formatInterval(item.intervals[g])}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="muted small grade-hint">
-                    When the word comes back after each grade. <a href="#/settings/grading">How grading works</a>
-                  </p>
-                </>
-              )}
-            </>
+            <GradeButtons intervals={item.intervals} showIntervals={showIntervals} sending={sending} capped={hintUsed} onGrade={grade} />
           ) : (
             <>
-              <button className="button button--again button--wide" onClick={() => grade(AGAIN)} disabled={sending}>
-                Continue
-              </button>
-              <p className="muted small grade-hint" data-testid="again-note">
-                Counted as Again{showIntervals && <span data-testid="grade-intervals">: back in ~{formatInterval(item.intervals.again)}</span>}
-              </p>
+              <AgainButton intervals={item.intervals} showIntervals={showIntervals} sending={sending} onAgain={() => grade(AGAIN)} />
               {!reading && !gaveUp && (
                 <button className="link-button" onClick={() => setTyped({ ...typed!, typo: true })}>
                   It was a typo — count it as correct

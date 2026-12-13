@@ -1,5 +1,5 @@
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { similarKanji, type KanjiTestData } from '../shared/kanjiTest';
+import { similarKanji, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
 import * as db from './db';
 import { listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
@@ -42,7 +42,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
     settings,
     courses: courses.map((c) => ({ id: c.id, name: c.name })),
     lessons,
-    words: words.map((w) => ({ id: w.id, kanji: w.kanji!, kana: w.kana, coreMeaning: w.coreMeaning, furigana: w.furigana, lessons: w.lessons })),
+    words: words.map(toTestWord),
     stats,
   };
 }

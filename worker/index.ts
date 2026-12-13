@@ -9,6 +9,7 @@ import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
 import { batchData } from './kanjiBatch';
+import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
 
 export interface Env {
@@ -249,7 +250,44 @@ app.get('/kanji/:literal', async (c) => {
     // Parts that are kanji in their own right (日 in 明, 亻 in 休) open their pages.
     kanjiEntries(c.env.DICT, kanji?.parts ?? []).then((parts) => parts.map((p) => p.literal)),
   ]);
-  return c.json({ literal, kanji: kanji ?? null, words, hook, dictWords, mine, partPages, lessons: await courses.lessonsOfKanji(c.env.DB, literal) });
+  const [lessons, review] = await Promise.all([courses.lessonsOfKanji(c.env.DB, literal), kanjiReviewInfo(c.env.DB, c.env.DICT, literal)]);
+  return c.json({ literal, kanji: kanji ?? null, words, hook, dictWords, mine, partPages, lessons, review });
+});
+
+// Body { reading, asked }: a reading asked in review (true) or not (false) whatever your words use, or back to following them (null).
+app.put('/kanji/:literal/readings', async (c) => c.json(await setKanjiReading(c.env.DB, c.env.DICT, c.req.param('literal'), await c.req.json(), new Date())));
+
+// Kanji review (worker/kanjiReview.ts): today's kanji with their sides due, how many, and grading one side.
+app.get('/kanji-review', async (c) => {
+  const start = dateParam(c.req.query('dayStart'), 'dayStart');
+  const end = dateParam(c.req.query('dayEnd'), 'dayEnd');
+  return c.json(await kanjiReviewQueue(c.env.DB, c.env.DICT, start, end, new Date()));
+});
+
+app.get('/kanji-review/count', async (c) => {
+  const start = dateParam(c.req.query('dayStart'), 'dayStart');
+  const end = dateParam(c.req.query('dayEnd'), 'dayEnd');
+  return c.json(await kanjiReviewCount(c.env.DB, c.env.DICT, start, end, new Date()));
+});
+
+app.post('/kanji-review/:cardId', async (c) => {
+  const body = await c.req.json<{ rating?: unknown; answer?: unknown; correct?: unknown; durationMs?: unknown; due?: unknown }>();
+  const grades: unknown[] = [Rating.Again, Rating.Hard, Rating.Good, Rating.Easy];
+  if (!grades.includes(body.rating)) throw new db.AppError(400, 'rating must be 1–4');
+  return c.json(
+    await submitKanjiReview(
+      c.env.DB,
+      {
+        cardId: intParam(c.req.param('cardId'), 'cardId'),
+        rating: body.rating as Grade,
+        answer: typeof body.answer === 'string' ? body.answer.slice(0, 200) : null,
+        correct: typeof body.correct === 'boolean' ? body.correct : null,
+        durationMs: typeof body.durationMs === 'number' ? Math.round(body.durationMs) : null,
+        due: typeof body.due === 'string' ? body.due : null,
+      },
+      new Date(),
+    ),
+  );
 });
 
 app.put('/kanji/:literal/hook', async (c) => {
@@ -386,6 +424,10 @@ app.post('/test/make-due', async (c) => {
   const direction = c.req.query('direction');
   if (direction !== undefined && direction !== 'jp_en' && direction !== 'en_jp') throw new db.AppError(400, 'direction must be jp_en or en_jp');
   await db.makeAllDue(c.env.DB, new Date(), direction);
+  return c.json({ ok: true });
+});
+app.post('/test/kanji-due', async (c) => {
+  await makeKanjiDue(c.env.DB, new Date());
   return c.json({ ok: true });
 });
 app.post('/test/lapses/:wordId', async (c) => {

@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-11)
+## Status (2026-12-13)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -176,6 +176,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   test practice reads its lessons from the course. Migration
   `0009_kanji_courses` (Sakura N4 seeded): run `npm run db:migrate:local`
   after pulling.
+- **Kanji review** (13 Dec, phase 3): `#/kanji-review`, introduced
+  kanji in FSRS along four sides (writing, meaning, on, kun). Migration
+  `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
 - **Kanji batches** (9 Dec, phase 2): each lesson's batches of three are
   learned on their own screen (introduction, then a check), and a lesson
   shows how many of its kanji are introduced (each kanji opens at the top
@@ -339,9 +342,16 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        `0010_kanji_introduced`). "I know these" marks a lesson known at
        once. Sakura N4 goes through them as a refresher. Not yet: a missed
        kanji asking for one more trace.
-     - Phase 3 (after the test): kanji cards in FSRS with four sides
-       (meaning, on, kun, writing with strokes), readings asked are those
-       the lesson's words use, and tests by scope (a lesson, or many).
+     - Phase 3a: ~~kanji review~~ Done (13 Dec, built before the test,
+       merged after it): introduced kanji get FSRS cards for four sides
+       (writing with strokes, meaning, on, kun), asked together per kanji
+       and graded each on its own (`#/kanji-review`, Home shows how many
+       are due), up to 10 new kanji a day, from the day after the batch.
+       Readings asked are those the lesson's words use; a kanji's page can
+       switch one on or off. Migration `0012_kanji_cards`: run
+       `npm run db:migrate:local` after pulling. Not yet: kanji leeches.
+     - Phase 3b: tests by scope (a lesson, or many), with readiness per
+       lesson and the Home countdown for the nearest test.
      - Phase 4: N3.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji

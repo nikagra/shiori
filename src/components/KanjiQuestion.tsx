@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { checkReading } from '../../shared/kana';
-import { kanjiToWrite, readingTraps, TRAP_LABELS, writingPrompt, type Question } from '../../shared/kanjiTest';
+import { kanjiToWrite, readingTraps, TRAP_LABELS, writingPrompt, type PromptPart, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
 import { StrokeOrderDetails } from './StrokeOrder';
 import { DrawingPad } from './DrawingPad';
@@ -125,18 +125,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
     return (
       <article className="card flash stack" data-testid="kanji-question" data-kind="writing">
         <p className="muted small">Write the boxed kanji, below or on paper.</p>
-        <p className="kanji-question__prompt" lang="ja" data-testid="writing-prompt" aria-label={prompt.map((p) => (p.blank ? `[${p.reading}]` : p.text)).join('')}>
-          {prompt.map((p, i) =>
-            p.reading === undefined ? (
-              <span key={i}>{p.text}</span>
-            ) : (
-              <ruby key={i}>
-                {p.blank ? [...p.text].map((_, j) => <span key={j} className="kanji-blank" />) : p.text}
-                <rt>{p.reading}</rt>
-              </ruby>
-            ),
-          )}
-        </p>
+        <WritingPrompt prompt={prompt} />
         <p className="prompt-meaning">{word.coreMeaning}</p>
         {/* Stays as you drew it after Show answer, to compare. */}
         <DrawingPad count={toWrite.length} />
@@ -187,5 +176,23 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
         </>
       )}
     </article>
+  );
+}
+
+/** A word in kana with the kanji to write as boxes under their reading (writingPrompt); its other kanji are written out. */
+export function WritingPrompt({ prompt }: { prompt: readonly PromptPart[] }) {
+  return (
+    <p className="kanji-question__prompt" lang="ja" data-testid="writing-prompt" aria-label={prompt.map((p) => (p.blank ? `[${p.reading}]` : p.text)).join('')}>
+      {prompt.map((p, i) =>
+        p.reading === undefined ? (
+          <span key={i}>{p.text}</span>
+        ) : (
+          <ruby key={i}>
+            {p.blank ? [...p.text].map((_, j) => <span key={j} className="kanji-blank" />) : p.text}
+            <rt>{p.reading}</rt>
+          </ruby>
+        ),
+      )}
+    </p>
   );
 }

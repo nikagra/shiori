@@ -7,6 +7,7 @@ import type { WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
 import type { KanjiTestData, KanjiTestSettings } from '../shared/kanjiTest';
 import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
+import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -171,6 +172,8 @@ export interface KanjiPageData {
   partPages: string[];
   /** The kanji lessons it's taught in, one per course at most. */
   lessons: LessonRef[];
+  /** Its review: the readings asked and when each side comes back (null while the kanji aren't loaded). */
+  review: KanjiReviewInfo | null;
 }
 
 /** A kanji lesson with its words (worker/kanjiCourses.ts LessonDetail). */
@@ -307,6 +310,15 @@ export const api = {
   kanjiBatch: (lessonId: number, number: number) => call<BatchData>('GET', `/kanji-lessons/${lessonId}/batches/${number}`),
   /** Marks kanji introduced (a batch's check passed, or "I know these"), or not yet. */
   setKanjiIntroduced: (kanji: string[], introduced: boolean) => call<{ ok: true }>('PUT', '/kanji/introduced', { kanji, introduced }),
+  /** A reading asked in review (true) or not (false) whatever your words use, or back to following them (null). */
+  setKanjiReading: (literal: string, reading: string, asked: boolean | null) =>
+    call<KanjiReviewInfo>('PUT', `/kanji/${encodeURIComponent(literal)}/readings`, { reading, asked }),
+  kanjiReview: () => call<KanjiReviewQueue>('GET', `/kanji-review?${dayQuery()}`),
+  /** Kanji due today, and how many are introduced (in review at all). */
+  kanjiReviewCount: () => call<{ due: number; introduced: number }>('GET', `/kanji-review/count?${dayQuery()}`),
+  /** Grades one side of a kanji. `due`: as shown, so a retried answer that already got through isn't counted twice. */
+  submitKanjiReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
+    call<{ due: string; rating: number }>('POST', `/kanji-review/${cardId}`, body),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
   kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),
