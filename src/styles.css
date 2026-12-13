@@ -1321,6 +1321,36 @@ a.kanji-strip__item:hover {
   gap: 10px;
 }
 
+.kanji-tests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.kanji-test {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.kanji-test.is-active {
+  border-color: var(--accent);
+}
+
+.kanji-test p {
+  margin: 0;
+}
+
+.kanji-lesson__ready {
+  margin: 0;
+}
+
 .kanji-lesson {
   display: flex;
   flex-direction: column;

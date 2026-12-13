@@ -9,6 +9,7 @@ import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
+import { createTest } from '../worker/kanjiTests';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { createDictDb, createTestDb } from './d1';
 
@@ -68,6 +69,7 @@ async function studySomething() {
   const lesson = await createLesson(db, course.id, { label: '1-1', title: '駐車場 Parking', group: 'Week 1' }, now);
   await updateLesson(db, lesson.id, { kanji: withKanji.kanji! }, now);
   await linkWords(db, [{ lessonId: lesson.id, wordId: withKanji.id }], now);
+  await createTest(db, { courseId: course.id, name: "Mikita's \"1-1\" quiz", date: '2026-12-16', lessons: [lesson.id] }, now);
   // A kanji in review, one side graded, a reading switched on by hand.
   const dict = createDictDb();
   await repo.setKanjiIntroduced(db, ['構'], true, days(now, -1));
@@ -156,7 +158,7 @@ describe('backup file', () => {
     delete (old.tables as Partial<Backup['tables']>).lists;
     delete (old.tables as Partial<Backup['tables']>).list_words;
     // Nor kanji courses, which point at lists.
-    for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
+    for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words', 'kanji_tests'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
     for (const row of [...old.tables.words, ...old.tables.pages]) delete row.list_id;
     // An import label that isn't one of the starting lists becomes a list of its own.
     old.tables.words.at(-1)!.source_list = 'Yotsuba';

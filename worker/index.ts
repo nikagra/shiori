@@ -8,6 +8,7 @@ import { clearNightly, nightlyStatus, saveNightly } from './backup';
 import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
+import * as tests from './kanjiTests';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
@@ -314,6 +315,18 @@ app.put('/kanji-test/later', async (c) => {
 app.post('/kanji-test/answer', async (c) => {
   const body = await c.req.json<{ question?: unknown; right?: unknown }>();
   await db.recordKanjiAnswer(c.env.DB, body.question, body.right, new Date());
+  return c.json({ ok: true });
+});
+
+// Kanji tests with a scope (worker/kanjiTests.ts): a name, a date and the lessons covered.
+app.get('/kanji-tests', async (c) => c.json(await tests.listTests(c.env.DB)));
+
+app.post('/kanji-tests', async (c) => c.json(await tests.createTest(c.env.DB, await c.req.json(), new Date()), 201));
+
+app.put('/kanji-tests/:id', async (c) => c.json(await tests.updateTest(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
+
+app.delete('/kanji-tests/:id', async (c) => {
+  await tests.deleteTest(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
 });
 

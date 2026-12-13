@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   'kanji_cards',
   'kanji_review_log',
   'kanji_readings',
+  'kanji_tests',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
@@ -48,10 +49,11 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   kanji_cards: '0012_kanji_cards',
   kanji_review_log: '0012_kanji_cards',
   kanji_readings: '0012_kanji_cards',
+  kanji_tests: '0013_kanji_tests',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0012_kanji_cards';
+export const BACKUP_SCHEMA = '0013_kanji_tests';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -196,7 +198,7 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
     }
     if (!hasCourses) lines.splice(1, 0, ...keepCourse);
   } else {
-    if (hasCourses) lines.push('DELETE FROM kanji_lesson_words;', 'DELETE FROM kanji_lesson_kanji;', 'DELETE FROM kanji_lessons;', 'DELETE FROM kanji_courses;');
+    if (hasCourses) lines.push('DELETE FROM kanji_tests;', 'DELETE FROM kanji_lesson_words;', 'DELETE FROM kanji_lesson_kanji;', 'DELETE FROM kanji_lessons;', 'DELETE FROM kanji_courses;');
     else lines.push(...keepCourse);
     if (backup.schema >= TABLE_SINCE.lists) lines.push('DELETE FROM lists;');
   }

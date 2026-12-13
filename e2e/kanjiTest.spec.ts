@@ -26,6 +26,24 @@ async function pickLessons(page: Page, lessons: number[]) {
   for (const n of lessons) await page.getByTestId('kanji-lesson').nth(n - 1).getByRole('checkbox').check();
 }
 
+/** "2026-12-26": `days` from today. */
+function inDays(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** A new test of the lessons picked. */
+async function addTest(page: Page, name: string, days: number) {
+  await page.getByRole('button', { name: 'New test' }).click();
+  const form = page.getByRole('form', { name: 'New test' });
+  await form.getByLabel('Name').fill(name);
+  await form.getByLabel('Date').fill(inDays(days));
+  const saved = page.waitForResponse((r) => r.url().endsWith('/api/kanji-tests') && r.request().method() === 'POST');
+  await form.getByRole('button', { name: 'Add test' }).click();
+  expect((await saved).ok()).toBeTruthy();
+}
+
 /** Only these kinds of question. */
 async function pickKinds(page: Page, kinds: string[]) {
   for (const kind of ['Reading', 'Writing', 'Look-alikes', 'Meaning']) {
@@ -43,16 +61,19 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await expect(page.getByLabel('Words from')).toHaveValue(/\d+/);
   await expect(page.getByText('2 words written with kanji, in Sakura Kanji Vocab or linked to a lesson.')).toBeVisible();
 
-  // The test date counts down, here and on Home.
-  const date = new Date();
-  date.setDate(date.getDate() + 13);
-  const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  await page.getByLabel('Test date').fill(iso);
-  await expect(page.getByTestId('test-countdown')).toHaveText('Test in 13 days');
+  await expect(page.getByText('No tests yet. A new test covers the lessons you pick below.')).toBeVisible();
 
   // Lessons 2 and 10: 明るい and 夜 are asked, with every kanji's meaning.
   await pickLessons(page, [2, 10]);
   await expect(page.getByTestId('kanji-test-summary')).toHaveText('25 questions on 20 kanji, from 2 words.');
+
+  // A test of them counts down, here and on Home.
+  await addTest(page, 'L2 and L10 quiz', 13);
+  const quiz = page.getByTestId('kanji-test');
+  await expect(quiz).toContainText('Lesson test: L2, L10');
+  await expect(quiz).toContainText('Test in 13 days');
+  await expect(quiz.getByTestId('kanji-test-readiness')).toHaveText('0 of 20 kanji introduced · 0 of 2 words learned · 0 of 25 questions right');
+  await expect(quiz.getByRole('button', { name: 'Preparing' })).toBeDisabled();
   // 夜 for later: no questions about it, nor about 夜 the word.
   await page.getByRole('button', { name: /^夜: night, evening, now$/ }).click();
   await expect(page.getByRole('button', { name: /^夜: night, evening, later$/ })).toHaveAttribute('aria-pressed', 'false');
@@ -103,7 +124,67 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await expect(page.getByText('Done, all 1 question right the first time.')).toBeVisible();
 
   await page.goto('/#/');
+  await expect(page.getByTestId('kanji-test-card')).toContainText('L2 and L10 quiz');
   await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
+});
+
+test('lesson and summary tests: Prepare picks their lessons, Home counts down to the nearest', async ({ page, request }, testInfo) => {
+  await kanjiVocab(request);
+  await page.goto('/#/kanji-test');
+  // No test yet: every lesson is picked, as before.
+  await expect(page.getByTestId('kanji-test-summary')).toContainText('on 200 kanji');
+  await page.goto('/#/');
+  await expect(page.getByTestId('kanji-test-card')).toHaveCount(0);
+
+  await page.goto('/#/kanji-test');
+  await addTest(page, 'N4 summary', 30);
+  await pickLessons(page, [2]);
+  await addTest(page, 'L2 test', 3);
+  const tests = page.getByTestId('kanji-test');
+  // The nearest first; the one whose lessons are picked is the one prepared for.
+  await expect(tests.nth(0)).toContainText('L2 test');
+  await expect(tests.nth(0)).toContainText('Lesson test: L2');
+  await expect(tests.nth(0).getByRole('button', { name: 'Preparing' })).toBeVisible();
+  await expect(tests.nth(1)).toContainText('Summary test: L1–L20');
+  await expect(tests.nth(1)).toContainText('Test in 30 days');
+  await expect(page.getByTestId('kanji-lesson').nth(1).getByTestId('lesson-readiness')).toHaveText('0 of 10 kanji introduced · 0 of 1 word learned · 0 of 12 questions right');
+
+  // Prepare picks the summary's lessons; picking another lesson stops preparing for it.
+  await tests.nth(1).getByRole('button', { name: 'Prepare' }).click();
+  await expect(page.getByTestId('kanji-test-summary')).toContainText('on 200 kanji');
+  await expect(tests.nth(1).getByRole('button', { name: 'Preparing' })).toBeVisible();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '125-kanji-tests');
+  await page.getByTestId('kanji-lesson').nth(0).getByRole('checkbox').uncheck();
+  await expect(tests.nth(1).getByRole('button', { name: 'Prepare' })).toBeEnabled();
+
+  // Edit: its lessons become the ones picked (L2 to L20 now), the name changes.
+  await tests.nth(1).getByRole('button', { name: 'Edit' }).click();
+  const form = page.getByRole('form', { name: 'Edit N4 summary' });
+  await expect(form.getByTestId('kanji-test-form-lessons')).toHaveText('Summary test: the 20 lessons picked below (L1–L20).');
+  await page.getByTestId('kanji-lesson').nth(0).getByRole('checkbox').uncheck();
+  await expect(form.getByTestId('kanji-test-form-lessons')).toHaveText('Summary test: the 19 lessons picked below (L2–L20).');
+  await form.getByLabel('Name').fill('N4 summary L2–L20');
+  await shot(page, testInfo, '126-kanji-test-edit');
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(tests.nth(1)).toContainText('Summary test: L2–L20');
+
+  // Home counts down to the nearest; its link prepares for it.
+  await page.goto('/#/');
+  const card = page.getByTestId('kanji-test-card');
+  await expect(card).toContainText('L2 test');
+  await expect(card).toContainText('Test in 3 days');
+  await card.getByRole('link', { name: 'Practise kanji' }).click();
+  await expect(page.getByTestId('kanji-test-summary')).toContainText('on 10 kanji');
+  await expect(page.getByTestId('kanji-test').nth(0).getByRole('button', { name: 'Preparing' })).toBeVisible();
+
+  // Deleted, the summary is next.
+  page.once('dialog', (d) => d.accept());
+  await page.getByTestId('kanji-test').nth(0).getByRole('button', { name: 'Edit' }).click();
+  await page.getByRole('form', { name: 'Edit L2 test' }).getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByTestId('kanji-test')).toHaveCount(1);
+  await page.goto('/#/');
+  await expect(page.getByTestId('kanji-test-card')).toContainText('N4 summary L2–L20');
 });
 
 test('look-alikes, writing and meanings', async ({ page, request }, testInfo) => {

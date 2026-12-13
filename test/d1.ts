@@ -16,6 +16,8 @@ class Statement {
   ) {}
 
   bind(...params: unknown[]) {
+    // D1 refuses a query with more than 100 bound values ("too many SQL variables").
+    if (params.length > 100) throw new Error(`too many SQL variables: ${params.length} (D1 binds at most 100)`);
     return new Statement(this.db, this.sql, params.map((p) => (p === undefined ? null : (p as SQLInputValue))));
   }
 

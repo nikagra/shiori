@@ -118,10 +118,11 @@ export async function updateCourse(db: D1Database, id: number, body: unknown, no
   }
 }
 
-/** Deletes a course with its lessons and links. The words stay in their lists. */
+/** Deletes a course with its lessons, links and tests. The words stay in their lists. */
 export async function deleteCourse(db: D1Database, id: number): Promise<void> {
   await courseExists(db, id);
   await db.batch([
+    db.prepare('DELETE FROM kanji_tests WHERE course_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lesson_words WHERE lesson_id IN (SELECT id FROM kanji_lessons WHERE course_id = ?)').bind(id),
     db.prepare('DELETE FROM kanji_lesson_kanji WHERE course_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lessons WHERE course_id = ?').bind(id),

@@ -354,8 +354,12 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        Readings asked are those the lesson's words use; a kanji's page can
        switch one on or off. Migration `0012_kanji_cards`: run
        `npm run db:migrate:local` after pulling. Not yet: kanji leeches.
-     - Phase 3b: tests by scope (a lesson, or many), with readiness per
-       lesson and the Home countdown for the nearest test.
+     - Phase 3b: ~~tests by scope~~ Done (13 Dec, second PR after #35;
+       to merge after the test): tests of a lesson or many (lesson and
+       summary tests), each with a date, readiness per lesson and test,
+       Prepare to practise its lessons, and Home counting down to the
+       nearest. Migration `0013_kanji_tests` keeps the test date set so
+       far as a test of the whole course.
      - Phase 4: N3.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji

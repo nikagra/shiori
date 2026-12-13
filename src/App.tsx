@@ -82,7 +82,7 @@ export function App() {
       );
       break;
     case 'kanji-test':
-      screen = <KanjiTest key={visit} />;
+      screen = <KanjiTest key={visit} testId={idParam(params.get('test'))} />;
       break;
     case 'kanji-review':
       screen = <KanjiReview key={visit} />;

@@ -453,9 +453,21 @@ FSRS (kanji cards come after the test).
   screen or a reload **Continue (18 of 20 left)** carries on; finishing it
   or starting a new go forgets it. Going over a go's misses isn't kept, so
   it doesn't replace a go left unfinished.
-- **Ways in**: a Kanji test card on Practise, and on Home while a test date
-  is set and not past ("Test in 13 days"). The course and date are settings
-  (`kanji_test`); the list is the course's own.
+- **Tests** (phase 3b; Mikita, 8 Dec): a course's tests, each a name, a
+  date and the lessons it covers (`kanji_tests`, migration
+  `0013_kanji_tests`, which turned the one test date kept until then into
+  a test of the whole course). One or two lessons make a **lesson test**,
+  more a **summary test**: the same thing with a different scope. Each
+  shows its countdown and readiness: kanji introduced, words learned (in
+  review) and questions answered right more often than missed
+  (`lessonReadiness`, also under each lesson). **Prepare** picks its
+  lessons; a new or edited test covers the lessons picked. Coming in, the
+  lessons are the test asked for (`?test=`) or the nearest; with no test,
+  every lesson, as before.
+- **Ways in**: a Kanji test card on Practise, and on Home while a test is
+  coming up, named and counting down to the nearest ("Test in 13 days");
+  its link prepares for that test. The course is a setting (`kanji_test`);
+  the list is the course's own.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
@@ -851,6 +863,8 @@ again (its deletes come first), or rewind with Time Travel.
   and side (`writing`, `meaning`, `on`, `kun`), FSRS state as `cards` has;
   `kanji_review_log` logs each grade; `kanji_readings` holds readings
   switched on or off by hand (Kanji review above).
+- `kanji_tests` (migration `0013_kanji_tests`): a course's tests: name,
+  date, and the lessons covered as a JSON array of lesson ids.
 - `kanji_practice`: per test question (`reading:12`, `meaning:構`), its
   misses and rights.
 - `kanji_courses`, `kanji_lessons`, `kanji_lesson_kanji` and
