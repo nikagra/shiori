@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { fitSquare } from '../../shared/drawingPad';
 
 // Squares to write kanji in with a finger (Mikita, 3 Dec: practising in bed
 // with only the phone). One square per kanji to write, with a dashed cross
@@ -67,19 +68,22 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<Point[] | null>(null);
 
-  // The canvas has as many pixels as the screen shows, so lines stay sharp.
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
     const size = () => {
-      const px = Math.round(c.clientWidth * (window.devicePixelRatio || 1));
-      if (px > 0 && c.width !== px) c.width = c.height = px;
+      fitSquare(c, c.clientWidth, window.devicePixelRatio);
       draw(c, strokes, ghost);
     };
     size();
     const observer = new ResizeObserver(size);
     observer.observe(c);
-    return () => observer.disconnect();
+    // Moved to a screen with another pixel ratio, it's the same size on the page: resized all the same.
+    window.addEventListener('resize', size);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', size);
+    };
   }, [strokes, ghost]);
 
   const point = (e: PointerEvent<HTMLCanvasElement>): Point => {

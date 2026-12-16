@@ -6,7 +6,10 @@
 //         Kana-only words leave the kanji field empty, so there are two spaces.
 //         Mastery is a percentage, `--` when never studied, and 255 is a
 //         placeholder the export writes for some words (the app shows a real
-//         percentage for them), so we treat it as unknown.
+//         percentage for them), so we treat it as unknown. Some lines come
+//         without it (Mikita, 16 Dec): they're still custom lines, told by
+//         their head (`かな 漢字 漢字/かな`), not read as basic ones, which
+//         took the Godan verb's " - " for the meaning's.
 
 import { splitTopLevel } from './meaning';
 
@@ -65,6 +68,13 @@ const POS_AT_END = new RegExp(` ((?:${POS_ATOM})(?:/(?:${POS_ATOM}))*)$`);
 const MASTERY_AT_END = / (--|\d{1,3})$/;
 const KANA_ONLY = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・〜～]+$/u;
 
+/** A custom line's head: kana, kanji (or nothing), then kanji/kana (or the kana again). */
+export function looksCustom(text: string): boolean {
+  const [kana, kanji, both] = text.split(' ', 3);
+  if (both === undefined || !KANA_ONLY.test(kana)) return false;
+  return kanji === '' ? both === kana : both === `${kanji}/${kana}`;
+}
+
 /** The senses of a definition, split on ";" outside brackets: "closing (for the day; of a museum)" stays whole. */
 export const splitSenses = (definitions: string): string[] => splitTopLevel(definitions, ';');
 
@@ -89,6 +99,10 @@ export function parseBasicLine(text: string, line: number): ImportedWord | Parse
   if (sep === -1) return { line, text, reason: 'missing " - " between word and meaning' };
   const head = splitHead(text.slice(0, sep).trim());
   if (!head) return { line, text, reason: 'could not read the word' };
+  // A reading with Latin letters is a line cut in the wrong place (its
+  // definition taken for the reading). Full-width letters and marks, as in
+  // ＣＤ or どうして？, are kana words' own.
+  if (/[A-Za-z]/.test(head.kana)) return { line, text, reason: 'could not read the word (its reading is not kana)' };
   const senses = splitSenses(text.slice(sep + 3));
   if (senses.length === 0) return { line, text, reason: 'no meaning' };
   return { ...head, senses, pos: null, mastery: null, line };
@@ -105,9 +119,9 @@ export function parseCustomLine(text: string, line: number): ImportedWord | Pars
   const kanjiField = text.slice(first + 1, second);
   const rest = text.slice(third + 1);
 
+  // Mastery is left out by some exports.
   const masteryMatch = rest.match(MASTERY_AT_END);
-  if (!masteryMatch) return { line, text, reason: 'missing mastery at end of line' };
-  const withoutMastery = rest.slice(0, masteryMatch.index);
+  const withoutMastery = masteryMatch ? rest.slice(0, masteryMatch.index) : rest;
 
   const posMatch = withoutMastery.match(POS_AT_END);
   const pos = posMatch ? posMatch[1] : null;
@@ -120,15 +134,15 @@ export function parseCustomLine(text: string, line: number): ImportedWord | Pars
     kanji: kanjiField === '' ? null : kanjiField,
     senses,
     pos,
-    mastery: parseMastery(masteryMatch[1]),
+    mastery: masteryMatch ? parseMastery(masteryMatch[1]) : null,
     line,
   };
 }
 
 export function detectFormat(lines: string[]): 'basic' | 'custom' {
   const sample = lines.slice(0, 20);
-  const custom = sample.filter((l) => MASTERY_AT_END.test(l)).length;
-  const basic = sample.filter((l) => l.includes(' - ') && !MASTERY_AT_END.test(l)).length;
+  const custom = sample.filter((l) => looksCustom(l) || MASTERY_AT_END.test(l)).length;
+  const basic = sample.filter((l) => l.includes(' - ') && !looksCustom(l) && !MASTERY_AT_END.test(l)).length;
   return custom > basic ? 'custom' : 'basic';
 }
 
@@ -141,7 +155,9 @@ export function parseRenshuuExport(text: string): ParseResult {
   lines.forEach((raw, i) => {
     const text = raw.trimEnd();
     if (text.trim() === '') return;
-    const result = format === 'custom' ? parseCustomLine(text, i + 1) : parseBasicLine(text, i + 1);
+    // Each line by its own shape, the file's format deciding only when it's unclear.
+    const custom = looksCustom(text) || (format === 'custom' && !text.includes(' - '));
+    const result = custom ? parseCustomLine(text, i + 1) : parseBasicLine(text, i + 1);
     if ('reason' in result) issues.push(result);
     else words.push(result);
   });
