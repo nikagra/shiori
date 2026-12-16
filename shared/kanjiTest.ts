@@ -32,6 +32,16 @@ export interface TestWord {
   lessons?: number[];
 }
 
+/** A word of yours, with its course lessons, as questions use it. */
+export const toTestWord = (w: { id: number; kanji: string | null; kana: string; coreMeaning: string; furigana: Ruby[] | null; lessons?: number[] }): TestWord => ({
+  id: w.id,
+  kanji: w.kanji ?? '',
+  kana: w.kana,
+  coreMeaning: w.coreMeaning,
+  furigana: w.furigana,
+  lessons: w.lessons,
+});
+
 /** A test kanji with what its questions need. */
 export interface TestKanji {
   literal: string;
@@ -116,6 +126,10 @@ export function similarKanji(
  */
 export const wordsForLessons = (words: readonly TestWord[], picked: ReadonlySet<number>) =>
   words.filter((w) => !w.lessons?.length || w.lessons.some((l) => picked.has(l)));
+
+/** A lesson's words written with any of these kanji: its linked words, and the course list's words linked to no lesson. */
+export const lessonWordsWith = (words: readonly TestWord[], lessonId: number, kanji: readonly string[]) =>
+  wordsForLessons(words, new Set([lessonId])).filter((w) => kanji.some((k) => w.kanji.includes(k)));
 
 /**
  * The questions for the kanji asked about now: each word using one of them

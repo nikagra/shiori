@@ -99,9 +99,10 @@ test("a word's kanji lessons, a list linked at once, and a Renshuu list imported
   // The rest of the list at once: 夜 goes to L10; 明るい is linked already, ねこ has no kanji.
   await page.goto('/#/kanji-courses');
   await page.getByTestId('kanji-course').click();
+  // Saved before going on: the link screen reads the course's list.
+  const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/kanji-courses\/\d+$/.test(r.url()));
   await page.getByLabel('Word list of the course').selectOption({ label: 'Sakura Kanji Vocab' });
-  // The link takes the list once the course has saved it.
-  await expect(page.getByRole('link', { name: 'Link words to lessons' })).toHaveAttribute('href', new RegExp(`list=${vocab}`));
+  await saved;
   await page.getByRole('link', { name: 'Link words to lessons' }).click();
   await expect(page.getByLabel('Words from list')).toHaveValue(String(vocab));
   const proposals = page.getByTestId('link-proposals').getByRole('listitem');

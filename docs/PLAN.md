@@ -176,6 +176,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   test practice reads its lessons from the course. Migration
   `0009_kanji_courses` (Sakura N4 seeded): run `npm run db:migrate:local`
   after pulling.
+- **Kanji review** (13 Dec, phase 3): `#/kanji-review`, introduced
+  kanji in FSRS along four sides (writing, meaning, on, kun). Migration
+  `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
 - **Kanji batches** (9 Dec, phase 2): each lesson's batches of three are
   learned on their own screen (introduction, then a check), and a lesson
   shows how many of its kanji are introduced (each kanji opens at the top
@@ -185,6 +188,9 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   when imported or added to it, or ticked in its editor or under its
   dictionary entry; its progress is the same in each. Migration
   `0011_list_words`: run `npm run db:migrate:local` after pulling.
+- **Kanji review** (13 Dec, phase 3a): `#/kanji-review`, introduced
+  kanji in FSRS along four sides (writing, meaning, on, kun). Migration
+  `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
 - **Fixes (16 Dec)**: the drawing pad's strokes land under the pointer
   and stay sharp (its canvas got its height too); Renshuu custom lines
   without mastery import right (働く had come in with its definition as
@@ -343,9 +349,17 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        `0010_kanji_introduced`). "I know these" marks a lesson known at
        once. Sakura N4 goes through them as a refresher. Not yet: a missed
        kanji asking for one more trace.
-     - Phase 3 (after the test): kanji cards in FSRS with four sides
-       (meaning, on, kun, writing with strokes), readings asked are those
-       the lesson's words use, and tests by scope (a lesson, or many).
+     - Phase 3a: ~~kanji review~~ Done (13 Dec, PR #35; to merge after
+       the test unless Mikita says otherwise): introduced kanji get FSRS cards for four sides
+       (writing with strokes, meaning, on, kun), asked together per kanji
+       and graded each on its own (`#/kanji-review`, Home shows how many
+       are due), up to 10 new kanji a day, from the day after the batch
+       (which counts as each side's first review: gaps 1, 2, 4, 8 days).
+       Readings asked are those the lesson's words use; a kanji's page can
+       switch one on or off. Migration `0012_kanji_cards`: run
+       `npm run db:migrate:local` after pulling. Not yet: kanji leeches.
+     - Phase 3b: tests by scope (a lesson, or many), with readiness per
+       lesson and the Home countdown for the nearest test.
      - Phase 4: N3.
 
 9. **The dictionary from anywhere** (Mikita, 3 Dec): look a word or kanji

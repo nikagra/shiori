@@ -1630,3 +1630,81 @@ html.drawing * {
 .kanji-facts__reading--other {
   opacity: 0.55;
 }
+
+/* Kanji review: the sides asked today, a box per reading, and the answer. */
+.kanji-review__sides {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.badge--current {
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.badge--done {
+  opacity: 0.55;
+}
+
+.kanji-review__boxes,
+.kanji-review__grades {
+  width: 100%;
+}
+
+.kanji-review__box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-jp);
+  font-size: 1.6rem;
+}
+
+.kanji-review__box input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 14rem;
+  font-size: 1.3rem;
+  font-family: var(--font-jp);
+}
+
+.kanji-review__readings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 0;
+  font-family: var(--font-jp);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.kanji-review__reading {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* A kanji's readings on its page, each asked in review or not. */
+.kanji-readings-asked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kanji-readings-asked label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kanji-review__all {
+  width: 100%;
+  text-align: left;
+}

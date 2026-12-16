@@ -1,6 +1,6 @@
 import { batches, usedReadings, type BatchData } from '../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { similarKanji, wordsForLessons } from '../shared/kanjiTest';
+import { lessonWordsWith, similarKanji, toTestWord } from '../shared/kanjiTest';
 import * as db from './db';
 import { getLesson, listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
@@ -25,10 +25,7 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
   ]);
   const byLiteral = new Map(entries.map((e) => [e.literal, e]));
   // The lesson's linked words, and the list's words linked to no lesson of the course; each written with a kanji of the batch.
-  const words = wordsForLessons(
-    listWords.map((w) => ({ id: w.id, kanji: w.kanji!, kana: w.kana, coreMeaning: w.coreMeaning, furigana: w.furigana, lessons: w.lessons })),
-    new Set([lessonId]),
-  ).filter((w) => batch.some((k) => w.kanji.includes(k)));
+  const words = lessonWordsWith(listWords.map(toTestWord), lessonId, batch);
   return {
     lesson: { id: lessonId, courseId: lesson.courseId, courseName: lesson.courseName, label: lesson.label, title: lesson.title, listId: lesson.listId },
     number,

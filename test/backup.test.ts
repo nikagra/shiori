@@ -9,7 +9,8 @@ import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
-import { createTestDb } from './d1';
+import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
+import { createDictDb, createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');
 const words = parseRenshuuExport(readFileSync(join(root, 'test', 'fixtures', 'renshuu_custom_sample.txt'), 'utf8')).words;
@@ -67,6 +68,12 @@ async function studySomething() {
   const lesson = await createLesson(db, course.id, { label: '1-1', title: '駐車場 Parking', group: 'Week 1' }, now);
   await updateLesson(db, lesson.id, { kanji: withKanji.kanji! }, now);
   await linkWords(db, [{ lessonId: lesson.id, wordId: withKanji.id }], now);
+  // A kanji in review, one side graded, a reading switched on by hand.
+  const dict = createDictDb();
+  await repo.setKanjiIntroduced(db, ['構'], true, days(now, -1));
+  await setKanjiReading(db, dict, '構', { reading: 'コウ', asked: true }, now);
+  const [kamae] = (await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).items;
+  await submitKanjiReview(db, { cardId: kamae.cards[0].cardId, rating: Rating.Good, answer: 'こう', correct: true, durationMs: 2100, due: kamae.cards[0].due }, now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),

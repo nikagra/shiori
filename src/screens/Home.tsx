@@ -4,6 +4,7 @@ import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
+import { KanjiReviewLink } from '../components/KanjiReviewLink';
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -56,6 +57,8 @@ export function Home() {
           <span className="tile__label">imported, to check</span>
         </a>
       </section>
+
+      <KanjiReviewLink />
 
       <KanjiTestCard onlyBeforeTest />
 
