@@ -50,7 +50,10 @@ Renshuu export ─► import (unverified)
 The app parses both Renshuu export formats: Basic (`漢字/かな - meanings`) and
 Custom (all fields, with POS and mastery). Words are deduplicated on
 `(kana, kanji)`. In the Custom format, a mastery of `--` or `255` counts as
-unknown. Every imported word starts as `unverified`.
+unknown, and a line without one is still Custom: each line is read by its
+own shape (`かな 漢字 漢字/かな`), so a Godan verb's "Godan verb - く" isn't
+taken for a Basic line's " - " (16 Dec). A Basic line whose reading isn't
+kana is reported, not imported. Every imported word starts as `unverified`.
 
 Every new word is then looked up in the dictionary (see Dictionary below).
 Your meanings stay as imported: the dictionary only adds the link, readings
