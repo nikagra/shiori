@@ -1,6 +1,7 @@
 import { normalizeKana } from './kana';
 import { kanjiCharacters, readingParts, type Ruby } from './furigana';
 import { shuffle, type Random } from './pageSession';
+import { inReview } from './study';
 
 // Kanji test practice (Mikita, 2–3 Dec 2026): the N4 kanji test asks about
 // words. Part 1 shows a word in kanji and asks its reading, part 2 gives the
@@ -30,16 +31,19 @@ export interface TestWord {
   furigana: Ruby[] | null;
   /** The course's lessons it's linked to (none: it's asked by its kanji). */
   lessons?: number[];
+  /** In review: learned on a page, not a leech. */
+  learned?: boolean;
 }
 
 /** A word of yours, with its course lessons, as questions use it. */
-export const toTestWord = (w: { id: number; kanji: string | null; kana: string; coreMeaning: string; furigana: Ruby[] | null; lessons?: number[] }): TestWord => ({
+export const toTestWord = (w: { id: number; kanji: string | null; kana: string; coreMeaning: string; furigana: Ruby[] | null; lessons?: number[]; status?: string; leechAt?: string | null }): TestWord => ({
   id: w.id,
   kanji: w.kanji ?? '',
   kana: w.kana,
   coreMeaning: w.coreMeaning,
   furigana: w.furigana,
   lessons: w.lessons,
+  learned: w.status !== undefined && inReview({ status: w.status, leechAt: w.leechAt ?? null }),
 });
 
 /** A test kanji with what its questions need. */
@@ -61,14 +65,42 @@ export type Question =
 /** Misses and rights so far, by question key. */
 export type QuestionStats = Record<string, { misses: number; rights: number }>;
 
-/** Where questions come from, and when the test is (settings 'kanji_test'). */
+/** Where questions come from (settings 'kanji_test'). */
 export interface KanjiTestSettings {
   /** The kanji course practised: by default the first. */
   courseId: number | null;
   /** The list whose words are the questions: the course's; before courses, the first with "kanji" in its name. */
   listId: number | null;
+}
+
+/**
+ * A test you prepare for (kanji_tests; phase 3b): a name, a date and the
+ * lessons of one course it covers. A lesson test covers one or two lessons,
+ * a summary test more: the same thing with a different scope.
+ */
+export interface KanjiTestPlan {
+  id: number;
+  courseId: number;
+  name: string;
   /** "2026-12-16", or null. */
   date: string | null;
+  /** Lesson ids, in the course's order. */
+  lessons: number[];
+}
+
+/** Longest test name. */
+export const MAX_TEST_NAME = 60;
+
+/** What a test is, by its scope. */
+export const testScope = (lessons: number) => (lessons <= 2 ? 'Lesson test' : 'Summary test');
+
+/** Tests in order: the dated ones first, by date, then as made. The server lists them so (worker/kanjiTests.ts). */
+export const compareTests = (a: Pick<KanjiTestPlan, 'id' | 'date'>, b: Pick<KanjiTestPlan, 'id' | 'date'>) =>
+  Number(a.date === null) - Number(b.date === null) || (a.date ?? '').localeCompare(b.date ?? '') || a.id - b.id;
+
+/** The nearest test still to come (today's included), or null: what Home counts down to. */
+export function nearestTest<T extends Pick<KanjiTestPlan, 'id' | 'date'>>(tests: readonly T[], now: Date): T | null {
+  return tests.filter((t) => testIn(t.date, now) !== null).sort(compareTests)[0] ?? null;
 }
 
 export interface KanjiTestLesson {
@@ -77,7 +109,7 @@ export interface KanjiTestLesson {
   /** "1", "1-1". */
   label: string;
   theme: string;
-  kanji: (TestKanji & { later: boolean })[];
+  kanji: (TestKanji & { later: boolean; introduced: boolean })[];
 }
 
 /** GET /api/kanji-test: everything the kanji test screen needs. */
@@ -87,6 +119,38 @@ export interface KanjiTestData {
   lessons: KanjiTestLesson[];
   words: TestWord[];
   stats: QuestionStats;
+  /** The course's tests, by date (`compareTests`). */
+  tests: KanjiTestPlan[];
+}
+
+/** How ready lessons are for their test: kanji introduced, words learned, questions answered right (more rights than misses). */
+export interface LessonReadiness {
+  kanji: number;
+  introduced: number;
+  words: number;
+  learned: number;
+  questions: number;
+  right: number;
+}
+
+/**
+ * The readiness of one lesson or a test's lessons together, going by their
+ * Now kanji and the words that ask about them, each word once, as practice
+ * asks them.
+ */
+export function readiness(lessons: readonly KanjiTestLesson[], words: readonly TestWord[], stats: QuestionStats): LessonReadiness {
+  const now = lessons.flatMap((l) => l.kanji.filter((k) => !k.later));
+  const mine = wordsForLessons(words, new Set(lessons.map((l) => l.lesson))).filter((w) => now.some((k) => w.kanji.includes(k.literal)));
+  // The keys don't depend on the shuffle.
+  const keys = testQuestions(mine, now, new Set(QUESTION_KINDS), () => 0.5).map((q) => q.key);
+  return {
+    kanji: now.length,
+    introduced: now.filter((k) => k.introduced).length,
+    words: mine.length,
+    learned: mine.filter((w) => w.learned).length,
+    questions: keys.length,
+    right: keys.filter((k) => (stats[k]?.rights ?? 0) > (stats[k]?.misses ?? 0)).length,
+  };
 }
 
 /** Question keys: reading:12, writing:12, lookalike:12, meaning:構. */
@@ -280,3 +344,7 @@ export function kanjiToWrite(
     return place ? !place.later : known.has(c);
   });
 }
+
+/** "8 of 10 kanji introduced · 5 of 12 words learned · 20 of 30 questions right". */
+export const readinessText = (r: LessonReadiness) =>
+  [`${r.introduced} of ${r.kanji} kanji introduced`, r.words ? `${r.learned} of ${r.words} ${r.words === 1 ? 'word' : 'words'} learned` : null, r.questions ? `${r.right} of ${r.questions} ${r.questions === 1 ? 'question' : 'questions'} right` : null].filter(Boolean).join(' · ');

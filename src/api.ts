@@ -5,7 +5,7 @@ import type { FuriganaPrefs, Ruby } from '../shared/furigana';
 import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
-import type { KanjiTestData, KanjiTestSettings } from '../shared/kanjiTest';
+import type { KanjiTestData, KanjiTestPlan, KanjiTestSettings } from '../shared/kanjiTest';
 import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
@@ -320,7 +320,11 @@ export const api = {
   submitKanjiReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number }>('POST', `/kanji-review/${cardId}`, body),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
-  kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
+  /** Every planned kanji test, the dated ones first by date. */
+  kanjiTests: () => call<KanjiTestPlan[]>('GET', '/kanji-tests'),
+  createKanjiTest: (test: Omit<KanjiTestPlan, 'id'>) => call<KanjiTestPlan>('POST', '/kanji-tests', test),
+  updateKanjiTest: (id: number, changes: Partial<Pick<KanjiTestPlan, 'name' | 'date' | 'lessons'>>) => call<KanjiTestPlan>('PUT', `/kanji-tests/${id}`, changes),
+  deleteKanjiTest: (id: number) => call<{ ok: true }>('DELETE', `/kanji-tests/${id}`),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),
   setKanjiLater: (kanji: string[], later: boolean) => call<{ later: string[] }>('PUT', '/kanji-test/later', { kanji, later }),
   kanjiAnswer: (question: string, right: boolean) => call<{ ok: true }>('POST', '/kanji-test/answer', { question, right }),

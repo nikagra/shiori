@@ -1831,9 +1831,10 @@ export async function setKanjiHook(db: D1Database, literal: string, hook: unknow
 const DEFAULT_TEST_LIST = /kanji/i;
 
 /**
- * The course practised (by default the first one), the list its words come
- * from (the course's own; before courses, the one saved here or the first
- * with "kanji" in its name), and the test date.
+ * The course practised (by default the first one), and the list its words
+ * come from (the course's own; before courses, the one saved here or the
+ * first with "kanji" in its name). Test dates are tests of their own
+ * (kanji_tests, worker/kanjiTests.ts).
  */
 export async function kanjiTestSettings(db: D1Database): Promise<KanjiTestSettings> {
   const [saved, courses, lists] = await db.batch<Record<string, unknown>>([
@@ -1842,7 +1843,7 @@ export async function kanjiTestSettings(db: D1Database): Promise<KanjiTestSettin
     db.prepare('SELECT id, name FROM lists ORDER BY id'),
   ]);
   const value = saved.results[0] as { value: string } | undefined;
-  const stored = value ? (JSON.parse(value.value) as { courseId?: number; listId?: number; date?: string | null }) : {};
+  const stored = value ? (JSON.parse(value.value) as { courseId?: number; listId?: number }) : {};
   const all = courses.results as { id: number; list_id: number | null }[];
   const course = all.find((c) => c.id === stored.courseId) ?? all[0] ?? null;
   const listRows = lists.results as { id: number; name: string }[];
@@ -1850,14 +1851,13 @@ export async function kanjiTestSettings(db: D1Database): Promise<KanjiTestSettin
   return {
     courseId: course?.id ?? null,
     listId: course?.list_id ?? legacy ?? listRows.find((l) => DEFAULT_TEST_LIST.test(l.name))?.id ?? null,
-    date: stored.date ?? null,
   };
 }
 
-/** Changes the course, its word list or the date you send; the rest stays. */
+/** Changes the course or its word list; the rest stays. */
 export async function setKanjiTestSettings(db: D1Database, input: Partial<Record<keyof KanjiTestSettings, unknown>> | null, now: Date): Promise<KanjiTestSettings> {
-  if (input === null || typeof input !== 'object' || (input.listId === undefined && input.date === undefined && input.courseId === undefined)) {
-    throw new AppError(400, 'send courseId, listId or date');
+  if (input === null || typeof input !== 'object' || (input.listId === undefined && input.courseId === undefined)) {
+    throw new AppError(400, 'send courseId or listId');
   }
   const settings = await kanjiTestSettings(db);
   const stmts: D1PreparedStatement[] = [];
@@ -1873,18 +1873,12 @@ export async function setKanjiTestSettings(db: D1Database, input: Partial<Record
     // The words come from the course's own list.
     if (settings.courseId !== null) stmts.push(db.prepare('UPDATE kanji_courses SET list_id = ?, updated_at = ? WHERE id = ?').bind(input.listId, iso(now), settings.courseId));
   }
-  if (input.date !== undefined) {
-    if (input.date !== null && (typeof input.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.date) || Number.isNaN(Date.parse(input.date)))) {
-      throw new AppError(400, 'date must be like 2026-12-16');
-    }
-    settings.date = input.date;
-  }
   // A course without a list (a backup from before courses was restored)
   // takes the list saved here, so it isn't lost once only the course is kept.
   if (settings.courseId !== null && settings.listId !== null && input.listId === undefined) {
     stmts.push(db.prepare('UPDATE kanji_courses SET list_id = ?, updated_at = ? WHERE id = ? AND list_id IS NULL AND EXISTS (SELECT 1 FROM lists WHERE id = ?)').bind(settings.listId, iso(now), settings.courseId, settings.listId));
   }
-  const stored = { courseId: settings.courseId, date: settings.date, ...(settings.courseId === null && { listId: settings.listId }) };
+  const stored = { courseId: settings.courseId, ...(settings.courseId === null && { listId: settings.listId }) };
   stmts.push(
     db
       .prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
@@ -1922,8 +1916,9 @@ export async function setKanjiLater(db: D1Database, literals: unknown, later: un
 export async function introducedKanji(db: D1Database, literals: readonly string[]): Promise<Set<string>> {
   if (!literals.length) return new Set();
   const rows = await db
-    .prepare(`SELECT literal FROM kanji WHERE introduced_at IS NOT NULL AND literal IN (${literals.map(() => '?').join(', ')})`)
-    .bind(...literals)
+    // One JSON value, not a variable per kanji: a course has hundreds, and D1 binds at most 100.
+    .prepare('SELECT literal FROM kanji WHERE introduced_at IS NOT NULL AND literal IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(literals))
     .all<{ literal: string }>();
   return new Set(rows.results.map((r) => r.literal));
 }

@@ -50,6 +50,19 @@ export interface CourseSummary {
 /** "L17", or the label as the book writes it when it isn't a plain number ("1-1"). */
 export const lessonName = (label: string) => (/^\d+$/.test(label) ? `L${label}` : label);
 
+/** "L2", "L1–L20", "L1, L3, L5–L7": a test's lessons, consecutive ones as a range (course order). */
+export function lessonsLabel(picked: readonly number[], course: readonly { lesson: number; label: string }[]): string {
+  const set = new Set(picked);
+  const runs: (typeof course)[number][][] = [];
+  let run: (typeof course)[number][] = [];
+  for (const l of course) {
+    if (set.has(l.lesson)) run.push(l);
+    else if (run.length) runs.push(run), (run = []);
+  }
+  if (run.length) runs.push(run);
+  return runs.map((r) => (r.length === 1 ? lessonName(r[0].label) : `${lessonName(r[0].label)}–${lessonName(r[r.length - 1].label)}`)).join(', ');
+}
+
 /** "L17 交通 Traffic": a lesson's name within its course. */
 export const lessonHeading = (l: Pick<LessonRef, 'label' | 'title'>) => [lessonName(l.label), l.title].filter(Boolean).join(' ');
 

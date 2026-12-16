@@ -220,20 +220,18 @@ describe('kanji test practice', () => {
   it('practises the first course, with words from its list or the kanji vocab list, and keeps what you choose', async () => {
     const sakura = (await listCourses(db))[0];
     expect(sakura.name).toBe('Sakura N4');
-    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: null, date: null });
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: null });
     const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
-    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: vocab.id, date: null });
-    expect(await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).toEqual({ courseId: sakura.id, listId: vocab.id, date: '2026-12-16' });
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: sakura.id, listId: vocab.id });
     // Picking the list gives it to the course.
-    expect(await repo.setKanjiTestSettings(db, { listId: 1 }, now)).toEqual({ courseId: sakura.id, listId: 1, date: '2026-12-16' });
+    expect(await repo.setKanjiTestSettings(db, { listId: 1 }, now)).toEqual({ courseId: sakura.id, listId: 1 });
     expect((await listCourses(db))[0].listId).toBe(1);
     const n3 = await createCourse(db, { name: 'N3 Somatome', listId: vocab.id }, now);
-    expect(await repo.setKanjiTestSettings(db, { courseId: n3.id }, now)).toEqual({ courseId: n3.id, listId: vocab.id, date: '2026-12-16' });
-    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: n3.id, listId: vocab.id, date: '2026-12-16' });
-    await expect(repo.setKanjiTestSettings(db, { date: '16 Dec' }, now)).rejects.toThrow('date must be like');
+    expect(await repo.setKanjiTestSettings(db, { courseId: n3.id }, now)).toEqual({ courseId: n3.id, listId: vocab.id });
+    expect(await repo.kanjiTestSettings(db)).toEqual({ courseId: n3.id, listId: vocab.id });
     await expect(repo.setKanjiTestSettings(db, { listId: 999 }, now)).rejects.toThrow('not found');
     await expect(repo.setKanjiTestSettings(db, { courseId: 999 }, now)).rejects.toThrow('course not found');
-    await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send courseId, listId or date');
+    await expect(repo.setKanjiTestSettings(db, {}, now)).rejects.toThrow('send courseId or listId');
     await expect(repo.setKanjiTestSettings(db, { courseId: 'x' }, now)).rejects.toThrow('courseId must be a course id');
   });
 
@@ -241,8 +239,8 @@ describe('kanji test practice', () => {
     const vocab = await repo.createList(db, 'Class words', now);
     await db.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?)").bind(JSON.stringify({ listId: vocab.id, date: null }), now.toISOString()).run();
     expect((await repo.kanjiTestSettings(db)).listId).toBe(vocab.id);
-    // Saving only the date keeps it, now on the course itself.
-    expect((await repo.setKanjiTestSettings(db, { date: '2026-12-16' }, now)).listId).toBe(vocab.id);
+    // Saving only the course keeps it, now on the course itself.
+    expect((await repo.setKanjiTestSettings(db, { courseId: (await listCourses(db))[0].id }, now)).listId).toBe(vocab.id);
     expect((await listCourses(db))[0].listId).toBe(vocab.id);
     expect((await repo.kanjiTestSettings(db)).listId).toBe(vocab.id);
   });

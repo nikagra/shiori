@@ -3,12 +3,13 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMBERS, OLD_LEECHES, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
+import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMBERS, OLD_LEECHES, TESTS_FROM_DATE, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
+import { createTest, listTests } from '../worker/kanjiTests';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { createDictDb, createTestDb } from './d1';
 
@@ -68,6 +69,7 @@ async function studySomething() {
   const lesson = await createLesson(db, course.id, { label: '1-1', title: '駐車場 Parking', group: 'Week 1' }, now);
   await updateLesson(db, lesson.id, { kanji: withKanji.kanji! }, now);
   await linkWords(db, [{ lessonId: lesson.id, wordId: withKanji.id }], now);
+  await createTest(db, { courseId: course.id, name: "Mikita's \"1-1\" quiz", date: '2026-12-16', lessons: [lesson.id] }, now);
   // A kanji in review, one side graded, a reading switched on by hand.
   const dict = createDictDb();
   await repo.setKanjiIntroduced(db, ['構'], true, days(now, -1));
@@ -156,7 +158,7 @@ describe('backup file', () => {
     delete (old.tables as Partial<Backup['tables']>).lists;
     delete (old.tables as Partial<Backup['tables']>).list_words;
     // Nor kanji courses, which point at lists.
-    for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
+    for (const t of ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words', 'kanji_tests'] as const) delete (old.tables as Partial<Backup['tables']>)[t];
     for (const row of [...old.tables.words, ...old.tables.pages]) delete row.list_id;
     // An import label that isn't one of the starting lists becomes a list of its own.
     old.tables.words.at(-1)!.source_list = 'Yotsuba';
@@ -190,6 +192,20 @@ describe('backup file', () => {
     old.tables.list_words = [];
     expect(backupToSql(old)).toContain(LIST_MEMBERS);
     expect(backupToSql(backup)).not.toContain(LIST_MEMBERS);
+  });
+
+  it('turns the test date of a backup from before tests with a scope into a test, as the migration does', async () => {
+    const migration = readFileSync(join(root, 'migrations', '0013_kanji_tests.sql'), 'utf8');
+    expect(migration.trimEnd().endsWith(TESTS_FROM_DATE)).toBe(true);
+    await studySomething();
+    await db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?)").bind(JSON.stringify({ courseId: 999, listId: null, date: '2026-12-16' }), now.toISOString()).run();
+    const old = structuredClone(await repo.exportAll(db, now)) as unknown as Record<string, unknown> & Backup;
+    old.schema = '0012_kanji_cards';
+    delete (old.tables as Partial<Backup['tables']>).kanji_tests;
+    const restored = createTestDb();
+    await restored.exec(backupToSql(parseBackup(JSON.stringify(old))));
+    // Its course is gone: the first course's, as test practice would have it.
+    expect((await listTests(restored)).map((t) => [t.name, t.date, t.lessons.length])).toEqual([['Sakura N4 test', '2026-12-16', 20]]);
   });
 
   it('flags the old leeches of a backup from before leeches, as the migration does', async () => {

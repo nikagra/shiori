@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type ListSummary } from '../api';
 import { firstTimes, KanjiGo, newGo, type Go } from '../components/KanjiGo';
+import { KanjiTestPlans } from '../components/KanjiTestPlans';
 import { Notice, plural } from '../components/ui';
 import { useSettings } from '../settings';
-import { GO_SIZES, KIND_LABELS, orderQuestions, pickGo, QUESTION_KINDS, testIn, testQuestions, wordsForLessons, type KanjiTestData, type QuestionKind } from '../../shared/kanjiTest';
+import { GO_SIZES, KIND_LABELS, nearestTest, readiness, orderQuestions, pickGo, QUESTION_KINDS, readinessText, testQuestions, wordsForLessons, type KanjiTestData, type KanjiTestPlan, type QuestionKind } from '../../shared/kanjiTest';
 import { lessonName } from '../../shared/kanjiCourse';
 
 // Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): a kanji course's
@@ -41,11 +42,18 @@ function saveGo(go: Go | null) {
   }
 }
 
-export function KanjiTest() {
+/** The test prepared for when you come in: the one asked for (?test=), else the nearest, else none (every lesson). */
+function startingTest(tests: readonly KanjiTestPlan[], asked: number | null) {
+  return tests.find((t) => t.id === asked) ?? nearestTest(tests, new Date());
+}
+
+export function KanjiTest({ testId = null }: { testId?: number | null }) {
   const [data, setData] = useState<KanjiTestData | null>(null);
   const [lists, setLists] = useState<ListSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [lessons, setLessons] = useState<Set<number> | null>(null);
+  // The test whose lessons are picked (null once you pick others).
+  const [preparing, setPreparing] = useState<number | null>(null);
   const [kinds, setKinds] = useState<Set<QuestionKind>>(new Set(QUESTION_KINDS));
   const [order, setOrder] = useState<Order>('shuffled');
   const [session, setSession] = useState<Go | null>(null);
@@ -55,18 +63,33 @@ export function KanjiTest() {
   // The round of the go kept on this device: the one started or continued, not a go over its misses.
   const [kept, setKept] = useState(0);
 
-  const load = () =>
-    api.kanjiTest().then((d) => {
+  /**
+   * Fresh: pick the lessons again (coming in, or another course). A test of
+   * another course (Home's link to the nearest) switches to its course.
+   */
+  const load = (fresh = false) =>
+    api.kanjiTest().then(async (d) => {
+      if (fresh && testId !== null && !d.tests.some((t) => t.id === testId)) {
+        const asked = (await api.kanjiTests()).find((t) => t.id === testId);
+        if (asked && asked.courseId !== d.settings.courseId) {
+          await api.setKanjiTestSettings({ courseId: asked.courseId });
+          d = await api.kanjiTest();
+        }
+      }
       setData(d);
-      setLessons((l) => l ?? new Set(d.lessons.map((x) => x.lesson)));
+      if (!fresh) return;
+      const test = startingTest(d.tests, testId);
+      setPreparing(test?.id ?? null);
+      setLessons(new Set(test ? test.lessons : d.lessons.map((x) => x.lesson)));
     }, (e: Error) => setError(e.message));
   useEffect(() => {
-    load();
+    load(true);
     api.lists().then(setLists, () => undefined);
   }, []);
 
   /** The Now kanji of the lessons picked. */
   const kanji = useMemo(() => (data && lessons ? data.lessons.filter((l) => lessons.has(l.lesson)).flatMap((l) => l.kanji.filter((k) => !k.later)) : []), [data, lessons]);
+  const lessonReady = useMemo(() => new Map(data ? data.lessons.map((l) => [l.lesson, readiness([l], data.words, data.stats)] as const) : []), [data]);
   const questions = useMemo(() => (data && lessons ? testQuestions(wordsForLessons(data.words, lessons), kanji, kinds, Math.random) : []), [data, lessons, kanji, kinds]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
@@ -103,13 +126,17 @@ export function KanjiTest() {
     try {
       const settings = await api.setKanjiTestSettings(changes);
       if (changes.courseId !== undefined) {
-        setLessons(null);
-        await load();
+        await load(true);
       } else if (changes.listId !== undefined) await load();
       else setData({ ...data, settings });
     } catch (e) {
       setError((e as Error).message);
     }
+  };
+  const pickLessons = (next: Set<number>) => {
+    setLessons(next);
+    const test = data.tests.find((t) => t.id === preparing);
+    if (test && (test.lessons.length !== next.size || test.lessons.some((id) => !next.has(id)))) setPreparing(null);
   };
   const toggle = <T,>(set: Set<T>, item: T) => {
     const next = new Set(set);
@@ -118,7 +145,6 @@ export function KanjiTest() {
   };
   // A go left unfinished on this device (read again each time you're back from one).
   const paused = savedGo();
-  const countdown = testIn(data.settings.date, new Date());
   const list = lists.find((l) => l.id === data.settings.listId);
   const wordsAsked = new Set(questions.flatMap((q) => ('word' in q ? [q.word.id] : []))).size;
 
@@ -133,12 +159,27 @@ export function KanjiTest() {
         <a href="#/kanji-courses">Kanji courses</a>: lessons, their kanji and their words.
       </p>
 
-      <section className="card stack stack--tight" aria-label="Test">
-        <label className="row row--between">
-          <span>Test date</span>
-          <input type="date" value={data.settings.date ?? ''} onChange={(e) => saveSettings({ date: e.target.value || null })} />
-        </label>
-        {countdown && <p className="small muted" data-testid="test-countdown">{countdown}</p>}
+      {data.settings.courseId !== null && (
+        <KanjiTestPlans
+          key={data.settings.courseId}
+          courseId={data.settings.courseId}
+          lessons={data.lessons}
+          tests={data.tests}
+          picked={lessons}
+          preparing={preparing}
+          readiness={(lessonIds) => readiness(data.lessons.filter((l) => lessonIds.includes(l.lesson)), data.words, data.stats)}
+          onPrepare={(t) => {
+            setLessons(new Set(t.lessons));
+            setPreparing(t.id);
+          }}
+          onChange={(tests) => {
+            setData({ ...data, tests });
+            if (preparing !== null && !tests.some((t) => t.id === preparing)) setPreparing(null);
+          }}
+        />
+      )}
+
+      <section className="card stack stack--tight" aria-label="Words">
         {data.courses.length > 1 && (
           <label className="row row--between">
             <span>Course</span>
@@ -233,7 +274,7 @@ export function KanjiTest() {
       <section className="stack stack--tight" aria-label="Lessons">
         <div className="row row--between">
           <h2>Lessons</h2>
-          <button type="button" className="link-button" onClick={() => setLessons(lessons.size === data.lessons.length ? new Set() : new Set(data.lessons.map((l) => l.lesson)))}>
+          <button type="button" className="link-button" onClick={() => pickLessons(lessons.size === data.lessons.length ? new Set() : new Set(data.lessons.map((l) => l.lesson)))}>
             {lessons.size === data.lessons.length ? 'Pick none' : 'Pick all'}
           </button>
         </div>
@@ -244,7 +285,7 @@ export function KanjiTest() {
               <li key={l.lesson} className="kanji-lesson" data-testid="kanji-lesson">
                 <div className="row row--between">
                   <label className="kanji-lesson__name">
-                    <input type="checkbox" checked={lessons.has(l.lesson)} onChange={() => setLessons(toggle(lessons, l.lesson))} />
+                    <input type="checkbox" checked={lessons.has(l.lesson)} onChange={() => pickLessons(toggle(lessons, l.lesson))} />
                     <span>
                       {lessonName(l.label)} <span lang="ja">{l.theme}</span>
                     </span>
@@ -253,6 +294,11 @@ export function KanjiTest() {
                     {allLater ? 'All now' : 'All later'}
                   </button>
                 </div>
+                {lessonReady.get(l.lesson) && (
+                  <p className="small muted kanji-lesson__ready" data-testid="lesson-readiness">
+                    {readinessText(lessonReady.get(l.lesson)!)}
+                  </p>
+                )}
                 <div className="kanji-lesson__kanji">
                   {l.kanji.map((k) => (
                     <span key={k.literal} className="kanji-lesson__item">

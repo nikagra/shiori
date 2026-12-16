@@ -9,7 +9,7 @@ import { AppError, cleanText, getListRow, inList, isUniqueViolation, iso, toWord
 const text = (value: unknown, what: string, required: boolean) => cleanText(value, what, MAX_COURSE_TEXT, required);
 
 /** A request body that must be an object (a null or a list is refused). */
-function fields<T extends object>(input: unknown): Partial<Record<keyof T, unknown>> {
+export function fields<T extends object>(input: unknown): Partial<Record<keyof T, unknown>> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError(400, 'send the fields as an object');
   return input as Partial<Record<keyof T, unknown>>;
 }
@@ -71,7 +71,8 @@ export async function listCourses(db: D1Database): Promise<CourseSummary[]> {
   }));
 }
 
-async function courseExists(db: D1Database, id: number) {
+export async function courseExists(db: D1Database, id: unknown) {
+  if (!Number.isInteger(id)) throw new AppError(400, 'courseId must be a course id');
   const row = await db.prepare('SELECT id FROM kanji_courses WHERE id = ?').bind(id).first();
   if (!row) throw new AppError(404, 'course not found');
 }
@@ -118,10 +119,11 @@ export async function updateCourse(db: D1Database, id: number, body: unknown, no
   }
 }
 
-/** Deletes a course with its lessons and links. The words stay in their lists. */
+/** Deletes a course with its lessons, links and tests. The words stay in their lists. */
 export async function deleteCourse(db: D1Database, id: number): Promise<void> {
   await courseExists(db, id);
   await db.batch([
+    db.prepare('DELETE FROM kanji_tests WHERE course_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lesson_words WHERE lesson_id IN (SELECT id FROM kanji_lessons WHERE course_id = ?)').bind(id),
     db.prepare('DELETE FROM kanji_lesson_kanji WHERE course_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lessons WHERE course_id = ?').bind(id),
@@ -219,10 +221,16 @@ export async function updateLesson(db: D1Database, id: number, body: unknown, no
   }
 }
 
-/** Deletes a lesson and its links. Its words stay in their lists. */
+/**
+ * Deletes a lesson and its links, and takes it out of the tests covering it
+ * (a test left with none goes too): a lesson added later can get the same id.
+ * Its words stay in their lists.
+ */
 export async function deleteLesson(db: D1Database, id: number): Promise<void> {
-  await lessonRow(db, id);
+  const lesson = await lessonRow(db, id);
   await db.batch([
+    db.prepare('UPDATE kanji_tests SET lessons = (SELECT json_group_array(value) FROM json_each(lessons) WHERE value != ?1) WHERE course_id = ?2').bind(id, lesson.course_id),
+    db.prepare("DELETE FROM kanji_tests WHERE course_id = ? AND lessons = '[]'").bind(lesson.course_id),
     db.prepare('DELETE FROM kanji_lesson_words WHERE lesson_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lesson_kanji WHERE lesson_id = ?').bind(id),
     db.prepare('DELETE FROM kanji_lessons WHERE id = ?').bind(id),
