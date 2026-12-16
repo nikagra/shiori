@@ -99,8 +99,10 @@ export function parseBasicLine(text: string, line: number): ImportedWord | Parse
   if (sep === -1) return { line, text, reason: 'missing " - " between word and meaning' };
   const head = splitHead(text.slice(0, sep).trim());
   if (!head) return { line, text, reason: 'could not read the word' };
-  // A reading that isn't kana means the line is something else, cut in the wrong place.
-  if (!KANA_ONLY.test(head.kana) || /\s/.test(head.kanji ?? '')) return { line, text, reason: 'could not read the word (its reading is not kana)' };
+  // A reading with Latin letters is a line cut in the wrong place (its
+  // definition taken for the reading). Full-width letters and marks, as in
+  // ＣＤ or どうして？, are kana words' own.
+  if (/[A-Za-z]/.test(head.kana)) return { line, text, reason: 'could not read the word (its reading is not kana)' };
   const senses = splitSenses(text.slice(sep + 3));
   if (senses.length === 0) return { line, text, reason: 'no meaning' };
   return { ...head, senses, pos: null, mastery: null, line };

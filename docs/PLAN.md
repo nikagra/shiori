@@ -185,6 +185,10 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   when imported or added to it, or ticked in its editor or under its
   dictionary entry; its progress is the same in each. Migration
   `0011_list_words`: run `npm run db:migrate:local` after pulling.
+- **Fixes (16 Dec)**: the drawing pad's strokes land under the pointer
+  and stay sharp (its canvas got its height too); Renshuu custom lines
+  without mastery import right (働く had come in with its definition as
+  its reading: delete it and import the list again).
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

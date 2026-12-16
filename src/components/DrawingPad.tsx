@@ -78,7 +78,12 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
     size();
     const observer = new ResizeObserver(size);
     observer.observe(c);
-    return () => observer.disconnect();
+    // Moved to a screen with another pixel ratio, it's the same size on the page: resized all the same.
+    window.addEventListener('resize', size);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', size);
+    };
   }, [strokes, ghost]);
 
   const point = (e: PointerEvent<HTMLCanvasElement>): Point => {
