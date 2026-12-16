@@ -110,14 +110,34 @@ export interface KanjiCardRow {
   due: string;
   /** Graded in review at least once (a card starts as graduated from its batch, so its FSRS state says nothing here). */
   reviewed: boolean;
+  /** Graded in review this study day. */
+  reviewedToday?: boolean;
+}
+
+/**
+ * A kanji's due sides for one day: writing, or the others (meaning, on,
+ * kun), never both (Mikita, 16 Dec): writing's prompt gives away a reading
+ * or meaning, and seeing the kanji gives away writing it. Whichever was
+ * asked today stays today's; else the one due first, the others on a tie
+ * (you see the kanji before you write it). The rest wait for a later day.
+ */
+export function oneKindToday<C extends KanjiCardRow>(all: readonly C[], due: readonly C[]): C[] {
+  const writing = due.filter((c) => c.vector === 'writing');
+  const others = due.filter((c) => c.vector !== 'writing');
+  if (all.some((c) => c.reviewedToday && c.vector === 'writing')) return writing;
+  if (all.some((c) => c.reviewedToday && c.vector !== 'writing')) return others;
+  if (!writing.length || !others.length) return [...due];
+  const first = (cs: readonly C[]) => cs.map((c) => c.due).sort()[0];
+  return first(writing) < first(others) ? writing : others;
 }
 
 /**
  * Today's kanji, each with its sides to ask, in asking order. A side is
  * asked when its card is due before the day ends and the kanji still has
- * it (`sides`). Kanji already in review come first, the longest overdue
- * first; then new kanji (no side reviewed yet), in the order given, up to
- * the day's limit less those started today.
+ * it (`sides`), and writing on a day of its own (`oneKindToday`). Kanji
+ * already in review come first, the longest overdue first; then new kanji
+ * (no side reviewed yet), in the order given, up to the day's limit less
+ * those started today.
  */
 export function pickToday(
   cards: readonly KanjiCardRow[],
@@ -135,7 +155,10 @@ export function pickToday(
   // In the order the kanji were given (sides' order), so new kanji come as they were introduced.
   for (const literal of sides.keys()) {
     const all = byKanji.get(literal) ?? [];
-    const due = all.filter((c) => c.due < end).sort((a, b) => KANJI_VECTORS.indexOf(a.vector) - KANJI_VECTORS.indexOf(b.vector));
+    const due = oneKindToday(
+      all,
+      all.filter((c) => c.due < end),
+    ).sort((a, b) => KANJI_VECTORS.indexOf(a.vector) - KANJI_VECTORS.indexOf(b.vector));
     if (!due.length) continue;
     if (all.every((c) => !c.reviewed)) fresh.push({ literal, cards: due });
     else reviews.push({ literal, cards: due, first: due.filter((c) => c.reviewed).map((c) => c.due).sort()[0] ?? end });

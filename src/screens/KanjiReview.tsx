@@ -13,13 +13,12 @@ import { kunReading } from '../../shared/kanjiEntry';
 import { retryAt } from '../../shared/pageSession';
 
 // Kanji review (#/kanji-review; shared/kanjiReview.ts): today's kanji, one
-// at a time, each asking its sides that are due: writing it first (from a
-// word of yours in kana, the kanji boxed; when its readings are asked
-// too, the word without its readings, so writing doesn't give them away:
-// Mikita, 16 Dec), then, with the kanji shown, its
-// meaning and its on and kun readings. Each side is graded on its own. A
-// side missed comes back later in the session as practice (not graded),
-// as word review does.
+// at a time, each asking its sides that are due: writing it (from a word
+// of yours in kana, the kanji boxed), or, with the kanji shown, its meaning
+// and its on and kun readings. Writing and the others come on different
+// days (oneKindToday; Mikita, 16 Dec), so neither gives the other away.
+// Each side is graded on its own. A side missed comes back later in the
+// session as practice (not graded), as word review does.
 
 /** A kanji in this session; `retry`: its sides missed earlier, asked again as practice. */
 type SessionKanji = KanjiReviewItem & { retry?: number };
@@ -201,7 +200,7 @@ function Side({
   // A writing question gives one of your words in kana, a different one each time when there are several.
   const [word] = useState(() => item.words[Math.floor(Math.random() * item.words.length)]);
   const prompt = word ? writingPrompt(word, [item.literal]) : null;
-  // Its readings are still to come: words are given without them (□長, village chief; 村長 without そんちょう), so they don't give the answer away.
+  // Its readings are still to come: the words listed with an answer leave out their kana (村長 without そんちょう), so they don't give the answer away.
   const readingsNext = item.cards.slice(item.cards.findIndex((c) => c.cardId === card.cardId) + 1).some((c) => c.vector === 'on' || c.vector === 'kun');
   // A kanji with no reading of its own in the word (明日: あした) is boxed with its neighbour: a square each.
   const toWrite = prompt ? Math.max(1, prompt.filter((p) => p.blank).reduce((n, p) => n + [...p.text].length, 0)) : 1;
@@ -257,7 +256,7 @@ function Side({
         <span className="flash__kind">Write the kanji</span>
         {prompt ? (
           <>
-            <WritingPrompt prompt={prompt} readings={!readingsNext} />
+            <WritingPrompt prompt={prompt} />
             <p className="prompt-meaning">{word.coreMeaning}</p>
           </>
         ) : (

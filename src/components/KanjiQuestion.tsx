@@ -179,28 +179,12 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   );
 }
 
-/**
- * A word to write (writingPrompt): in kana, the kanji to write as boxes under
- * their reading, its other kanji written out. `readings: false` leaves the
- * readings out (□長 rather than そんちょう over the boxes): kanji review, when
- * the same kanji's readings are asked next.
- */
-export function WritingPrompt({ prompt, readings = true }: { prompt: readonly PromptPart[]; readings?: boolean }) {
+/** A word in kana with the kanji to write as boxes under their reading (writingPrompt); its other kanji are written out. */
+export function WritingPrompt({ prompt }: { prompt: readonly PromptPart[] }) {
   return (
-    <p
-      className="kanji-question__prompt"
-      lang="ja"
-      data-testid="writing-prompt"
-      aria-label={prompt.map((p) => (p.blank ? (readings ? `[${p.reading}]` : '[ ]') : p.text)).join('')}
-    >
+    <p className="kanji-question__prompt" lang="ja" data-testid="writing-prompt" aria-label={prompt.map((p) => (p.blank ? `[${p.reading}]` : p.text)).join('')}>
       {prompt.map((p, i) =>
-        p.blank && !readings ? (
-          <span key={i}>
-            {[...p.text].map((_, j) => (
-              <span key={j} className="kanji-blank" />
-            ))}
-          </span>
-        ) : p.reading === undefined || !readings ? (
+        p.reading === undefined ? (
           <span key={i}>{p.text}</span>
         ) : (
           <ruby key={i}>

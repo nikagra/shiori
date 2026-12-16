@@ -93,11 +93,17 @@ interface CardRow extends KanjiCardRow {
 
 const REVIEWED = 'EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kanji_cards.id)';
 
-async function cardsOf(study: D1Database): Promise<CardRow[]> {
+/** Every kanji card, whether it was ever graded and whether this study day. */
+async function cardsOf(study: D1Database, dayStart: Date): Promise<CardRow[]> {
   const rows = await study
-    .prepare(`SELECT id AS cardId, literal, vector, due, fsrs, ${REVIEWED} AS reviewed FROM kanji_cards`)
-    .all<Omit<CardRow, 'reviewed'> & { reviewed: number }>();
-  return rows.results.map((r) => ({ ...r, reviewed: r.reviewed === 1 }));
+    .prepare(
+      `SELECT id AS cardId, literal, vector, due, fsrs, ${REVIEWED} AS reviewed,
+         EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kanji_cards.id AND g.reviewed_at >= ?) AS reviewedToday
+       FROM kanji_cards`,
+    )
+    .bind(iso(dayStart))
+    .all<Omit<CardRow, 'reviewed' | 'reviewedToday'> & { reviewed: number; reviewedToday: number }>();
+  return rows.results.map((r) => ({ ...r, reviewed: r.reviewed === 1, reviewedToday: r.reviewedToday === 1 }));
 }
 
 /** Cards made in one INSERT: D1 takes at most 100 bound values a query. */
@@ -148,9 +154,9 @@ async function today(study: D1Database, dict: D1Database, dayStart: Date, dayEnd
   const byLiteral = new Map(kanji.map((k) => [k.literal, k]));
   const ordered = list.flatMap((k) => byLiteral.get(k.literal) ?? []);
   const sides = new Map(ordered.map((k) => [k.literal, vectorsOf(k.readings)]));
-  let cards = await cardsOf(study);
+  let cards = await cardsOf(study, dayStart);
   if (await addMissingCards(study, ordered.map((k) => ({ literal: k.literal, introducedAt: at.get(k.literal)!, vectors: sides.get(k.literal)! })), cards, dayStart, dayEnd, now)) {
-    cards = await cardsOf(study);
+    cards = await cardsOf(study, dayStart);
   }
   // A kanji introduced today starts tomorrow, also when it had cards before (introduced again).
   const asked = new Map([...sides].filter(([literal]) => at.get(literal)! < iso(dayStart)));
