@@ -19,6 +19,9 @@ export const BACKUP_TABLES = [
   'kanji_lessons',
   'kanji_lesson_kanji',
   'kanji_lesson_words',
+  'kanji_cards',
+  'kanji_review_log',
+  'kanji_readings',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
@@ -42,10 +45,13 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   kanji_lessons: '0009_kanji_courses',
   kanji_lesson_kanji: '0009_kanji_courses',
   kanji_lesson_words: '0009_kanji_courses',
+  kanji_cards: '0012_kanji_cards',
+  kanji_review_log: '0012_kanji_cards',
+  kanji_readings: '0012_kanji_cards',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0011_list_words';
+export const BACKUP_SCHEMA = '0012_kanji_cards';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
