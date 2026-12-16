@@ -52,6 +52,8 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(page.getByTestId('kanji-review-answer')).toContainText('bright');
   await expect(page.getByTestId('kanji-review-words')).toContainText('明るい');
+  // Not its kana: あか is asked next.
+  await expect(page.getByTestId('kanji-review-words')).not.toContainText('あかるい');
   await page.getByRole('button', { name: 'Good' }).click();
 
   // Kun: one box, あか before るい (the reading 明るい uses). A wrong answer counts as Again.
@@ -98,6 +100,19 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
     await expect(page.getByTestId('kanji-in-review')).toContainText('Writing: next');
     await expect(page.getByTestId('kanji-in-review')).not.toContainText(': new');
   }
+});
+
+test('writing alone is asked from a word in kana, as the test asks', async ({ page, request }) => {
+  await introduced(request);
+  // The cards are made as the queue loads; then only the writing sides are due.
+  const day = studyDay();
+  expect((await request.get('/api/kanji-review', { params: { dayStart: day.start.toISOString(), dayEnd: day.end.toISOString() } })).ok()).toBeTruthy();
+  expect((await request.post('/api/test/kanji-due', { data: { vectors: ['writing'] } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-review');
+  const card = page.getByTestId('kanji-review-card');
+  await expect(card).toHaveAttribute('data-vector', 'writing');
+  await expect(card.getByLabel('Sides today')).toHaveText('Writing');
+  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[あか]るい');
 });
 
 test('a kanji’s page: the readings asked, switched on or off by hand', async ({ page, request }, testInfo) => {

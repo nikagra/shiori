@@ -201,8 +201,8 @@ function Side({
   // A writing question gives one of your words in kana, a different one each time when there are several.
   const [word] = useState(() => item.words[Math.floor(Math.random() * item.words.length)]);
   const prompt = word ? writingPrompt(word, [item.literal]) : null;
-  // Its readings come next: the word is given without them (□長, village chief), not as そんちょう.
-  const readingsNext = item.cards.some((c) => c.vector === 'on' || c.vector === 'kun');
+  // Its readings are still to come: words are given without them (□長, village chief; 村長 without そんちょう), so they don't give the answer away.
+  const readingsNext = item.cards.slice(item.cards.findIndex((c) => c.cardId === card.cardId) + 1).some((c) => c.vector === 'on' || c.vector === 'kun');
   // A kanji with no reading of its own in the word (明日: あした) is boxed with its neighbour: a square each.
   const toWrite = prompt ? Math.max(1, prompt.filter((p) => p.blank).reduce((n, p) => n + [...p.text].length, 0)) : 1;
   const reading = card.vector === 'on' || card.vector === 'kun';
@@ -316,7 +316,7 @@ function Side({
         <ul className="plain-list small" aria-label="Your words with it" data-testid="kanji-review-words">
           {item.words.map((w) => (
             <li key={w.id}>
-              <span lang="ja">{w.kanji}</span> <span className="muted" lang="ja">{w.kana}</span> {w.coreMeaning}
+              <span lang="ja">{w.kanji}</span> {!readingsNext && <span className="muted" lang="ja">{w.kana}</span>} {w.coreMeaning}
             </li>
           ))}
         </ul>

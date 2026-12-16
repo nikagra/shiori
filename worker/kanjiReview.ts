@@ -302,14 +302,16 @@ export async function setKanjiReading(study: D1Database, dict: D1Database, liter
   return (await kanjiReviewInfo(study, dict, literal))!;
 }
 
-/** End-to-end tests only: the introduced kanji as if introduced yesterday, and every kanji card due now. */
-export async function makeKanjiDue(study: D1Database, now: Date): Promise<void> {
+/** End-to-end tests only: the introduced kanji as if introduced yesterday, and every kanji card due now (or only the `vectors` sides, the others in a week). */
+export async function makeKanjiDue(study: D1Database, now: Date, vectors?: readonly string[]): Promise<void> {
   const yesterday = iso(new Date(now.getTime() - 86_400_000));
-  const cards = await study.prepare('SELECT id, fsrs FROM kanji_cards').all<{ id: number; fsrs: string }>();
+  const later = iso(new Date(now.getTime() + 7 * 86_400_000));
+  const cards = await study.prepare('SELECT id, vector, fsrs FROM kanji_cards').all<{ id: number; vector: string; fsrs: string }>();
+  const dueOf = (vector: string) => (!vectors || vectors.includes(vector) ? iso(now) : later);
   await study.batch([
     study.prepare('UPDATE kanji SET introduced_at = ? WHERE introduced_at IS NOT NULL').bind(yesterday),
     ...cards.results.map((r) =>
-      study.prepare('UPDATE kanji_cards SET due = ?, fsrs = ? WHERE id = ?').bind(iso(now), JSON.stringify({ ...(JSON.parse(r.fsrs) as StoredCard), due: iso(now) }), r.id),
+      study.prepare('UPDATE kanji_cards SET due = ?, fsrs = ? WHERE id = ?').bind(dueOf(r.vector), JSON.stringify({ ...(JSON.parse(r.fsrs) as StoredCard), due: dueOf(r.vector) }), r.id),
     ),
   ]);
 }

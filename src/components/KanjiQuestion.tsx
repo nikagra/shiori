@@ -179,9 +179,9 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   );
 }
 
-/** A word in kana with the kanji to write as boxes under their reading (writingPrompt); its other kanji are written out. */
 /**
- * A word to write, the kanji to write as boxes. `readings: false` leaves the
+ * A word to write (writingPrompt): in kana, the kanji to write as boxes under
+ * their reading, its other kanji written out. `readings: false` leaves the
  * readings out (□長 rather than そんちょう over the boxes): kanji review, when
  * the same kanji's readings are asked next.
  */
@@ -194,17 +194,13 @@ export function WritingPrompt({ prompt, readings = true }: { prompt: readonly Pr
       aria-label={prompt.map((p) => (p.blank ? (readings ? `[${p.reading}]` : '[ ]') : p.text)).join('')}
     >
       {prompt.map((p, i) =>
-        p.reading === undefined || !readings ? (
-          p.blank ? (
-            <span key={i}>
-              {[...p.text].map((_, j) => (
-                <span key={j} className="kanji-blank" />
-              ))}
-            </span>
-          ) : (
-            <span key={i}>{p.text}</span>
-          )
-        ) : p.reading === undefined ? (
+        p.blank && !readings ? (
+          <span key={i}>
+            {[...p.text].map((_, j) => (
+              <span key={j} className="kanji-blank" />
+            ))}
+          </span>
+        ) : p.reading === undefined || !readings ? (
           <span key={i}>{p.text}</span>
         ) : (
           <ruby key={i}>
