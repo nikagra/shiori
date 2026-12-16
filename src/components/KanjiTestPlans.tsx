@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { Notice, plural } from './ui';
 import { lessonsLabel } from '../../shared/kanjiCourse';
-import { addReadiness, MAX_TEST_NAME, readinessText, testIn, testScope, type KanjiTestLesson, type KanjiTestPlan, type LessonReadiness } from '../../shared/kanjiTest';
+import { compareTests, MAX_TEST_NAME, readinessText, testIn, testScope, type KanjiTestLesson, type KanjiTestPlan, type LessonReadiness } from '../../shared/kanjiTest';
 
 // The tests of a kanji course on test practice (phase 3b; Mikita, 8 Dec
 // 2026): a small lesson test now and then, a summary test now and again.
@@ -17,7 +17,8 @@ interface Props {
   picked: ReadonlySet<number>;
   /** The test being prepared for (its lessons are the ones picked), or null. */
   preparing: number | null;
-  readiness: ReadonlyMap<number, LessonReadiness>;
+  /** How ready these lessons are together. */
+  readiness: (lessons: readonly number[]) => LessonReadiness;
   onPrepare: (test: KanjiTestPlan) => void;
   onChange: (tests: KanjiTestPlan[]) => void;
 }
@@ -55,7 +56,7 @@ export function KanjiTestPlans({ courseId, lessons, tests, picked, preparing, re
       const fields = { name: d.name.trim(), date: d.date || null, lessons: pickedIds };
       const test = d.id === null ? await api.createKanjiTest({ courseId, ...fields }) : await api.updateKanjiTest(d.id, fields);
       saved = test;
-      return sortTests([...tests.filter((t) => t.id !== test.id), test]);
+      return [...tests.filter((t) => t.id !== test.id), test].sort(compareTests);
     }).then(() => saved && onPrepare(saved));
   };
   const remove = (test: KanjiTestPlan) => {
@@ -81,7 +82,7 @@ export function KanjiTestPlans({ courseId, lessons, tests, picked, preparing, re
         {tests.map((t) => {
           if (draft?.id === t.id) return <li key={t.id}>{form()}</li>;
           const countdown = testIn(t.date, now);
-          const ready = addReadiness(t.lessons.flatMap((id) => readiness.get(id) ?? []));
+          const ready = readiness(t.lessons);
           return (
             <li key={t.id} className={`kanji-test${preparing === t.id ? ' is-active' : ''}`} data-testid="kanji-test">
               <div className="row row--between">
@@ -154,7 +155,3 @@ export function KanjiTestPlans({ courseId, lessons, tests, picked, preparing, re
     );
   }
 }
-
-/** As the server lists them: dated ones first, by date. */
-export const sortTests = (tests: KanjiTestPlan[]) =>
-  [...tests].sort((a, b) => (a.date === null ? 1 : 0) - (b.date === null ? 1 : 0) || (a.date ?? '').localeCompare(b.date ?? '') || a.id - b.id);

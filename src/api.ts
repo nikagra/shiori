@@ -325,7 +325,6 @@ export const api = {
   createKanjiTest: (test: Omit<KanjiTestPlan, 'id'>) => call<KanjiTestPlan>('POST', '/kanji-tests', test),
   updateKanjiTest: (id: number, changes: Partial<Pick<KanjiTestPlan, 'name' | 'date' | 'lessons'>>) => call<KanjiTestPlan>('PUT', `/kanji-tests/${id}`, changes),
   deleteKanjiTest: (id: number) => call<{ ok: true }>('DELETE', `/kanji-tests/${id}`),
-  kanjiTestSettings: () => call<KanjiTestSettings>('GET', '/kanji-test/settings'),
   setKanjiTestSettings: (changes: Partial<KanjiTestSettings>) => call<KanjiTestSettings>('PUT', '/kanji-test/settings', changes),
   setKanjiLater: (kanji: string[], later: boolean) => call<{ later: string[] }>('PUT', '/kanji-test/later', { kanji, later }),
   kanjiAnswer: (question: string, right: boolean) => call<{ ok: true }>('POST', '/kanji-test/answer', { question, right }),

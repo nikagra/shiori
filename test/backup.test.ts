@@ -3,13 +3,13 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMBERS, OLD_LEECHES, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
+import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMBERS, OLD_LEECHES, TESTS_FROM_DATE, dateOfBackupFile, KEEP_DAYS, nightlyIsStale, parseBackup, schemaCheck, TABLE_SINCE, type Backup } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
-import { createTest } from '../worker/kanjiTests';
+import { createTest, listTests } from '../worker/kanjiTests';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { createDictDb, createTestDb } from './d1';
 
@@ -192,6 +192,20 @@ describe('backup file', () => {
     old.tables.list_words = [];
     expect(backupToSql(old)).toContain(LIST_MEMBERS);
     expect(backupToSql(backup)).not.toContain(LIST_MEMBERS);
+  });
+
+  it('turns the test date of a backup from before tests with a scope into a test, as the migration does', async () => {
+    const migration = readFileSync(join(root, 'migrations', '0013_kanji_tests.sql'), 'utf8');
+    expect(migration.trimEnd().endsWith(TESTS_FROM_DATE)).toBe(true);
+    await studySomething();
+    await db.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, ?)").bind(JSON.stringify({ courseId: 999, listId: null, date: '2026-12-16' }), now.toISOString()).run();
+    const old = structuredClone(await repo.exportAll(db, now)) as unknown as Record<string, unknown> & Backup;
+    old.schema = '0012_kanji_cards';
+    delete (old.tables as Partial<Backup['tables']>).kanji_tests;
+    const restored = createTestDb();
+    await restored.exec(backupToSql(parseBackup(JSON.stringify(old))));
+    // Its course is gone: the first course's, as test practice would have it.
+    expect((await listTests(restored)).map((t) => [t.name, t.date, t.lessons.length])).toEqual([['Sakura N4 test', '2026-12-16', 20]]);
   });
 
   it('flags the old leeches of a backup from before leeches, as the migration does', async () => {

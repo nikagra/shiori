@@ -15,11 +15,13 @@ CREATE TABLE kanji_tests (
 );
 
 -- The test date kept with test practice until now becomes a test of its
--- course's every lesson.
+-- course's every lesson (the first course when none, or a deleted one, is
+-- set). shared/backup.ts repeats this for older backups (a test checks).
 INSERT INTO kanji_tests (course_id, name, date, lessons, created_at, updated_at)
   SELECT c.id, c.name || ' test', json_extract(s.value, '$.date'),
          (SELECT json_group_array(id) FROM (SELECT id FROM kanji_lessons WHERE course_id = c.id ORDER BY position)),
          strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
   FROM settings s JOIN kanji_courses c
-    ON c.id = IFNULL(json_extract(s.value, '$.courseId'), (SELECT id FROM kanji_courses ORDER BY position, id LIMIT 1))
+    ON c.id = IFNULL((SELECT id FROM kanji_courses WHERE id = json_extract(s.value, '$.courseId')),
+                     (SELECT id FROM kanji_courses ORDER BY position, id LIMIT 1))
   WHERE s.key = 'kanji_test' AND json_extract(s.value, '$.date') IS NOT NULL;

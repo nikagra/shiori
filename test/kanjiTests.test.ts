@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { lessonsLabel } from '../shared/kanjiCourse';
-import { addReadiness, lessonReadiness, nearestTest, readinessText, testScope, type KanjiTestLesson, type TestWord } from '../shared/kanjiTest';
+import { compareTests, nearestTest, readiness, readinessText, testScope, toTestWord, type KanjiTestLesson, type TestWord } from '../shared/kanjiTest';
 import * as courses from '../worker/kanjiCourses';
 import * as tests from '../worker/kanjiTests';
 import { createTestDb } from './d1';
@@ -35,6 +35,8 @@ describe('kanji tests', () => {
   it('refuse a name, date or lessons that don’t fit', async () => {
     const ok = { courseId, name: 'Test', date: '2026-12-16', lessons: [lessonIds[0]] };
     await expect(tests.createTest(db, { ...ok, courseId: 999 }, now)).rejects.toThrow('course not found');
+    await expect(tests.createTest(db, { ...ok, courseId: 'x' }, now)).rejects.toMatchObject({ status: 400 });
+    await expect(tests.createTest(db, { ...ok, date: '2026-02-30' }, now)).rejects.toThrow('date must be like 2026-12-16');
     await expect(tests.createTest(db, { ...ok, name: '  ' }, now)).rejects.toThrow(/name/);
     await expect(tests.createTest(db, { ...ok, date: '16.12.2026' }, now)).rejects.toThrow('date must be like 2026-12-16');
     await expect(tests.createTest(db, { ...ok, lessons: [] }, now)).rejects.toThrow('lessons must list one or more lesson ids');
@@ -55,6 +57,14 @@ describe('kanji tests', () => {
     const t = await tests.createTest(db, { courseId, name: 'L1–L2', lessons: lessonIds.slice(0, 2) }, now);
     await courses.deleteLesson(db, lessonIds[1]);
     expect((await tests.listTests(db))[0]).toMatchObject({ id: t.id, lessons: [lessonIds[0]] });
+    // The last lesson's id comes back for a new lesson: it doesn't join the old test, and a test left with no lesson goes.
+    const last = lessonIds.at(-1)!;
+    await tests.createTest(db, { courseId, name: 'L20', lessons: [last] }, now);
+    await tests.updateTest(db, t.id, { lessons: [lessonIds[0], last] }, now);
+    await courses.deleteLesson(db, last);
+    const added = await courses.createLesson(db, courseId, { label: '21', title: 'New' }, now);
+    expect(added.id).toBe(last);
+    expect((await tests.listTests(db)).map((x) => [x.name, x.lessons])).toEqual([['L1–L2', [lessonIds[0]]]]);
     await courses.deleteCourse(db, courseId);
     expect(await tests.listTests(db)).toEqual([]);
   });
@@ -79,6 +89,17 @@ describe('the kanji tests migration', () => {
     expect(lessons.length).toBe(20);
   });
 
+  it('falls back to the first course when the one set is gone, and keeps one that exists', () => {
+    for (const [courseId, expected] of [[999, 1], [2, 2]] as const) {
+      const sqlite = new DatabaseSync(':memory:');
+      upTo(sqlite, '0012_kanji_cards.sql');
+      sqlite.exec("INSERT INTO kanji_courses (name, position, created_at, updated_at) VALUES ('N3', 2, 'x', 'x')");
+      sqlite.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kanji_test', ?, 'x')").run(JSON.stringify({ courseId, listId: null, date: '2026-12-16' }));
+      upTo(sqlite, '0013_kanji_tests.sql', '0012_kanji_cards.sql');
+      expect(sqlite.prepare('SELECT course_id FROM kanji_tests').all().map((r) => r.course_id)).toEqual([expected]);
+    }
+  });
+
   it('makes no test without a date', () => {
     const sqlite = new DatabaseSync(':memory:');
     upTo(sqlite, '0012_kanji_cards.sql');
@@ -100,6 +121,10 @@ describe('a test’s scope and countdown', () => {
     expect(lessonsLabel([10, 20, 30, 40, 50, 60, 70], course)).toBe('L1–L7');
     expect(lessonsLabel([10, 30, 50, 60, 70], course)).toBe('L1, L3, L5–L7');
   });
+  it('are listed dated first, by date, as the server lists them', () => {
+    const list = [{ id: 3, date: null }, { id: 2, date: '2027-01-20' }, { id: 1, date: '2026-12-16' }, { id: 4, date: '2026-12-16' }];
+    expect([...list].sort(compareTests).map((t) => t.id)).toEqual([1, 4, 2, 3]);
+  });
   it('counts down to the nearest test to come', () => {
     const list = [
       { id: 1, date: '2026-12-10' },
@@ -114,20 +139,34 @@ describe('a test’s scope and countdown', () => {
   });
 });
 
-describe('a lesson’s readiness', () => {
-  const kanji = (literal: string, introduced: boolean, later = false) => ({ literal, lesson: 2, meanings: ['x'], readings: [], similar: [], later, introduced });
-  const lesson: KanjiTestLesson = { lesson: 2, label: '2', theme: '', kanji: [kanji('明', true), kanji('暗', false), kanji('夜', true, true)] };
+describe('readiness', () => {
+  const kanji = (literal: string, lesson: number, introduced: boolean, later = false) => ({ literal, lesson, meanings: ['x'], readings: [], similar: [], later, introduced });
+  const l2: KanjiTestLesson = { lesson: 2, label: '2', theme: '', kanji: [kanji('明', 2, true), kanji('暗', 2, false), kanji('夜', 2, true, true)] };
+  const l3: KanjiTestLesson = { lesson: 3, label: '3', theme: '', kanji: [kanji('会', 3, false), kanji('社', 3, true)] };
   const word = (id: number, written: string, learned: boolean, lessons: number[] = []): TestWord => ({ id, kanji: written, kana: 'あ', coreMeaning: 'x', furigana: null, lessons, learned });
 
-  it('counts its Now kanji, the words asking about them, and questions answered right', () => {
+  it('of a lesson counts its Now kanji, the words asking about them, and questions answered right', () => {
     const words = [word(1, '明るい', true), word(2, '暗い', false, [2]), word(3, '夜', true), word(4, '猫', true)];
-    const none = lessonReadiness(lesson, words, {});
+    const none = readiness([l2], words, {});
     expect(none).toMatchObject({ kanji: 2, introduced: 1, words: 2, learned: 1, right: 0 });
     expect(none.questions).toBeGreaterThan(2);
-    const ready = lessonReadiness(lesson, words, { 'reading:1': { rights: 2, misses: 1 }, 'meaning:暗': { rights: 1, misses: 1 } });
+    const ready = readiness([l2], words, { 'reading:1': { rights: 2, misses: 1 }, 'meaning:暗': { rights: 1, misses: 1 } });
     expect(ready.right).toBe(1);
     expect(readinessText(ready)).toBe(`1 of 2 kanji introduced · 1 of 2 words learned · 1 of ${ready.questions} questions right`);
     expect(readinessText({ kanji: 3, introduced: 3, words: 1, learned: 0, questions: 1, right: 1 })).toBe('3 of 3 kanji introduced · 0 of 1 word learned · 1 of 1 question right');
-    expect(addReadiness([ready, ready])).toMatchObject({ kanji: 4, introduced: 2, words: 4, learned: 2, right: 2, questions: ready.questions * 2 });
+  });
+
+  it('of a test counts a word using two of its lessons’ kanji once, as practice asks it', () => {
+    const words = [word(1, '明るい', false), word(2, '会社', true), word(3, '明社', false, [2, 3])];
+    const both = readiness([l2, l3], words, {});
+    expect(both).toMatchObject({ kanji: 4, introduced: 2, words: 3, learned: 1 });
+    expect(both.questions).toBeLessThan(readiness([l2], words, {}).questions + readiness([l3], words, {}).questions);
+  });
+
+  it('counts a word learned only while it’s in review, not a leech', () => {
+    const w = { id: 1, kanji: '明', kana: 'あ', coreMeaning: 'x', furigana: null };
+    expect(toTestWord({ ...w, status: 'graduated', leechAt: null }).learned).toBe(true);
+    expect(toTestWord({ ...w, status: 'graduated', leechAt: '2026-12-01' }).learned).toBe(false);
+    expect(toTestWord({ ...w, status: 'on_page' }).learned).toBe(false);
   });
 });

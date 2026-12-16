@@ -176,9 +176,6 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   test practice reads its lessons from the course. Migration
   `0009_kanji_courses` (Sakura N4 seeded): run `npm run db:migrate:local`
   after pulling.
-- **Kanji review** (13 Dec, phase 3): `#/kanji-review`, introduced
-  kanji in FSRS along four sides (writing, meaning, on, kun). Migration
-  `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
 - **Kanji batches** (9 Dec, phase 2): each lesson's batches of three are
   learned on their own screen (introduction, then a check), and a lesson
   shows how many of its kanji are introduced (each kanji opens at the top
@@ -191,6 +188,11 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
 - **Kanji review** (13 Dec, phase 3a): `#/kanji-review`, introduced
   kanji in FSRS along four sides (writing, meaning, on, kun). Migration
   `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
+- **Lesson and summary tests** (16 Dec, phase 3b): a course's tests with
+  a date and the lessons covered, readiness, Prepare, and Home counting
+  down to the nearest. Migration `0013_kanji_tests` (the test date set so
+  far becomes a test of the whole course): run `npm run db:migrate:local`
+  after pulling.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
@@ -354,7 +356,7 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
        Readings asked are those the lesson's words use; a kanji's page can
        switch one on or off. Migration `0012_kanji_cards`: run
        `npm run db:migrate:local` after pulling. Not yet: kanji leeches.
-     - Phase 3b: ~~tests by scope~~ Done (13 Dec, second PR after #35;
+     - Phase 3b: ~~tests by scope~~ Done (16 Dec, PR #36 after #35;
        to merge after the test): tests of a lesson or many (lesson and
        summary tests), each with a date, readiness per lesson and test,
        Prepare to practise its lessons, and Home counting down to the

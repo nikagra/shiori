@@ -141,7 +141,7 @@ test('lesson and summary tests: Prepare picks their lessons, Home counts down to
   await pickLessons(page, [2]);
   await addTest(page, 'L2 test', 3);
   const tests = page.getByTestId('kanji-test');
-  // The nearest first; the one whose lessons are picked is the one prepared for.
+  // By date; the one whose lessons are picked is the one prepared for.
   await expect(tests.nth(0)).toContainText('L2 test');
   await expect(tests.nth(0)).toContainText('Lesson test: L2');
   await expect(tests.nth(0).getByRole('button', { name: 'Preparing' })).toBeVisible();
@@ -154,7 +154,7 @@ test('lesson and summary tests: Prepare picks their lessons, Home counts down to
   await expect(page.getByTestId('kanji-test-summary')).toContainText('on 200 kanji');
   await expect(tests.nth(1).getByRole('button', { name: 'Preparing' })).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await shot(page, testInfo, '125-kanji-tests');
+  await shot(page, testInfo, '127-kanji-tests');
   await page.getByTestId('kanji-lesson').nth(0).getByRole('checkbox').uncheck();
   await expect(tests.nth(1).getByRole('button', { name: 'Prepare' })).toBeEnabled();
 
@@ -165,7 +165,7 @@ test('lesson and summary tests: Prepare picks their lessons, Home counts down to
   await page.getByTestId('kanji-lesson').nth(0).getByRole('checkbox').uncheck();
   await expect(form.getByTestId('kanji-test-form-lessons')).toHaveText('Summary test: the 19 lessons picked below (L2–L20).');
   await form.getByLabel('Name').fill('N4 summary L2–L20');
-  await shot(page, testInfo, '126-kanji-test-edit');
+  await shot(page, testInfo, '128-kanji-test-edit');
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(tests.nth(1)).toContainText('Summary test: L2–L20');
 
@@ -177,6 +177,14 @@ test('lesson and summary tests: Prepare picks their lessons, Home counts down to
   await card.getByRole('link', { name: 'Practise kanji' }).click();
   await expect(page.getByTestId('kanji-test-summary')).toContainText('on 10 kanji');
   await expect(page.getByTestId('kanji-test').nth(0).getByRole('button', { name: 'Preparing' })).toBeVisible();
+
+  // A link to a test that isn't the nearest prepares for that one; an unknown test, for the nearest.
+  const summary = ((await (await request.get('/api/kanji-tests')).json()) as { id: number; name: string }[]).find((t) => t.name === 'N4 summary L2–L20')!;
+  await page.goto(`/#/kanji-test?test=${summary.id}`);
+  await expect(page.getByTestId('kanji-test-summary')).toContainText('on 190 kanji');
+  await expect(page.getByTestId('kanji-test').nth(1).getByRole('button', { name: 'Preparing' })).toBeVisible();
+  await page.goto('/#/kanji-test?test=9999');
+  await expect(page.getByTestId('kanji-test-summary')).toContainText('on 10 kanji');
 
   // Deleted, the summary is next.
   page.once('dialog', (d) => d.accept());

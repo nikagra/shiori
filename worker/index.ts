@@ -303,8 +303,6 @@ app.put('/kanji/:literal/hook', async (c) => {
 // Kanji test practice: the lessons, your words that ask about them, and how each question went.
 app.get('/kanji-test', async (c) => c.json(await kanjiTestData(c.env.DB, c.env.DICT)));
 
-app.get('/kanji-test/settings', async (c) => c.json(await db.kanjiTestSettings(c.env.DB)));
-
 app.put('/kanji-test/settings', async (c) => c.json(await db.setKanjiTestSettings(c.env.DB, await c.req.json(), new Date())));
 
 app.put('/kanji-test/later', async (c) => {

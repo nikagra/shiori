@@ -1,6 +1,7 @@
 import { normalizeKana } from './kana';
 import { kanjiCharacters, readingParts, type Ruby } from './furigana';
 import { shuffle, type Random } from './pageSession';
+import { inReview } from './study';
 
 // Kanji test practice (Mikita, 2–3 Dec 2026): the N4 kanji test asks about
 // words. Part 1 shows a word in kanji and asks its reading, part 2 gives the
@@ -30,19 +31,19 @@ export interface TestWord {
   furigana: Ruby[] | null;
   /** The course's lessons it's linked to (none: it's asked by its kanji). */
   lessons?: number[];
-  /** Learned on a page (in review). */
+  /** In review: learned on a page, not a leech. */
   learned?: boolean;
 }
 
 /** A word of yours, with its course lessons, as questions use it. */
-export const toTestWord = (w: { id: number; kanji: string | null; kana: string; coreMeaning: string; furigana: Ruby[] | null; lessons?: number[]; status?: string }): TestWord => ({
+export const toTestWord = (w: { id: number; kanji: string | null; kana: string; coreMeaning: string; furigana: Ruby[] | null; lessons?: number[]; status?: string; leechAt?: string | null }): TestWord => ({
   id: w.id,
   kanji: w.kanji ?? '',
   kana: w.kana,
   coreMeaning: w.coreMeaning,
   furigana: w.furigana,
   lessons: w.lessons,
-  learned: w.status === 'graduated',
+  learned: w.status !== undefined && inReview({ status: w.status, leechAt: w.leechAt ?? null }),
 });
 
 /** A test kanji with what its questions need. */
@@ -93,9 +94,13 @@ export const MAX_TEST_NAME = 60;
 /** What a test is, by its scope. */
 export const testScope = (lessons: number) => (lessons <= 2 ? 'Lesson test' : 'Summary test');
 
+/** Tests in order: the dated ones first, by date, then as made. The server lists them so (worker/kanjiTests.ts). */
+export const compareTests = (a: Pick<KanjiTestPlan, 'id' | 'date'>, b: Pick<KanjiTestPlan, 'id' | 'date'>) =>
+  Number(a.date === null) - Number(b.date === null) || (a.date ?? '').localeCompare(b.date ?? '') || a.id - b.id;
+
 /** The nearest test still to come (today's included), or null: what Home counts down to. */
-export function nearestTest<T extends Pick<KanjiTestPlan, 'date'>>(tests: readonly T[], now: Date): T | null {
-  return tests.filter((t) => testIn(t.date, now) !== null).sort((a, b) => a.date!.localeCompare(b.date!))[0] ?? null;
+export function nearestTest<T extends Pick<KanjiTestPlan, 'id' | 'date'>>(tests: readonly T[], now: Date): T | null {
+  return tests.filter((t) => testIn(t.date, now) !== null).sort(compareTests)[0] ?? null;
 }
 
 export interface KanjiTestLesson {
@@ -114,11 +119,11 @@ export interface KanjiTestData {
   lessons: KanjiTestLesson[];
   words: TestWord[];
   stats: QuestionStats;
-  /** The course's tests, nearest first. */
+  /** The course's tests, by date (`compareTests`). */
   tests: KanjiTestPlan[];
 }
 
-/** How ready a lesson is for its test: kanji introduced, words learned, questions answered right (more rights than misses). */
+/** How ready lessons are for their test: kanji introduced, words learned, questions answered right (more rights than misses). */
 export interface LessonReadiness {
   kanji: number;
   introduced: number;
@@ -128,10 +133,14 @@ export interface LessonReadiness {
   right: number;
 }
 
-/** A lesson's readiness, going by its Now kanji and the words that ask about them. */
-export function lessonReadiness(lesson: KanjiTestLesson, words: readonly TestWord[], stats: QuestionStats): LessonReadiness {
-  const now = lesson.kanji.filter((k) => !k.later);
-  const mine = wordsForLessons(words, new Set([lesson.lesson])).filter((w) => now.some((k) => w.kanji.includes(k.literal)));
+/**
+ * The readiness of one lesson or a test's lessons together, going by their
+ * Now kanji and the words that ask about them, each word once, as practice
+ * asks them.
+ */
+export function readiness(lessons: readonly KanjiTestLesson[], words: readonly TestWord[], stats: QuestionStats): LessonReadiness {
+  const now = lessons.flatMap((l) => l.kanji.filter((k) => !k.later));
+  const mine = wordsForLessons(words, new Set(lessons.map((l) => l.lesson))).filter((w) => now.some((k) => w.kanji.includes(k.literal)));
   // The keys don't depend on the shuffle.
   const keys = testQuestions(mine, now, new Set(QUESTION_KINDS), () => 0.5).map((q) => q.key);
   return {
@@ -335,12 +344,6 @@ export function kanjiToWrite(
     return place ? !place.later : known.has(c);
   });
 }
-
-/** Readiness of several lessons together. */
-export const addReadiness = (all: readonly LessonReadiness[]): LessonReadiness =>
-  all.reduce((a, r) => ({ kanji: a.kanji + r.kanji, introduced: a.introduced + r.introduced, words: a.words + r.words, learned: a.learned + r.learned, questions: a.questions + r.questions, right: a.right + r.right }), {
-    kanji: 0, introduced: 0, words: 0, learned: 0, questions: 0, right: 0,
-  });
 
 /** "8 of 10 kanji introduced · 5 of 12 words learned · 20 of 30 questions right". */
 export const readinessText = (r: LessonReadiness) =>

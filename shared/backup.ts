@@ -91,6 +91,19 @@ export const OLD_LEECHES = `UPDATE words SET leech_at = strftime('%Y-%m-%dT%H:%M
 export const LIST_MEMBERS = `INSERT OR IGNORE INTO list_words (list_id, word_id, position, added_at)
   SELECT list_id, id, source_order, created_at FROM words WHERE list_id IS NOT NULL;`;
 
+/**
+ * The end of migrations/0013_kanji_tests.sql, word for word (a test checks):
+ * the test date kept in settings until then becomes a test of its course.
+ */
+export const TESTS_FROM_DATE = `INSERT INTO kanji_tests (course_id, name, date, lessons, created_at, updated_at)
+  SELECT c.id, c.name || ' test', json_extract(s.value, '$.date'),
+         (SELECT json_group_array(id) FROM (SELECT id FROM kanji_lessons WHERE course_id = c.id ORDER BY position)),
+         strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+  FROM settings s JOIN kanji_courses c
+    ON c.id = IFNULL((SELECT id FROM kanji_courses WHERE id = json_extract(s.value, '$.courseId')),
+                     (SELECT id FROM kanji_courses ORDER BY position, id LIMIT 1))
+  WHERE s.key = 'kanji_test' AND json_extract(s.value, '$.date') IS NOT NULL;`;
+
 export const BACKUP_FORMAT = 1;
 
 /** How long the nightly copies are kept (worker/backup.ts). */
@@ -211,5 +224,6 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   if (backup.schema < TABLE_SINCE.lists) lines.push('-- From before lists: give every word and page its list.', LISTS_FROM_LABELS);
   if (backup.schema < '0006_leeches') lines.push('-- From before leeches: flag the words that already are.', OLD_LEECHES);
   if (backup.schema < TABLE_SINCE.list_words) lines.push('-- From before a word could be in several lists: each in its own list.', LIST_MEMBERS);
+  if (backup.schema < TABLE_SINCE.kanji_tests) lines.push('-- From before tests with a scope: the test date becomes a test of its course.', TESTS_FROM_DATE);
   return lines.join('\n') + '\n';
 }

@@ -4,7 +4,7 @@ import { firstTimes, KanjiGo, newGo, type Go } from '../components/KanjiGo';
 import { KanjiTestPlans } from '../components/KanjiTestPlans';
 import { Notice, plural } from '../components/ui';
 import { useSettings } from '../settings';
-import { GO_SIZES, KIND_LABELS, lessonReadiness, nearestTest, orderQuestions, pickGo, QUESTION_KINDS, readinessText, testQuestions, wordsForLessons, type KanjiTestData, type KanjiTestPlan, type QuestionKind } from '../../shared/kanjiTest';
+import { GO_SIZES, KIND_LABELS, nearestTest, readiness, orderQuestions, pickGo, QUESTION_KINDS, readinessText, testQuestions, wordsForLessons, type KanjiTestData, type KanjiTestPlan, type QuestionKind } from '../../shared/kanjiTest';
 import { lessonName } from '../../shared/kanjiCourse';
 
 // Kanji test practice (#/kanji-test; Mikita, 2–3 Dec 2026): a kanji course's
@@ -63,9 +63,19 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
   // The round of the go kept on this device: the one started or continued, not a go over its misses.
   const [kept, setKept] = useState(0);
 
-  /** Fresh: pick the lessons again (coming in, or another course). */
+  /**
+   * Fresh: pick the lessons again (coming in, or another course). A test of
+   * another course (Home's link to the nearest) switches to its course.
+   */
   const load = (fresh = false) =>
-    api.kanjiTest().then((d) => {
+    api.kanjiTest().then(async (d) => {
+      if (fresh && testId !== null && !d.tests.some((t) => t.id === testId)) {
+        const asked = (await api.kanjiTests()).find((t) => t.id === testId);
+        if (asked && asked.courseId !== d.settings.courseId) {
+          await api.setKanjiTestSettings({ courseId: asked.courseId });
+          d = await api.kanjiTest();
+        }
+      }
       setData(d);
       if (!fresh) return;
       const test = startingTest(d.tests, testId);
@@ -79,7 +89,7 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
 
   /** The Now kanji of the lessons picked. */
   const kanji = useMemo(() => (data && lessons ? data.lessons.filter((l) => lessons.has(l.lesson)).flatMap((l) => l.kanji.filter((k) => !k.later)) : []), [data, lessons]);
-  const readiness = useMemo(() => new Map(data ? data.lessons.map((l) => [l.lesson, lessonReadiness(l, data.words, data.stats)] as const) : []), [data]);
+  const lessonReady = useMemo(() => new Map(data ? data.lessons.map((l) => [l.lesson, readiness([l], data.words, data.stats)] as const) : []), [data]);
   const questions = useMemo(() => (data && lessons ? testQuestions(wordsForLessons(data.words, lessons), kanji, kinds, Math.random) : []), [data, lessons, kanji, kinds]);
 
   if (error) return <Notice kind="error">{error}</Notice>;
@@ -151,12 +161,13 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
 
       {data.settings.courseId !== null && (
         <KanjiTestPlans
+          key={data.settings.courseId}
           courseId={data.settings.courseId}
           lessons={data.lessons}
           tests={data.tests}
           picked={lessons}
           preparing={preparing}
-          readiness={readiness}
+          readiness={(lessonIds) => readiness(data.lessons.filter((l) => lessonIds.includes(l.lesson)), data.words, data.stats)}
           onPrepare={(t) => {
             setLessons(new Set(t.lessons));
             setPreparing(t.id);
@@ -283,9 +294,9 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
                     {allLater ? 'All now' : 'All later'}
                   </button>
                 </div>
-                {readiness.get(l.lesson) && (
+                {lessonReady.get(l.lesson) && (
                   <p className="small muted kanji-lesson__ready" data-testid="lesson-readiness">
-                    {readinessText(readiness.get(l.lesson)!)}
+                    {readinessText(lessonReady.get(l.lesson)!)}
                   </p>
                 )}
                 <div className="kanji-lesson__kanji">

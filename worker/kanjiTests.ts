@@ -1,5 +1,6 @@
 import { MAX_TEST_NAME, type KanjiTestPlan } from '../shared/kanjiTest';
 import { AppError, cleanText, iso } from './db';
+import { courseExists, fields } from './kanjiCourses';
 
 // Kanji tests with a scope (phase 3b; migration 0013_kanji_tests): a name, a
 // date and the lessons of one course a test covers. Test practice prepares
@@ -26,7 +27,7 @@ function toPlan(r: TestRow): KanjiTestPlan {
   return { id: r.id, courseId: r.course_id, name: r.name, date: r.date, lessons: order.filter((id) => picked.has(id)) };
 }
 
-/** Every test (or a course's), the dated ones first by date. */
+/** Every test (or a course's), the dated ones first by date (as `compareTests`). */
 export async function listTests(db: D1Database, courseId?: number): Promise<KanjiTestPlan[]> {
   const rows =
     courseId === undefined
@@ -41,9 +42,11 @@ async function getTest(db: D1Database, id: number): Promise<KanjiTestPlan> {
   return toPlan(row);
 }
 
+/** "2026-12-16", a real day (not 2026-02-30), or null. */
 function dateField(value: unknown): string | null {
   if (value === null || value === '') return null;
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) throw new AppError(400, 'date must be like 2026-12-16');
+  const day = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+  if (!day || Number.isNaN(day.getTime()) || day.toISOString().slice(0, 10) !== value) throw new AppError(400, 'date must be like 2026-12-16');
   return value;
 }
 
@@ -57,16 +60,11 @@ async function lessonsField(db: D1Database, courseId: number, value: unknown): P
   return ids;
 }
 
-function fields(input: unknown): Record<string, unknown> {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new AppError(400, 'send the fields as an object');
-  return input as Record<string, unknown>;
-}
-
 /** Body { courseId, name, date, lessons }. */
 export async function createTest(db: D1Database, input: unknown, now: Date): Promise<KanjiTestPlan> {
-  const body = fields(input);
+  const body = fields<KanjiTestPlan>(input);
   const courseId = body.courseId;
-  if (!Number.isInteger(courseId) || !(await db.prepare('SELECT 1 FROM kanji_courses WHERE id = ?').bind(courseId).first())) throw new AppError(404, 'course not found');
+  await courseExists(db, courseId);
   const name = cleanText(body.name, 'name', MAX_TEST_NAME, true);
   const date = dateField(body.date ?? null);
   const lessons = await lessonsField(db, courseId as number, body.lessons);
@@ -79,7 +77,7 @@ export async function createTest(db: D1Database, input: unknown, now: Date): Pro
 
 /** Changes a test's name, date or lessons (the ones you send). */
 export async function updateTest(db: D1Database, id: number, input: unknown, now: Date): Promise<KanjiTestPlan> {
-  const body = fields(input);
+  const body = fields<KanjiTestPlan>(input);
   const test = await getTest(db, id);
   const sets: string[] = [];
   const values: unknown[] = [];
