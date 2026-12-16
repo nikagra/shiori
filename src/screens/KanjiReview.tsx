@@ -14,7 +14,9 @@ import { retryAt } from '../../shared/pageSession';
 
 // Kanji review (#/kanji-review; shared/kanjiReview.ts): today's kanji, one
 // at a time, each asking its sides that are due: writing it first (from a
-// word of yours in kana, the kanji boxed), then, with the kanji shown, its
+// word of yours in kana, the kanji boxed; when its readings are asked
+// too, the word without its readings, so writing doesn't give them away:
+// Mikita, 16 Dec), then, with the kanji shown, its
 // meaning and its on and kun readings. Each side is graded on its own. A
 // side missed comes back later in the session as practice (not graded),
 // as word review does.
@@ -199,6 +201,8 @@ function Side({
   // A writing question gives one of your words in kana, a different one each time when there are several.
   const [word] = useState(() => item.words[Math.floor(Math.random() * item.words.length)]);
   const prompt = word ? writingPrompt(word, [item.literal]) : null;
+  // Its readings come next: the word is given without them (□長, village chief), not as そんちょう.
+  const readingsNext = item.cards.some((c) => c.vector === 'on' || c.vector === 'kun');
   // A kanji with no reading of its own in the word (明日: あした) is boxed with its neighbour: a square each.
   const toWrite = prompt ? Math.max(1, prompt.filter((p) => p.blank).reduce((n, p) => n + [...p.text].length, 0)) : 1;
   const reading = card.vector === 'on' || card.vector === 'kun';
@@ -253,7 +257,7 @@ function Side({
         <span className="flash__kind">Write the kanji</span>
         {prompt ? (
           <>
-            <WritingPrompt prompt={prompt} />
+            <WritingPrompt prompt={prompt} readings={!readingsNext} />
             <p className="prompt-meaning">{word.coreMeaning}</p>
           </>
         ) : (

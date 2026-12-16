@@ -31,11 +31,12 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await page.getByTestId('kanji-review-link').click();
   await expect(page).toHaveURL(/#\/kanji-review$/);
 
-  // 明 first (L2): writing, from 明るい with 明 boxed; the kanji itself hidden until the answer.
+  // 明 first (L2): writing, from 明るい with 明 boxed, without its reading (あか is asked next); the kanji itself hidden until the answer.
   const card = page.getByTestId('kanji-review-card');
   await expect(card).toHaveAttribute('data-vector', 'writing');
   await expect(card.getByLabel('Sides today')).toHaveText(/Writing\s*Meaning\s*Kun reading/);
-  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[あか]るい');
+  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[ ]るい');
+  await expect(page.getByTestId('writing-prompt')).not.toContainText('あか');
   await expect(page.getByTestId('review-kanji')).toHaveCount(0);
   await expect(page.getByRole('img', { name: /Square 1 of 1/ })).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -67,7 +68,7 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
   // 夜 (L10): writing from 夜, then meaning, then kun よる; no on side (no word reads it ヤ).
   await expect(card).toHaveAttribute('data-vector', 'writing');
-  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[よる]');
+  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[ ]');
   await page.getByRole('button', { name: 'Show answer' }).click();
   await page.getByRole('button', { name: 'Good' }).click();
   await page.getByRole('button', { name: 'Show answer' }).click();

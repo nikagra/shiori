@@ -383,8 +383,10 @@ scheduler as words (`review`, young cards capped the same way).
   (30) at a time, then Continue.
 - **Asking** (`#/kanji-review`): one kanji at a time, its due sides in
   order: writing first, while the kanji is hidden (one of its words in kana
-  with the kanji boxed, `WritingPrompt`, and the word's meaning; the
-  kanji's meanings when it has no words), on the drawing pad, then Show
+  with the kanji boxed, `WritingPrompt`, and the word's meaning; when its
+  on or kun reading is asked next, the word without readings, □るい, so
+  the prompt doesn't give the answer away, Mikita, 16 Dec; the kanji's
+  meanings when it has no words), on the drawing pad, then Show
   answer plays the stroke order and you mark yourself on shape and order
   together. Then the kanji shows: meaning (Show answer, self-marked), and
   on and kun typed, a box per reading asked, in any order (`checkReadings`:
