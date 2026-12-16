@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-13)
+## Status (2026-12-16)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -191,6 +191,10 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
 - **Kanji review** (13 Dec, phase 3a): `#/kanji-review`, introduced
   kanji in FSRS along four sides (writing, meaning, on, kun). Migration
   `0012_kanji_cards`: run `npm run db:migrate:local` after pulling.
+- **Fixes (16 Dec)**: the drawing pad's strokes land under the pointer
+  and stay sharp (its canvas got its height too); Renshuu custom lines
+  without mastery import right (働く had come in with its definition as
+  its reading: delete it and import the list again).
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
