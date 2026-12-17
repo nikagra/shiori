@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Home } from './screens/Home';
 import { Import } from './screens/Import';
+import { AddMany } from './screens/AddMany';
 import { Triage } from './screens/Triage';
 import { Pages } from './screens/Pages';
 import { PageView } from './screens/PageView';
@@ -24,6 +25,7 @@ import { stopSpeaking } from './speech';
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
+// #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
@@ -114,7 +116,10 @@ export function App() {
       break;
     case 'dict': {
       const q = params.get('q') ?? '';
-      screen = id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
+      screen =
+        id === 'many' ? (
+          <AddMany key={visit} list={list} lessonId={idParam(params.get('lesson'))} />
+        ) : id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
       break;
     }
     case 'kanji':

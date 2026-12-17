@@ -419,8 +419,9 @@ export async function lessonProposals(db: D1Database, listId: number, courseId: 
 export async function linkImported(db: D1Database, lessonId: number, words: readonly { kana: string; kanji: string | null }[], now: Date): Promise<{ linked: number; skipped: string[] }> {
   await lessonRow(db, lessonId);
   const kanji = await db.prepare('SELECT literal FROM kanji_lesson_kanji WHERE lesson_id = ?').bind(lessonId).all<{ literal: string }>();
-  const lessonKanji = new Set(kanji.results.map((r) => r.literal));
-  const usesLesson = (written: string | null) => [...(written ?? '')].some((c) => lessonKanji.has(c));
+  // The same rule as Add many words (src/screens/AddMany.tsx) uses on the client.
+  const lesson = [{ id: lessonId, kanji: kanji.results.map((r) => r.literal).join('') }];
+  const usesLesson = (written: string | null) => lessonsUsing(written, lesson).length > 0;
   const skipped = words.filter((w) => !usesLesson(w.kanji)).map((w) => w.kanji ?? w.kana);
   const wanted = words.filter((w) => usesLesson(w.kanji));
   const ids: number[] = [];

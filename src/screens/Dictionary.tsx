@@ -6,7 +6,7 @@ import { WordLists } from '../components/WordLists';
 import { WordParts } from '../components/HookEditor';
 import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { Notice, plural, SpeakButton, Written } from '../components/ui';
-import { dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
+import { addManyHref, dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
 import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -28,7 +28,12 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
   return (
     <div className="stack">
       {list !== null && <BackToList list={list} />}
-      <h1>Dictionary</h1>
+      <div className="row row--between">
+        <h1>Dictionary</h1>
+        <a href={addManyHref({ list })} className="button button--small">
+          Add many words
+        </a>
+      </div>
       <DictSearchBox search={search} autoFocus />
       {!search.searched && (
         <p className="muted small">
@@ -82,8 +87,8 @@ function KanjiByReading({ reading }: { reading: string }) {
   );
 }
 
-/** The list a list's "Add a word" came from: back to it. */
-function BackToList({ list }: { list: number }) {
+/** The list you came from (its "Add a word" or "Add many"): back to it. */
+export function BackToList({ list }: { list: number }) {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
     api.lists().then(
