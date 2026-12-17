@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",
-    "@cloudflare/workers-types": "^5.20261025.1",
+    "@cloudflare/workers-types": "^5.20261216.1",
     "@playwright/test": "^1.63.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",

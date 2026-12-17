@@ -28,8 +28,9 @@ here (status notes and finished steps up to 17 Dec 2026), see
   words linked to lessons, batches of three to learn, FSRS review on four
   sides (writing, meaning, on, kun), test practice, and lesson and summary
   tests with readiness.
-- **Real use**: Mikita studies in Shiori and had the N4 kanji summary test back on
-  17 Dec (43/71; [analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
+- **Real use**: Mikita studies in Shiori and had the N4 kanji summary
+  test back on 17 Dec: 43/71
+  ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
 
 ## Direction
 
@@ -49,11 +50,11 @@ here (status notes and finished steps up to 17 Dec 2026), see
 From the [plan](https://claude.ai/artifact/3MNxkbyc5f8QAngXcyujt2), in this
 order (Mikita chose safety and tidying first):
 
-1. **Safety and tidying.** npm audit fixes (a critical Vite dev-server
-   advisory among them), Dependabot for npm, this file trimmed (history moved
-   to HISTORY.md). Still to decide: deleting old merged branches, and
-   dropping test practice's fallback to the course's whole word list once
-   lessons' words are linked.
+1. ~~**Safety and tidying.**~~ Done (17 Dec): npm audit fixes (a critical
+   Vite dev-server advisory among them), Dependabot for npm, this file
+   trimmed (history moved to HISTORY.md). Still to decide: deleting old
+   merged branches, and dropping test practice's fallback to the course's
+   whole word list once lessons' words are linked.
 2. **One review engine, buttons and layout.** Word and kanji review share
    their grading and saving code; a danger button style (Delete lesson
    looks off today because it borrows the Again button); one screen layout.
@@ -64,7 +65,11 @@ order (Mikita chose safety and tidying first):
    list), and a batch can lead to a page of its lesson's words.
 4. **The dictionary from anywhere** (Mikita, 3 Dec): a sheet over the
    current screen (a side panel on the laptop), so looking a word up doesn't
-   end a review or a drill.
+   end a review or a drill. Open: whether "Add to list" works from the sheet
+   in the middle of a review (probably yes, as it doesn't touch the
+   session), and whether links inside it (a word in its list) are off
+   there, as the kanji strip's are in review. Dictionary links from the
+   page grid and review cards come with it.
 5. **Verb pairs (jidoushi/tadoushi)** (Mikita, 28 Oct and 17 Dec): a pair is
    learned as one item, always in the order 自 → 他; pairs proposed from the
    dictionary's vi/vt tags and grouped by ending pattern; pair pages and one
@@ -79,7 +84,13 @@ order (Mikita chose safety and tidying first):
 - Dictionary stage 3 (with v0.3 sentences): one JMdict reload for "words
   containing 構" anywhere, "See also" links and example sentences.
 - Kanji: N3 course (phase 4), kanji leeches, a lesson dropdown on a
-  dictionary entry, searching kanji by English meaning.
+  dictionary entry, searching kanji by English meaning, and a missed kanji
+  in a batch check asking for one more trace.
+- Sound on the iPhone needs a recheck (silent switch off, volume up).
+- Once Shiori is relied on: decide how much care study data needs (for
+  example checking a restore now and then).
+- The laptop's `.wrangler/state-test-backup-20261025` holds only test data
+  and can be deleted.
 
 ### v0.3: deeper word knowledge
 
@@ -91,6 +102,10 @@ order (Mikita chose safety and tidying first):
   word in a fresh sentence once it's mature).
 - ~~**Kanji reading cards**~~ Done (13 Dec) as kanji review: on, kun,
   meaning and writing, each with its own FSRS card.
+- **School kanji pace**: Marugoto batches of 10 kanji over about 6 weeks
+  become a kanji list with a focus date. (Focus and weekly targets for school
+  vocabulary already work through Lists. Topic blocks of about 3 months,
+  before a test, use the same focus.)
 
 ### v0.4: reading assistant
 

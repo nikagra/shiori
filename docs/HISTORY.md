@@ -1,7 +1,8 @@
 # Shiori history
 
-How Shiori got where it is: the status notes and finished plan steps moved
-out of [PLAN.md](PLAN.md) on 17 Dec 2026, as they were written at the time.
+How Shiori got where it is: the status notes and plan steps moved out of
+[PLAN.md](PLAN.md) on 17 Dec 2026, as they were written at the time. Work
+still open is listed in PLAN.md, not here.
 For how the app works now, see [DESIGN.md](DESIGN.md).
 
 ## Status notes, 25 Oct to 17 Dec 2026
@@ -209,9 +210,7 @@ For how the app works now, see [DESIGN.md](DESIGN.md).
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs
   a recheck (silent switch off, volume up).
 
-
 ## Plan steps, 25 Oct to 17 Dec 2026
-
 
 Done: v0.1 core loop (import, check pass, pages, FSRS review, audio,
 furigana), deploy on merge, backup and export (26 Oct; check the first
@@ -370,7 +369,6 @@ finish review (27 Oct; try a page with a miss, and check Home for leeches).
    middle of a review (probably yes, as it doesn't touch the session), and
    whether links inside it (a word in its list) are off there, as the
    kanji strip's are in review.
-
 
 ## Direction (26 Oct)
 
