@@ -1,8 +1,18 @@
-# Opens a PR when a pinned GitHub Action has a new release, so the SHA pins in
-# .github/workflows stay current.
+# Keeps dependencies current with a few PRs a month instead of advisories
+# piling up: the SHA pins in .github/workflows, and npm packages (minor and
+# patch updates in one grouped PR; a major version gets its own PR, since it
+# may need code changes).
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
