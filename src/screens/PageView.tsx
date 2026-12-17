@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, shortPos, writtenForm, type ListWord, type PageDetail } from '../api';
 import { ReviewFirst } from '../components/ReviewFirst';
+import { RevealButtons } from '../components/ReviewSession';
 import { PageGrid } from '../components/PageGrid';
 import { StudyPage } from '../components/StudyPage';
 import { HookEditor } from '../components/HookEditor';
@@ -551,16 +552,7 @@ export function Drill({
         )}
       </article>
 
-      {jpPrompt && !revealed && (
-        <div className="grade-row grade-row--two">
-          <button className="button button--again" onClick={dontKnow} title="Shortcut: 1">
-            Don’t know yet
-          </button>
-          <button className="button button--primary" onClick={() => reveal()} title="Shortcut: Space">
-            Show answer
-          </button>
-        </div>
-      )}
+      {jpPrompt && !revealed && <RevealButtons dontKnow="Don’t know yet" onDontKnow={dontKnow} onReveal={() => reveal()} />}
       {jpPrompt && revealed && gaveUp && !encoding && (
         <button className="button button--primary button--wide" autoFocus onClick={miss}>
           Continue
