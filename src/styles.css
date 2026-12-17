@@ -297,8 +297,6 @@ p {
   align-self: flex-start;
   background: transparent;
   color: var(--danger);
-  min-height: 36px;
-  padding: 6px 12px;
 }
 
 .grade-row {
@@ -751,6 +749,13 @@ code {
 @media (min-width: 720px) {
   .tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* Home's rows keep their own count: two reviews, three page tiles. */
+  .tiles--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .main {
     padding-top: 24px;

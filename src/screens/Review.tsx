@@ -22,7 +22,7 @@ type SessionItem = QueueItem & { retry?: number };
 
 export function Review() {
   const session = useReviewSession<SessionItem>(api.reviewQueue);
-  const { items, item, index, length, left, graded, error, setError, showIntervals, load, next } = session;
+  const { items, item, index, length, position, total, left, graded, error, setError, showIntervals, load, next } = session;
   /** Words that became leeches this session: they've left review. */
   const [leeches, setLeeches] = useState<QueueItem['word'][]>([]);
   /** Words on a page missed this session, for "Practise today's misses" at the end (it drills words on their pages, leeches left out). */
@@ -78,8 +78,8 @@ export function Review() {
       <ReviewCard
         key={`${item.cardId}:${item.retry ?? 0}`}
         item={item}
-        position={index}
-        total={length}
+        position={position}
+        total={total}
         comesBackAfter={retryAt(index, length) - index - 1}
         showIntervals={showIntervals}
         onError={setError}

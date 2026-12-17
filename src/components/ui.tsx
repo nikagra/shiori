@@ -372,7 +372,7 @@ export function DangerButton({ children, confirm, disabled, onConfirm }: { child
   return (
     <button
       type="button"
-      className="button button--danger"
+      className="button button--small button--danger"
       disabled={disabled}
       onClick={() => {
         if (confirm === undefined || window.confirm(confirm)) onConfirm();

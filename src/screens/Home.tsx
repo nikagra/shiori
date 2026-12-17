@@ -4,6 +4,7 @@ import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
+import { useKanjiReviewCount } from '../components/KanjiReviewLink';
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
@@ -11,12 +12,11 @@ export function Home() {
   /** When the last nightly copy was saved, if newer runs have failed. Full details are in Settings › Backup. */
   const [backupStale, setBackupStale] = useState<string | null>(null);
   /** Kanji due today, once a kanji is introduced; a failed load leaves the tile out. */
-  const [kanji, setKanji] = useState<{ due: number; introduced: number } | null>(null);
+  const kanji = useKanjiReviewCount();
 
   useEffect(() => {
     api.stats().then(setStats, (e: Error) => setError(e.message));
     lookUpInBackground();
-    api.kanjiReviewCount().then(setKanji, () => undefined);
     api.nightlyBackups().then(
       (n) => {
         const savedAt = n.latest?.savedAt;
@@ -42,12 +42,12 @@ export function Home() {
       )}
 
       {/* Reviews first, each kind of practice a tile of the same shape (Mikita, 17 Dec). */}
-      <section className="tiles" aria-label="Reviews">
+      <section className="tiles tiles--two" aria-label="Reviews">
         <a href="#/review" className={`tile${stats.reviewsDue > 0 ? ' tile--primary' : ''}`} data-testid="tile-review">
           <span className="tile__value">{stats.reviewsDue}</span>
           <span className="tile__label">word reviews today</span>
         </a>
-        {kanji && kanji.introduced > 0 && (
+        {kanji && (
           <a href="#/kanji-review" className={`tile${kanji.due > 0 ? ' tile--primary' : ''}`} data-testid="tile-kanji-review">
             <span className="tile__value">{kanji.due}</span>
             <span className="tile__label">kanji to review today</span>

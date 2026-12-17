@@ -24,7 +24,7 @@ import { kunReading } from '../../shared/kanjiEntry';
 type SessionKanji = KanjiReviewItem & { retry?: number };
 
 export function KanjiReview() {
-  const { items, item, index, length, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
+  const { items, item, position, total, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!items) return <p className="muted">Loading…</p>;
@@ -54,8 +54,8 @@ export function KanjiReview() {
     <KanjiReviewCardView
       key={`${item.literal}:${item.retry ?? 0}`}
       item={item}
-      position={index}
-      total={length}
+      position={position}
+      total={total}
       showIntervals={showIntervals}
       onError={setError}
       onDone={(missed) => next(missed.length ? { ...item, cards: missed } : undefined)}

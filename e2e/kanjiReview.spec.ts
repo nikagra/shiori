@@ -29,7 +29,7 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await introduced(request);
   await page.goto('/#/');
   // Home shows kanji review as a tile beside word review, the same shape.
-  await expect(page.getByTestId('tile-kanji-review')).toContainText('2');
+  await expect(page.getByTestId('tile-kanji-review').locator('.tile__value')).toHaveText('2');
   await page.getByTestId('tile-kanji-review').click();
   await expect(page).toHaveURL(/#\/kanji-review$/);
 
@@ -84,7 +84,7 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
   // Graded once each: nothing more today; writing, still new, comes another day.
   await page.goto('/#/');
-  await expect(page.getByTestId('tile-kanji-review')).toContainText('0');
+  await expect(page.getByTestId('tile-kanji-review').locator('.tile__value')).toHaveText('0');
   await page.goto('/#/kanji-courses');
   await expect(page.getByTestId('kanji-review-link')).toHaveText('Kanji review: none due today');
   for (const k of ['明', '夜']) {

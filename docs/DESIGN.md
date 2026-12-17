@@ -425,7 +425,8 @@ scheduler as words (`review`, young cards capped the same way).
   own with the grade buttons word review uses (`GradeButtons`,
   `AgainButton`). Sides missed come back later in the session as practice,
   not graded, as in word review. Logged in `kanji_review_log`.
-- **Ways in**: Home and Kanji courses show "Review N kanji" once a kanji is
+- **Ways in**: Home shows a tile with the kanji due beside word review's,
+  and Kanji courses a "Review N kanji" button, once a kanji is
   introduced (`/api/kanji-review/count`). The kanji's page has an In review
   card: when each side comes back, and each reading ticked when it's asked,
   with why (your words, on or off by hand).
@@ -863,20 +864,25 @@ can join later without a third copy.
   keeps the answer on screen when the save is lost and ends the session when
   it's turned down; `useReviewKeys` gives every review the same keys (Space
   shows, 1 is Don't know or Again, 2–4 Hard, Good, Easy, 2 is Got it on a
-  retry). The card is followed, outside it, by the same controls:
+  retry, and 1 is Missed only where Missed shows; before a typed card's
+  answer, its box takes the keys). The card is followed, outside it, by the same controls:
   `RevealButtons` (Don't know beside Show answer, or Don't know alone under a
   typed answer's box) and `ReviewGrades` (Again to Easy, Continue after a
   wrong answer, Got it or Missed on a retry, a typo link, Saving…). Word
-  review (Review), kanji review (KanjiReview) and the page drill's reveal use
-  them.
+  review (Review) and kanji review (KanjiReview) use them all; the page
+  drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
+  it answers is a grade.
 - **Home** shows word review and kanji review as two tiles of the same
   shape, side by side; a page's state is a row of three smaller tiles below.
 - **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
   page: "‹ Pages"; a kanji's page: "‹ Back", a step back in history).
 - **Deletes** are a `DangerButton` (quiet red text, never full width, never
   a grade's red border) in a `DangerZone` below a line at the end of the
-  screen: a page, a kanji lesson, a course. A word's Delete sits with its
-  other actions in the editor, and a test's beside Save, in the same style.
+  screen: a page, a kanji lesson, a course. Deletes of a thing inside a
+  screen stay with its other actions, in the same style: a word's in its
+  editor, a test's after Save and Cancel, an empty list's beside Archive.
+  An entry opened from a compound's part also has "Results for …" at the
+  top right: not a back link, a jump past the trail of entries.
 
 ## Architecture
 

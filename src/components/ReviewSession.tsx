@@ -23,6 +23,8 @@ export function useReviewSession<T extends Retried>(fetchQueue: () => Promise<{ 
   const [total, setTotal] = useState(0);
   const [index, setIndex] = useState(0);
   const [graded, setGraded] = useState(0);
+  /** Items answered this session, across batches ("Continue with the next 50"), retries included: where the counter stands. */
+  const [done, setDone] = useState(0);
   const [error, setError] = useState<string | null>(null);
   // Shown until you turn it off in Settings; a failed load keeps it shown.
   const [showIntervals, setShowIntervals] = useState(true);
@@ -56,6 +58,7 @@ export function useReviewSession<T extends Retried>(fetchQueue: () => Promise<{ 
       setItems([...items.slice(0, at), { ...again, retry: (item.retry ?? 0) + 1 }, ...items.slice(at)]);
     }
     if (!item.retry) setGraded((g) => g + 1);
+    setDone((d) => d + 1);
     setIndex((i) => i + 1);
   };
 
@@ -66,7 +69,10 @@ export function useReviewSession<T extends Retried>(fetchQueue: () => Promise<{ 
     items,
     item: items?.[index],
     index,
-    /** Items in this session, retries included. */
+    /** The counter: this item's place in the session ("51 / 100" in a second batch), and how many it holds. */
+    position: done,
+    total: done + ((items?.length ?? 0) - index),
+    /** Items in this batch, retries included. */
     length: items?.length ?? 0,
     /** Due items not loaded yet: "Continue with the next …". */
     left,
@@ -106,8 +112,10 @@ export function useSaveGrade(onRefused: (message: string) => void) {
 }
 
 /**
- * The keys of a review card: Space or Enter shows the answer, 1 is Don't know
- * before it and Again after, 2–4 Hard, Good and Easy (on a retry, 2 is Got it).
+ * The keys of a review card: Space or Enter shows the answer; 1 is Don't know
+ * before it (on a card you answer in your head; a typed one has its box) and
+ * Again after; 2–4 are Hard, Good and Easy. On a retry, 2 is Got it, and 1 is
+ * Missed only where Missed shows (a right typed retry offers Got it alone).
  * `revealable`: a card you answer in your head and then show (not a typed one).
  */
 export function useReviewKeys(
