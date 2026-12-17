@@ -9,25 +9,32 @@ import { kanjiCharacters } from './furigana';
 /** Lines looked up in one go: enough for a lesson's or a chapter's words. */
 export const MAX_LINES = 100;
 
-/** "1. ", "- ", "・": list markers a pasted list may start its lines with. */
-const MARKER = /^(?:[-*・•]|\d+[.)、])\s*/;
+/**
+ * "1. ", "- ", "・", "①": list markers a pasted list may start its lines with
+ * (full-width ones too, as the line is NFKC-normalised first). A number
+ * needs its dot or bracket and no digit after (1.5 stays), a dash its space
+ * (-san stays).
+ */
+const MARKER = /^(?:[-*]\s+|[・•]\s*|\d+[.)、](?!\d)\s*)/;
+/** ① to ⑳ and ❶ to ➓, taken off before NFKC would turn them into plain digits. */
+const CIRCLED = /^[\u2460-\u2473\u2776-\u2793]\s*/;
 
 /**
  * The words to look up: one per line, trimmed, without list markers, empty
- * lines or repeats (the same word written twice is looked up once). At most
- * MAX_LINES; `more` says how many were left out.
+ * lines or repeats (the same text twice is looked up once). At most
+ * MAX_LINES; `rest` holds the words left over, for next time.
  */
-export function wordLines(text: string): { words: string[]; more: number } {
+export function wordLines(text: string): { words: string[]; rest: string[] } {
   const seen = new Set<string>();
   const words: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim().replace(MARKER, '').trim();
+    const line = raw.trim().replace(CIRCLED, '').normalize('NFKC').trim().replace(MARKER, '').trim();
     const key = lookupForm(line).toLowerCase();
     if (!key || seen.has(key)) continue;
     seen.add(key);
     words.push(line);
   }
-  return { words: words.slice(0, MAX_LINES), more: Math.max(0, words.length - MAX_LINES) };
+  return { words: words.slice(0, MAX_LINES), rest: words.slice(MAX_LINES) };
 }
 
 /**
@@ -56,7 +63,7 @@ export interface WordToAdd {
 
 /**
  * The word to add for a line and the entry picked for it. A word usually
- * written in kana is added in kana, unless you typed its kanji.
+ * written in kana is added in kana, unless the line has kanji in it.
  */
 export function wordToAdd(entry: DictEntry, line: string): WordToAdd {
   const word = defaultWord(entry, pairForLine(entry, line));
@@ -67,7 +74,10 @@ export function wordToAdd(entry: DictEntry, line: string): WordToAdd {
 /** The same word: Shiori keeps one word per written form and reading. */
 export const sameWord = (a: { kana: string; kanji: string | null }, b: { kana: string; kanji: string | null }) => a.kana === b.kana && a.kanji === b.kanji;
 
-/** `fn` on every item, at most `limit` at a time, results in order. */
+/** A key for sameWord, to find a word twice in one list of lines. */
+export const wordKey = (w: { kana: string; kanji: string | null }) => `${w.kanji ?? ''}|${w.kana}`;
+
+/** `fn` on every item, at most `limit` (at least one) at a time, results in order. */
 export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
@@ -77,6 +87,6 @@ export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (it
       out[i] = await fn(items[i], i);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker));
   return out;
 }

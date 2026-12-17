@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { api, type ListSummary, type MyEntryWord } from '../api';
 import { Notice } from './ui';
 import { useSettings } from '../settings';
+import { firstOpenList } from '../../shared/lists';
 import { defaultWord, headPair, pairs, type DictEntry } from '../../shared/dictionary';
 
 // Adding a dictionary entry to a list, where it waits for a page: under the
 // entry, once you've read it (look up first, add second).
+
+export const ALL_ARCHIVED = 'Every list is archived. Make a list in Lists first.';
 
 /**
  * The list to add to and the word as you'll learn it. `listId` is the list
@@ -24,8 +27,8 @@ export function AddToList({ entry, listId, onAdded }: { entry: DictEntry; listId
 
   if (!lists) return error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>;
   const open = lists.filter((l) => !l.archived);
-  const chosen = open.find((l) => l.id === chosenId) ?? open[0];
-  if (!chosen) return <Notice kind="error">Every list is archived. Make a list in Lists first.</Notice>;
+  const chosen = open.find((l) => l.id === firstOpenList(open, chosenId));
+  if (!chosen) return <Notice kind="error">{ALL_ARCHIVED}</Notice>;
 
   return (
     <div className="stack stack--tight">

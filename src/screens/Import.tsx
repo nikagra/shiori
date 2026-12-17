@@ -4,6 +4,20 @@ import { lessonHref } from '../nav';
 import { lessonHeading, lessonName, lessonTitle } from '../../shared/kanjiCourse';
 import { Notice } from '../components/ui';
 import { lookUpAll } from '../components/DictSearch';
+import { firstOpenList } from '../../shared/lists';
+
+/** Words going into a kanji lesson: what happens to them (an import into it, or Add many words). */
+export function IntoLessonNotice({ lesson, lists, testId }: { lesson: LessonDetail; lists: ListSummary[] | null; testId: string }) {
+  return (
+    <Notice>
+      <p data-testid={testId}>
+        Into {lessonTitle(lesson)}: the words are linked to this lesson, the ones you already have too. Words written with none of the lesson's kanji are
+        left out of it.
+        {lists && !lists.some((l) => l.id === lesson.listId) && ` ${lesson.courseName} has no open word list, so pick the list they go to below.`}
+      </p>
+    </Notice>
+  );
+}
 
 /** `lessonId`: import a Renshuu list made for one kanji lesson, and link its words to the lesson (Mikita, 8 Dec). */
 export function Import({ lessonId = null }: { lessonId?: number | null }) {
@@ -26,9 +40,8 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
         const open = all.filter((x) => !x.archived);
         setLists(open);
         setLesson(l);
-        const courseList = l && open.some((x) => x.id === l.listId) ? l.listId : null;
         // Keep a list already picked: a late answer (StrictMode loads twice) mustn't reset it.
-        setListId((picked) => picked ?? courseList ?? open[0]?.id ?? null);
+        setListId((picked) => picked ?? firstOpenList(open, l?.listId));
       },
       (e: Error) => setError(e.message),
     );
@@ -75,15 +88,7 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
         </a>
       )}
       <h1>Import from Renshuu</h1>
-      {lesson && (
-        <Notice>
-          <p data-testid="import-lesson">
-            Into {lessonTitle(lesson)}: the words are linked to this lesson, the ones you already have too. Words written with none of the
-            lesson's kanji are left out of it.
-            {!lists?.some((l) => l.id === lesson.listId) && ` ${lesson.courseName} has no open word list, so pick the list they go to below.`}
-          </p>
-        </Notice>
-      )}
+      {lesson && <IntoLessonNotice lesson={lesson} lists={lists} testId="import-lesson" />}
       <p className="muted">
         In Renshuu, export a list as <strong>Custom</strong> with all fields (word, reading, definition, type, mastery), one word per line. Basic exports work
         too. Words you already have are skipped.

@@ -87,7 +87,7 @@ function KanjiByReading({ reading }: { reading: string }) {
   );
 }
 
-/** The list a list's "Add a word" came from: back to it. */
+/** The list you came from (its "Add a word" or "Add many"): back to it. */
 export function BackToList({ list }: { list: number }) {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {

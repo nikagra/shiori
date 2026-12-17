@@ -21,6 +21,14 @@ export const MAX_PAGES_PER_WEEK = 14;
 /** Longest list name, in characters. */
 export const MAX_NAME = 40;
 
+/**
+ * The list to start on: the first of `preferred` that is open, else the
+ * first open list (null when every list is archived).
+ */
+export function firstOpenList(open: readonly { id: number }[], ...preferred: (number | null | undefined)[]): number | null {
+  return preferred.find((id) => id != null && open.some((l) => l.id === id)) ?? open[0]?.id ?? null;
+}
+
 export interface ListPace {
   weight: number;
   paused: boolean;

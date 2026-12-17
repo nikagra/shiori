@@ -29,19 +29,23 @@ describe('the lines to look up', () => {
   it('takes one word per line, trimmed, without markers, blanks or repeats', () => {
     expect(wordLines(' 駐車\n\n1. 無休\n- むり\n・満車\r\n駐車 \nfull train\nFull Train')).toEqual({
       words: ['駐車', '無休', 'むり', '満車', 'full train'],
-      more: 0,
+      rest: [],
     });
+  });
+
+  it('takes full-width and circled markers off, and leaves numbers and dashes that are part of the word', () => {
+    expect(wordLines('１．犬\n1．猫\n１）夜\n①水\n1.5\n-san\n・本').words).toEqual(['犬', '猫', '夜', '水', '1.5', '-san', '本']);
   });
 
   it('stops at the most it looks up at once and says how many are left', () => {
     const text = Array.from({ length: MAX_LINES + 3 }, (_, i) => `word${i}`).join('\n');
-    const { words, more } = wordLines(text);
+    const { words, rest } = wordLines(text);
     expect(words).toHaveLength(MAX_LINES);
-    expect(more).toBe(3);
+    expect(rest).toEqual([`word${MAX_LINES}`, `word${MAX_LINES + 1}`, `word${MAX_LINES + 2}`]);
   });
 
   it('has nothing to look up in empty text', () => {
-    expect(wordLines(' \n \n')).toEqual({ words: [], more: 0 });
+    expect(wordLines(' \n \n')).toEqual({ words: [], rest: [] });
   });
 });
 
@@ -85,6 +89,10 @@ describe('looking up a few at a time', () => {
     });
     expect(out).toEqual([50, 10, 40, 20, 30]);
     expect(most).toBe(2);
+  });
+
+  it('runs one at a time when asked for none', async () => {
+    expect(await mapLimit([1, 2], 0, async (n) => n + 1)).toEqual([2, 3]);
   });
 
   it('does nothing for no items', async () => {

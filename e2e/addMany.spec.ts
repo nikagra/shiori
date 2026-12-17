@@ -20,18 +20,22 @@ test('paste a list, check each entry, add them all; words you have aren’t doub
   await page.getByRole('link', { name: 'Add many' }).click();
   await expect(page).toHaveURL(new RegExp(`#/dict/many\\?list=${manga}$`));
   await expect(page.getByRole('heading', { name: 'Add many words' })).toBeVisible();
-  await page.getByLabel('One word per line').fill('猫\n犬\ntaberu\n\nhibernation\nzzzqx\nする\n猫');
+  await page.getByLabel('One word per line').fill('猫\n犬\ntaberu\n\nhibernation\nzzzqx\nする\n猫\nいぬ');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '149-add-many-paste');
   await page.getByRole('button', { name: 'Look them up' }).click();
 
   const rows = page.getByTestId('add-many-row');
   // Blank lines and repeats are left out.
-  await expect(rows).toHaveCount(6);
+  await expect(rows).toHaveCount(7);
   await expect(page.getByLabel('To list')).toHaveValue(String(manga));
   const row = (line: string) => rows.filter({ has: page.getByRole('checkbox', { name: `Add ${line}`, exact: true }) });
   await expect(row('猫').getByTestId('add-many-note')).toHaveText('Already in Manga.');
   await expect(row('猫').getByRole('checkbox')).toBeDisabled();
+  await expect(row('猫').getByRole('checkbox')).not.toBeChecked();
+  // The same word written another way is added once.
+  await expect(row('いぬ').getByTestId('add-many-note')).toHaveText('The same word as 犬 above.');
+  await expect(row('いぬ').getByRole('checkbox')).toBeDisabled();
   await expect(row('犬').getByTestId('add-many-note')).toHaveText('You have it in School; it joins Manga with its progress.');
   await expect(row('taberu').getByTestId('add-many-note')).toHaveText('Adds 食べる: to eat');
   await expect(row('hibernation')).toContainText('冬眠');
@@ -99,4 +103,21 @@ test('into a kanji lesson: words with its kanji are linked, the ones you have to
   await shot(page, testInfo, '153-add-many-lesson');
   await page.getByRole('link', { name: 'Back to the lesson' }).click();
   await expect(page.getByTestId('lesson-words').getByRole('listitem')).toHaveCount(2);
+});
+
+test('a word you have in another spelling joins the list instead of a second copy', async ({ page, request }) => {
+  expect((await request.post('/api/import', { data: { text: '為る/する - to do', list: 'School' } })).ok()).toBeTruthy();
+  expect((await request.post('/api/dict/look-up')).ok()).toBeTruthy();
+  const manga = await listId(request, 'Manga');
+  await page.goto(`/#/dict/many?list=${manga}`);
+  await page.getByLabel('One word per line').fill('する');
+  await page.getByRole('button', { name: 'Look them up' }).click();
+  const row = page.getByTestId('add-many-row');
+  await expect(row.getByTestId('add-many-note')).toHaveText('You have it as 為る in School; it joins Manga with its progress.');
+  await page.getByRole('button', { name: 'Add 1 word' }).click();
+  await expect(page.getByTestId('add-many-result')).toHaveText('Put 1 word you had in other lists in it too.');
+  const words = (await (await request.get(`/api/lists/${manga}/words`)).json()) as { kanji: string | null; kana: string; lists: number[] }[];
+  expect(words).toHaveLength(1);
+  expect(words[0]).toMatchObject({ kanji: '為る', kana: 'する' });
+  expect(words[0].lists).toHaveLength(2);
 });
