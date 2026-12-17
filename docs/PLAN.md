@@ -76,7 +76,9 @@ order (Mikita chose safety and tidying first):
 5. **Verb pairs (jidoushi/tadoushi)** (Mikita, 28 Oct and 17 Dec): a pair is
    learned as one item, always in the order 自 → 他; pairs proposed from the
    dictionary's vi/vt tags and grouped by ending pattern; pair pages and one
-   FSRS card per pair inside the daily review.
+   FSRS card per pair inside the daily review. Later, the same pairs for
+   related words you mix up, such as 貸す/借りる (Mikita, 17 Dec, from the
+   test: not now, but an important learning vector).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,
    wrong okurigana) and misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already
