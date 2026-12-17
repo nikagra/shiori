@@ -17,7 +17,7 @@
     "deploy": "npm run build && wrangler d1 migrations apply shiori --remote && wrangler d1 migrations apply shiori-dict --remote && wrangler deploy"
   },
   "dependencies": {
-    "hono": "^4.13.27",
+    "hono": "^5.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ts-fsrs": "^5.4.2",
