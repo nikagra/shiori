@@ -64,7 +64,7 @@ test('look a word up first, read its entry, then add it to a list', async ({ pag
   await shot(page, testInfo, '81b-dict-mine-lists');
 
   // Back returns to the results, which now show it as yours.
-  await page.getByRole('link', { name: '← Results for “食べた”' }).click();
+  await page.getByRole('link', { name: '‹ Results for “食べた”' }).click();
   await expect(search).toHaveValue('食べた');
   await expect(rows.first()).toContainText('in Manga');
   await page.goBack();
@@ -118,7 +118,7 @@ test('a list’s Add a word opens the dictionary for that list, and old links st
   await page.goto(`/#/lists/${school}`);
   await page.getByRole('link', { name: 'Add a word' }).click();
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '← School' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ School' })).toBeVisible();
   await page.getByLabel('Search the dictionary').fill('いぬ');
   await page.getByLabel('Search the dictionary').press('Enter');
   await page.getByTestId('dict-row').first().getByRole('link').click();
@@ -130,7 +130,7 @@ test('a list’s Add a word opens the dictionary for that list, and old links st
   // Old Add a word links open the dictionary, with the list kept.
   await page.goto(`/#/add/${school}`);
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
-  await expect(page.getByRole('link', { name: '← School' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ School' })).toBeVisible();
   await page.goto('/#/add');
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
 });
@@ -147,7 +147,7 @@ test('a compound’s parts open their own entries', async ({ page }, testInfo) =
   await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '明け');
   await expect(page.getByTestId('word-parts')).toHaveCount(0);
   // Back one step goes to the compound (Mikita, 16 Nov), with the results a tap away too.
-  await expect(page.getByTestId('entry-back')).toHaveText('← 夜明け');
+  await expect(page.getByTestId('entry-back')).toHaveText('‹ 夜明け');
   await expect(page.getByRole('link', { name: 'Results for “yoake”' })).toBeVisible();
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '88-dict-part-back');
@@ -159,7 +159,7 @@ test('a compound’s parts open their own entries', async ({ page }, testInfo) =
   await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '明け');
   await page.goBack();
   await expect(page.locator('.dict-entry__word')).toHaveAttribute('data-written', '夜明け');
-  await page.getByRole('link', { name: '← Results for “yoake”' }).click();
+  await page.getByRole('link', { name: '‹ Results for “yoake”' }).click();
   const search = page.getByLabel('Search the dictionary');
   await expect(search).toHaveValue('yoake');
   // Focused with the old word selected, so the next one types over it (Mikita, 16 Nov and 2 Dec).
@@ -182,7 +182,7 @@ test('a compound’s parts open their own entries', async ({ page }, testInfo) =
   await expect(page.getByTestId('dict-row').filter({ hasText: '夜明け' })).toHaveCount(1);
   // A mistyped link says so, rather than leaving a blank page.
   await page.goto('/#/dict/%E3');
-  await expect(page.getByRole('link', { name: '← Dictionary' })).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ Dictionary' })).toBeVisible();
   await expect(page.locator('.notice')).toBeVisible();
 });
 

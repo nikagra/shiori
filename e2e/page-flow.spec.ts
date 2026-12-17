@@ -145,6 +145,6 @@ test('stopping a drill keeps the page at its step, and Start carries on', async 
   await first.getByRole('button', { name: 'Take it off without a replacement' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Start step 1' })).toBeVisible();
-  await page.getByRole('link', { name: 'All pages' }).click();
+  await page.getByRole('link', { name: '‹ Pages' }).click();
   await expect(page.getByText('Step 1 of 2')).toBeVisible();
 });

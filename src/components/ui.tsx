@@ -382,3 +382,21 @@ export function DangerButton({ children, confirm, disabled, onConfirm }: { child
     </button>
   );
 }
+
+/**
+ * The way back up, at the top left of a screen, always "‹ where it goes":
+ * a link to the screen above, or (with `onClick`) a step back in history.
+ */
+export function BackLink({ href, onClick, testId, children }: { href?: string; onClick?: () => void; testId?: string; children: ReactNode }) {
+  if (onClick)
+    return (
+      <button type="button" className="link-button link-button--back" onClick={onClick} data-testid={testId}>
+        ‹ {children}
+      </button>
+    );
+  return (
+    <a href={href} className="link-button link-button--back" data-testid={testId}>
+      ‹ {children}
+    </a>
+  );
+}

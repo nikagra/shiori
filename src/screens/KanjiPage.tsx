@@ -4,7 +4,7 @@ import { DictResults } from '../components/DictSearch';
 import { HookField } from '../components/HookEditor';
 import { KanjiFacts } from '../components/KanjiFacts';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
-import { Notice, shortDate, Written } from '../components/ui';
+import { BackLink, Notice, shortDate, Written } from '../components/ui';
 import { dictHref, entryHref, lessonHref, wordHref } from '../nav';
 import { lessonHeading, lessonTitle, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
@@ -37,9 +37,7 @@ export function KanjiPage({ literal }: { literal: string }) {
   }, [literal]);
 
   const back = (
-    <button type="button" className="link-button link-button--back" onClick={() => (history.length > 1 ? history.back() : (location.hash = dictHref()))}>
-      ← Back
-    </button>
+    <BackLink onClick={() => (history.length > 1 ? history.back() : (location.hash = dictHref()))}>Back</BackLink>
   );
   if (!data) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 

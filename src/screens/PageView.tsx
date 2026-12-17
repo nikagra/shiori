@@ -6,7 +6,7 @@ import { PageGrid } from '../components/PageGrid';
 import { StudyPage } from '../components/StudyPage';
 import { HookEditor } from '../components/HookEditor';
 import { SimilarNotice } from '../components/SimilarNotice';
-import { DangerButton, DangerZone, Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { pickable, WordPicker } from '../components/WordPicker';
 import { navigate } from '../nav';
 import { answerStep, currentStep, drillFits, isDrillDone, MAX_PAGE_WORDS, missesByCard, startDrill, type DrillState, type DrillStep } from '../../shared/pageSession';
@@ -106,15 +106,11 @@ export function PageView({ id }: { id: number }) {
 
   return (
     <div className="stack">
-      <div className="row row--between">
-        <h1>
-          Page {page.number}
-          {page.listName && <span className="muted h1__sub"> · {page.listName}</span>}
-        </h1>
-        <a href="#/pages" className="link-button">
-          All pages
-        </a>
-      </div>
+      <BackLink href="#/pages">Pages</BackLink>
+      <h1>
+        Page {page.number}
+        {page.listName && <span className="muted h1__sub"> · {page.listName}</span>}
+      </h1>
 
       {page.stage === 'graduated' ? (
         <>

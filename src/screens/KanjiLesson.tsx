@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonDetail } from '../api';
 import { rememberKanji, kanjiMeanings, useKanji } from '../components/KanjiStrip';
-import { DangerButton, DangerZone, Notice, plural } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { addManyHref, batchHref, courseHref, hashFor, kanjiHref, wordHref } from '../nav';
 import { batches, kanjiToAttach, lessonHeading, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
 import { kanjiQuery } from '../../shared/dictionary';
@@ -48,9 +48,7 @@ export function KanjiLesson({ id }: { id: number }) {
 
   return (
     <div className="stack">
-      <a href={courseHref(lesson.courseId)} className="link-button link-button--back">
-        ‹ {lesson.courseName}
-      </a>
+      <BackLink href={courseHref(lesson.courseId)}>{lesson.courseName}</BackLink>
       <h1>{lessonHeading(lesson)}</h1>
       {lesson.group && <p className="muted small">{lesson.group}</p>}
       {error && <Notice kind="error">{error}</Notice>}

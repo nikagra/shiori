@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { bind, toKana, unbind } from 'wanakana';
 import { api, writtenForm, type ListSummary, type ListWord } from '../api';
-import { DangerButton, Notice, plural, shortDate } from '../components/ui';
+import { BackLink, DangerButton, Notice, plural, shortDate } from '../components/ui';
 import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
 import { KanjiStrip } from '../components/KanjiStrip';
@@ -64,9 +64,7 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
 
   return (
     <div className="stack">
-      <a href="#/lists" className="link-button link-button--back">
-        ← Lists
-      </a>
+      <BackLink href="#/lists">Lists</BackLink>
       <div className="row row--between">
         <h1>{list.name}</h1>
         {!list.archived && (

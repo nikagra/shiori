@@ -207,7 +207,7 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   type, and then selects the word, so the next one types over it; the box
   also opens focused with its text selected (Mikita, 16 Nov and 2 Dec). A part's entry keeps the
   entries you came through in `?from=`, so its back link goes one step,
-  "← 夜明け", with the results a tap away (16 Nov). Results open the
+  "‹ 夜明け", with the results a tap away (16 Nov). Results open the
   entry page, `#/dict/<seq>`, laid out like jisho's: the word with readings over every kanji, audio, common badge,
   other spellings, "usually written in kana", a compound's parts (each a
   link to its entry), and every meaning. If you have the word, it says
@@ -850,6 +850,33 @@ on its label's list and each page on its words' list. A current backup
 replaces the starting lists with its own.
 If a `--replace` load fails partway, fix the cause and run the same file
 again (its deletes come first), or rewind with Time Travel.
+
+## Screens: shared shapes
+
+Every kind of review looks and behaves the same (Mikita, 17 Dec: word and
+kanji review had their buttons in different places and styles), so pairs
+can join later without a third copy.
+
+- **One review engine** (`src/components/ReviewSession.tsx`):
+  `useReviewSession` loads a queue, moves through it and puts a missed item
+  back a few items on as practice (`retryAt`); `useSaveGrade` sends a grade,
+  keeps the answer on screen when the save is lost and ends the session when
+  it's turned down; `useReviewKeys` gives every review the same keys (Space
+  shows, 1 is Don't know or Again, 2–4 Hard, Good, Easy, 2 is Got it on a
+  retry). The card is followed, outside it, by the same controls:
+  `RevealButtons` (Don't know beside Show answer, or Don't know alone under a
+  typed answer's box) and `ReviewGrades` (Again to Easy, Continue after a
+  wrong answer, Got it or Missed on a retry, a typo link, Saving…). Word
+  review (Review), kanji review (KanjiReview) and the page drill's reveal use
+  them.
+- **Home** shows word review and kanji review as two tiles of the same
+  shape, side by side; a page's state is a row of three smaller tiles below.
+- **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
+  page: "‹ Pages"; a kanji's page: "‹ Back", a step back in history).
+- **Deletes** are a `DangerButton` (quiet red text, never full width, never
+  a grade's red border) in a `DangerZone` below a line at the end of the
+  screen: a page, a kanji lesson, a course. A word's Delete sits with its
+  other actions in the editor, and a test's beside Save, in the same style.
 
 ## Architecture
 
