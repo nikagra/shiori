@@ -353,3 +353,32 @@ export function TypeItOnce({
     </section>
   );
 }
+
+/**
+ * The end of a screen, below a line: where deleting it (or what it holds)
+ * lives, apart from the buttons you use every day.
+ */
+export function DangerZone({ error, children }: { error?: string | null; children: ReactNode }) {
+  return (
+    <div className="danger-zone stack stack--tight" data-testid="danger-zone">
+      {error && <Notice kind="error">{error}</Notice>}
+      {children}
+    </div>
+  );
+}
+
+/** A delete: asks `confirm` first (left out: no question), then runs `onConfirm`. */
+export function DangerButton({ children, confirm, disabled, onConfirm }: { children: ReactNode; confirm?: string; disabled?: boolean; onConfirm: () => void }) {
+  return (
+    <button
+      type="button"
+      className="button button--danger"
+      disabled={disabled}
+      onClick={() => {
+        if (confirm === undefined || window.confirm(confirm)) onConfirm();
+      }}
+    >
+      {children}
+    </button>
+  );
+}

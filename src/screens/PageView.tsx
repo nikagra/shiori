@@ -6,7 +6,7 @@ import { PageGrid } from '../components/PageGrid';
 import { StudyPage } from '../components/StudyPage';
 import { HookEditor } from '../components/HookEditor';
 import { SimilarNotice } from '../components/SimilarNotice';
-import { Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
+import { DangerButton, DangerZone, Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { pickable, WordPicker } from '../components/WordPicker';
 import { navigate } from '../nav';
 import { answerStep, currentStep, drillFits, isDrillDone, MAX_PAGE_WORDS, missesByCard, startDrill, type DrillState, type DrillStep } from '../../shared/pageSession';
@@ -190,16 +190,14 @@ export function PageView({ id }: { id: number }) {
         )
       )}
 
-      <div className="danger-zone stack stack--tight">
-        {deleteError && <Notice kind="error">{deleteError}</Notice>}
-        <button
-          className="link-button"
-          onClick={async () => {
-            const what =
-              page.stage === 'graduated'
-                ? 'Its words stay in review with their history, but review can no longer show you this page.'
-                : `Its ${plural(page.words.length, 'word')} go back to waiting for a page.`;
-            if (!window.confirm(`Delete page ${page.number}? ${what}`)) return;
+      <DangerZone error={deleteError}>
+        <DangerButton
+          confirm={`Delete page ${page.number}? ${
+            page.stage === 'graduated'
+              ? 'Its words stay in review with their history, but review can no longer show you this page.'
+              : `Its ${plural(page.words.length, 'word')} go back to waiting for a page.`
+          }`}
+          onConfirm={async () => {
             try {
               await api.deletePage(page.id);
               for (const stage of ['ordered', 'shuffled']) saveDrill(page, stage, null);
@@ -210,8 +208,8 @@ export function PageView({ id }: { id: number }) {
           }}
         >
           Delete this page
-        </button>
-      </div>
+        </DangerButton>
+      </DangerZone>
     </div>
   );
 }

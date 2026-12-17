@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, studyDay, type ListChanges, type ListSummary } from '../api';
-import { Notice, plural, shortDate } from '../components/ui';
+import { DangerButton, Notice, plural, shortDate } from '../components/ui';
 import { useSettings } from '../settings';
 import { FOCUS_BOOST, MAX_NAME, MAX_PAGES_PER_WEEK, TYPING_CARDS_PER_DAY, WEIGHTS } from '../../shared/lists';
 
@@ -271,9 +271,7 @@ function ListCard({
                 Archive
               </button>
             ) : (
-              <button className="button" onClick={() => run(() => api.deleteList(l.id))}>
-                Delete
-              </button>
+              <DangerButton onConfirm={() => run(() => api.deleteList(l.id))}>Delete</DangerButton>
             )}
           </div>
         </div>

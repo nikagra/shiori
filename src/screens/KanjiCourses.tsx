@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonProposals, type ListSummary } from '../api';
-import { Notice, plural } from '../components/ui';
+import { DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { KanjiReviewLink } from '../components/KanjiReviewLink';
 import { courseHref, lessonHref } from '../nav';
 import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
@@ -228,7 +228,7 @@ export function KanjiCourse({ id }: { id: number }) {
       </section>
 
       <details className="more">
-        <summary>Rename, delete</summary>
+        <summary>Rename</summary>
         <div className="stack">
           <form
             className="add-row"
@@ -242,21 +242,17 @@ export function KanjiCourse({ id }: { id: number }) {
               Rename
             </button>
           </form>
-          <div className="row">
-            <button
-              type="button"
-              className="button button--again"
-              onClick={() => {
-                if (window.confirm(`Delete ${course.name} and its lessons? Its words stay in their lists.`)) {
-                  run(() => api.deleteKanjiCourse(id)).then((ok) => ok && (location.hash = '#/kanji-courses'));
-                }
-              }}
-            >
-              Delete course
-            </button>
-          </div>
         </div>
       </details>
+
+      <DangerZone>
+        <DangerButton
+          confirm={`Delete ${course.name} and its lessons? Its words stay in their lists.`}
+          onConfirm={() => run(() => api.deleteKanjiCourse(id)).then((ok) => ok && (location.hash = '#/kanji-courses'))}
+        >
+          Delete course
+        </DangerButton>
+      </DangerZone>
     </div>
   );
 }

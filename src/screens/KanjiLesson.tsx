@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonDetail } from '../api';
 import { rememberKanji, kanjiMeanings, useKanji } from '../components/KanjiStrip';
-import { Notice, plural } from '../components/ui';
+import { DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { addManyHref, batchHref, courseHref, hashFor, kanjiHref, wordHref } from '../nav';
 import { batches, kanjiToAttach, lessonHeading, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
 import { kanjiQuery } from '../../shared/dictionary';
@@ -162,23 +162,19 @@ export function KanjiLesson({ id }: { id: number }) {
       </section>
 
       <details className="more">
-        <summary>Number, title, group, delete</summary>
+        <summary>Number, title, group</summary>
         <LessonFields lesson={lesson} busy={busy} save={(changes) => run(() => api.updateKanjiLesson(id, changes))} />
-        <div className="row">
-          <button
-            type="button"
-            className="button button--again"
-            disabled={busy}
-            onClick={() => {
-              if (window.confirm(`Delete ${lessonName(lesson.label)}? Its words stay in their lists.`)) {
-                run(() => api.deleteKanjiLesson(id)).then((ok) => ok && (location.hash = courseHref(lesson.courseId)));
-              }
-            }}
-          >
-            Delete lesson
-          </button>
-        </div>
       </details>
+
+      <DangerZone>
+        <DangerButton
+          disabled={busy}
+          confirm={`Delete ${lessonName(lesson.label)}? Its words stay in their lists.`}
+          onConfirm={() => run(() => api.deleteKanjiLesson(id)).then((ok) => ok && (location.hash = courseHref(lesson.courseId)))}
+        >
+          Delete lesson
+        </DangerButton>
+      </DangerZone>
     </div>
   );
 }
