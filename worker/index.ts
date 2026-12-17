@@ -440,8 +440,10 @@ app.post('/test/make-due', async (c) => {
   await db.makeAllDue(c.env.DB, new Date(), direction);
   return c.json({ ok: true });
 });
+// Body { vectors? }: only those sides due now, the others in a week.
 app.post('/test/kanji-due', async (c) => {
-  await makeKanjiDue(c.env.DB, new Date());
+  const body = (await c.req.json().catch(() => ({}))) as { vectors?: string[] };
+  await makeKanjiDue(c.env.DB, new Date(), body.vectors);
   return c.json({ ok: true });
 });
 app.post('/test/lapses/:wordId', async (c) => {

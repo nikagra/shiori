@@ -382,12 +382,19 @@ scheduler as words (`review`, young cards capped the same way).
   added to a kanji already in review doesn't count as new. `KANJI_PER_GO`
   (30) at a time, then Continue.
 - **Asking** (`#/kanji-review`): one kanji at a time, its due sides in
-  order: writing first, while the kanji is hidden (one of its words in kana
-  with the kanji boxed, `WritingPrompt`, and the word's meaning; the
-  kanji's meanings when it has no words), on the drawing pad, then Show
-  answer plays the stroke order and you mark yourself on shape and order
-  together. Then the kanji shows: meaning (Show answer, self-marked), and
-  on and kun typed, a box per reading asked, in any order (`checkReadings`:
+  order. **Writing and the other sides come on different days**
+  (`oneKindToday`; Mikita, 16 Dec): writing's prompt gives away a reading
+  and a meaning (村 from そんちょう, village chief), and seeing the kanji
+  gives away writing it. The kind asked today stays today's; else the
+  one due first, the others on a tie, so a new kanji is seen before it is
+  written; the other kind waits for a later day. Writing, while the kanji
+  is hidden (one of its words in kana with the kanji boxed,
+  `WritingPrompt`, and the word's meaning; the kanji's meanings when it
+  has no words), on the drawing pad, then Show answer plays the stroke
+  order and you mark yourself on shape and order together. The others,
+  with the kanji shown: meaning (Show answer, self-marked), and on and kun
+  typed (the words listed with an answer leave out their kana while a
+  reading side is still to come), a box per reading asked, in any order (`checkReadings`:
   hiragana for on is fine; a kun box sits between the kanji and its
   okurigana, 明＿るい, and takes the stem or the whole word; only boxes
   with the same okurigana swap readings). A wrong typed

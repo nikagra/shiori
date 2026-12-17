@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ListSummary } from '../api';
 import { firstTimes, KanjiGo, newGo, type Go } from '../components/KanjiGo';
 import { KanjiTestPlans } from '../components/KanjiTestPlans';
@@ -63,12 +63,15 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
   // The round of the go kept on this device: the one started or continued, not a go over its misses.
   const [kept, setKept] = useState(0);
 
+  // You picked lessons since a fresh load began: it mustn't undo them when it lands late (React's dev double effect loads twice).
+  const picked = useRef(false);
   /**
    * Fresh: pick the lessons again (coming in, or another course). A test of
    * another course (Home's link to the nearest) switches to its course.
    */
-  const load = (fresh = false) =>
-    api.kanjiTest().then(async (d) => {
+  const load = (fresh = false) => {
+    if (fresh) picked.current = false;
+    return api.kanjiTest().then(async (d) => {
       if (fresh && testId !== null && !d.tests.some((t) => t.id === testId)) {
         const asked = (await api.kanjiTests()).find((t) => t.id === testId);
         if (asked && asked.courseId !== d.settings.courseId) {
@@ -77,11 +80,12 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
         }
       }
       setData(d);
-      if (!fresh) return;
+      if (!fresh || picked.current) return;
       const test = startingTest(d.tests, testId);
       setPreparing(test?.id ?? null);
       setLessons(new Set(test ? test.lessons : d.lessons.map((x) => x.lesson)));
     }, (e: Error) => setError(e.message));
+  };
   useEffect(() => {
     load(true);
     api.lists().then(setLists, () => undefined);
@@ -134,6 +138,7 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
     }
   };
   const pickLessons = (next: Set<number>) => {
+    picked.current = true;
     setLessons(next);
     const test = data.tests.find((t) => t.id === preparing);
     if (test && (test.lessons.length !== next.size || test.lessons.some((id) => !next.has(id)))) setPreparing(null);
@@ -169,6 +174,7 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
           preparing={preparing}
           readiness={(lessonIds) => readiness(data.lessons.filter((l) => lessonIds.includes(l.lesson)), data.words, data.stats)}
           onPrepare={(t) => {
+            picked.current = true;
             setLessons(new Set(t.lessons));
             setPreparing(t.id);
           }}
