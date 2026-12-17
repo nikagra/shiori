@@ -258,6 +258,15 @@ export function entryCoreMeaning(senses: DictSense[], maxGlosses = 3): string {
   return senses[0]?.gloss.slice(0, maxGlosses).join(', ') ?? '';
 }
 
+/**
+ * How a word from this entry is added unless you change it: the written form
+ * and reading, in kana when it's usually written so, and a short meaning from
+ * the senses that go with them.
+ */
+export function defaultWord(e: DictEntry, [kanji, kana]: [string | null, string]): { kanji: string | null; kana: string; inKana: boolean; coreMeaning: string } {
+  return { kanji, kana, inKana: kanji !== null && usuallyKana(e, kanji, kana), coreMeaning: entryCoreMeaning(sensesFor(e, kanji, kana)) };
+}
+
 
 // ---------------------------------------------------------------- loading
 

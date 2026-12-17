@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonDetail } from '../api';
 import { rememberKanji, kanjiMeanings, useKanji } from '../components/KanjiStrip';
 import { Notice, plural } from '../components/ui';
-import { batchHref, courseHref, hashFor, kanjiHref, wordHref } from '../nav';
+import { addManyHref, batchHref, courseHref, hashFor, kanjiHref, wordHref } from '../nav';
 import { batches, kanjiToAttach, lessonHeading, lessonName, MAX_COURSE_TEXT, MAX_LESSON_KANJI } from '../../shared/kanjiCourse';
 import { kanjiQuery } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -148,6 +148,9 @@ export function KanjiLesson({ id }: { id: number }) {
         )}
         <p className="muted small">Taking a word out of the lesson keeps it in its list.</p>
         <div className="row">
+          <a className="button" href={addManyHref({ lesson: id })}>
+            Add many words
+          </a>
           <a className="button" href={lessonImportHref(id)}>
             Import a Renshuu list into it
           </a>

@@ -221,6 +221,24 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   leave, nor while the hook has unsaved text). The Dictionary tab starts a
   fresh search; remembered results show at once on Back and are fetched
   again, so "yours" badges stay right. Check moved off the tab bar for it; it stays on Home's tile.
+- **Add many words** (`#/dict/many`, `shared/bulkAdd.ts`, AddMany; from
+  the Dictionary, a list's "Add many" with `?list=`, and a kanji lesson's
+  "Add many words" with `?lesson=`), after Renshuu's list tool (Mikita, 17
+  Dec: far less clicking than one word at a time). Paste one word per line
+  (kanji, kana, romaji or English; list markers, blank lines and repeats
+  are left out, up to 100 lines). Every line is searched as the Dictionary
+  searches it, four at a time, and shows its best result, its whole meaning
+  a tap away, and what will be added ("Adds する (in kana)", the spelling you
+  typed where the entry has it, the first glosses as its meaning). "Pick
+  another" lists the other results: open one to read it, then "Use this
+  one". One button adds every ticked line, one at a time, through the same
+  call as Add to list: a word you have in another list joins this one with
+  its progress, a word already in it is left as it is (unticked, unless
+  you came from a lesson), and Shiori never keeps two copies, so Renshuu's
+  "without duplicates" button isn't needed. From a lesson, the words,
+  ones you had too, are linked to it, except words written with none of
+  its kanji (as an import into a lesson does). Words done are unticked, so
+  a second tap has nothing to go over again. No new API or data.
 - **Matching your words** (`matchWord`): by written form and reading
   (katakana and hiragana alike; a kana-only word in Renshuu's kanji field
   counts as kana-only). When several entries share the spelling (コート:

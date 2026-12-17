@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ListSummary, type MyEntryWord } from '../api';
 import { Notice } from './ui';
 import { useSettings } from '../settings';
-import { entryCoreMeaning, headPair, pairs, sensesFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
+import { defaultWord, headPair, pairs, type DictEntry } from '../../shared/dictionary';
 
 // Adding a dictionary entry to a list, where it waits for a page: under the
 // entry, once you've read it (look up first, add second).
@@ -81,8 +81,8 @@ function AddForm({
   const [pick, setPick] = useState(Math.max(0, choices.findIndex(([k, r]) => k === head[0] && r === head[1])));
   const [kanji, kana] = choices[pick] ?? head;
   // Words usually written in kana are added in kana, unless you say otherwise.
-  const [inKana, setInKana] = useState(() => kanji !== null && usuallyKana(entry, kanji, kana));
-  const [meaning, setMeaning] = useState(() => entryCoreMeaning(sensesFor(entry, kanji, kana)));
+  const [inKana, setInKana] = useState(() => defaultWord(entry, [kanji, kana]).inKana);
+  const [meaning, setMeaning] = useState(() => defaultWord(entry, [kanji, kana]).coreMeaning);
   const [busy, setBusy] = useState(false);
 
   return (
@@ -104,9 +104,9 @@ function AddForm({
             onChange={(e) => {
               const i = Number(e.target.value);
               setPick(i);
-              const [k, r] = choices[i];
-              setMeaning(entryCoreMeaning(sensesFor(entry, k, r)));
-              setInKana(k !== null && usuallyKana(entry, k, r));
+              const word = defaultWord(entry, choices[i]);
+              setMeaning(word.coreMeaning);
+              setInKana(word.inKana);
             }}
           >
             {choices.map(([k, r], i) => (

@@ -3,7 +3,7 @@
 Where the project stands and what comes next. Start here when picking the work
 back up. For how the app works, see [DESIGN.md](DESIGN.md).
 
-## Status (2026-12-16)
+## Status (2026-12-17)
 
 - **v0.1 is merged into `main`** (PR #1, squashed as 6dd130e; history on
   `main` was rewritten on 25 Oct so every commit is Mikita's with an emoji
@@ -197,6 +197,12 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md).
   and stay sharp (its canvas got its height too); Renshuu custom lines
   without mastery import right (働く had come in with its definition as
   its reading: delete it and import the list again).
+- **Add many words** (17 Dec, Mikita, after Renshuu's list tool):
+  `#/dict/many` takes one word per line, looks each up in the dictionary,
+  shows the best entry with "Pick another", and adds the ticked ones to a
+  list with one button (words you have join it, none are doubled); from a
+  kanji lesson they are linked to it too. Reached from the Dictionary, a
+  list and a lesson. No migration.
 - First iPhone feedback (25 Oct) is in: "Don't know" on review and drill
   cards, next words hidden in the in-order drill, "Study the page again",
   whole words on the grid, safer iOS speech. Sound on the iPhone still needs

@@ -10,7 +10,7 @@ import { WordLists } from '../components/WordLists';
 import { STATE_LABELS, WORD_STATES } from '../../shared/wordSearch';
 import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from '../../shared/dictionary';
 import { MAX_HOOK } from '../../shared/study';
-import { dictHref, entryHref } from '../nav';
+import { addManyHref, dictHref, entryHref } from '../nav';
 
 // One list's words: find them, then edit one, put it in other lists, set it aside or delete it.
 
@@ -70,9 +70,14 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
       <div className="row row--between">
         <h1>{list.name}</h1>
         {!list.archived && (
-          <a href={dictHref({ list: id })} className="button button--small">
-            Add a word
-          </a>
+          <div className="row">
+            <a href={dictHref({ list: id })} className="button button--small">
+              Add a word
+            </a>
+            <a href={addManyHref({ list: id })} className="button button--small">
+              Add many
+            </a>
+          </div>
         )}
       </div>
       <p className="muted small" data-testid="word-counts">

@@ -1738,3 +1738,27 @@ html.drawing * {
   width: 100%;
   text-align: left;
 }
+
+/* Adding many words at once */
+.add-many {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.add-many__row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.add-many__line {
+  font-size: 1.25rem;
+  font-weight: 650;
+}
+
+.add-many__others > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+}

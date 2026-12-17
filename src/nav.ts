@@ -48,6 +48,9 @@ export interface DictContext {
 /** The dictionary's search, with your query in the address so Back returns to it. */
 export const dictHref = (ctx: DictContext = {}) => hashFor('dict', { q: ctx.q, list: ctx.list });
 
+/** Adding many words at once: to a list, or into a kanji lesson. */
+export const addManyHref = (to: { list?: number | null; lesson?: number | null } = {}) => hashFor('dict/many', to);
+
 /** A dictionary entry's page. */
 export const entryHref = (seq: number, ctx: DictContext = {}) => hashFor(`dict/${seq}`, { q: ctx.q, list: ctx.list, from: ctx.from?.join(',') });
 
