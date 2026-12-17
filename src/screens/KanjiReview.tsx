@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
 import { api } from '../api';
 import { DrawingPad } from '../components/DrawingPad';
@@ -98,7 +98,16 @@ function KanjiReviewCardView({
   return (
     <div className="stack">
       <ReviewHeader title="Kanji review" position={position} total={total} />
-      <article className="card flash stack" data-testid="kanji-review-card" data-vector={card.vector}>
+      <Side
+        key={card.cardId}
+        item={item}
+        card={card}
+        retry={retry}
+        showIntervals={showIntervals}
+        onRevealed={() => setWritten(true)}
+        onError={onError}
+        onNext={next}
+      >
         {retry && <RetryBadge />}
         <p className="row kanji-review__sides" aria-label="Sides today">
           {item.cards.map((c, i) => (
@@ -112,23 +121,18 @@ function KanjiReviewCardView({
             {item.literal}
           </p>
         )}
-        <Side
-          key={card.cardId}
-          item={item}
-          card={card}
-          retry={retry}
-          showIntervals={showIntervals}
-          onRevealed={() => setWritten(true)}
-          onError={onError}
-          onNext={next}
-        />
-      </article>
+      </Side>
     </div>
   );
 }
 
-/** One side of a kanji: the question, the answer, and its grade. */
+/**
+ * One side of a kanji: the card with the question and the answer (below
+ * `children`, what the card shows of the whole kanji), then the answer box
+ * and the grades under it, as in word review.
+ */
 function Side({
+  children,
   item,
   card,
   retry,
@@ -146,6 +150,7 @@ function Side({
   onError: (message: string) => void;
   /** Graded (or practised); `again`: missed, so it comes back today. */
   onNext: (again: boolean) => void;
+  children: ReactNode;
 }) {
   const [shown, setShown] = useState(false);
   const [typed, setTyped] = useState<{ answers: ReadingAnswer[]; right: boolean; typo: boolean } | null>(null);
@@ -266,7 +271,11 @@ function Side({
 
   return (
     <>
-      {question}
+      <article className="card flash stack" data-testid="kanji-review-card" data-vector={card.vector}>
+        {children}
+        {question}
+        {answer}
+      </article>
       {reading && !typed && (
         <ReadingBoxes
           literal={item.literal}
@@ -276,7 +285,6 @@ function Side({
         />
       )}
       {!answered && <RevealButtons onDontKnow={dontKnow} onReveal={reading ? undefined : reveal} />}
-      {answer}
       {answered && (
         <ReviewGrades
           retry={retry}

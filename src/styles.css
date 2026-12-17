@@ -190,6 +190,14 @@ p {
   gap: 12px;
 }
 
+.tiles--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tiles--three .tile__value {
+  font-size: 1.6rem;
+}
+
 .tile {
   display: flex;
   flex-direction: column;

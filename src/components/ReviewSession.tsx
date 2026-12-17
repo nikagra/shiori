@@ -159,18 +159,26 @@ export function RetryBadge() {
   );
 }
 
-/** Before the answer: Don't know, and Show answer on a card you answer in your head. A page drill says "Don't know yet". */
+/**
+ * Before the answer: Don't know beside Show answer on a card you answer in
+ * your head, or alone and full width under a typed answer's box. A page drill
+ * says "Don't know yet".
+ */
 export function RevealButtons({ onDontKnow, onReveal, dontKnow = 'Don’t know' }: { onDontKnow: () => void; onReveal?: () => void; dontKnow?: string }) {
+  if (!onReveal)
+    return (
+      <button className="button button--again button--wide" onClick={onDontKnow}>
+        {dontKnow}
+      </button>
+    );
   return (
     <div className="grade-row grade-row--two">
       <button className="button button--again" onClick={onDontKnow} title="Shortcut: 1">
         {dontKnow}
       </button>
-      {onReveal && (
-        <button className="button button--primary" onClick={onReveal} title="Shortcut: Space">
-          Show answer
-        </button>
-      )}
+      <button className="button button--primary" onClick={onReveal} title="Shortcut: Space">
+        Show answer
+      </button>
     </div>
   );
 }

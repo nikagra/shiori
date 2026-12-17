@@ -288,9 +288,7 @@ function ReviewCard({
               if (settings.autoPlay) speak(word.kana);
             }}
           />
-          <button className="button button--again button--wide" onClick={dontKnow}>
-            Don’t know
-          </button>
+          <RevealButtons onDontKnow={dontKnow} />
         </div>
       )}
 

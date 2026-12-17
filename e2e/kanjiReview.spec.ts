@@ -28,7 +28,9 @@ async function introduced(request: APIRequestContext) {
 test('a kanji’s due sides asked together, each graded on its own, a miss practised again; writing another day', async ({ page, request }, testInfo) => {
   await introduced(request);
   await page.goto('/#/');
-  await page.getByTestId('kanji-review-link').click();
+  // Home shows kanji review as a tile beside word review, the same shape.
+  await expect(page.getByTestId('tile-kanji-review')).toContainText('2');
+  await page.getByTestId('tile-kanji-review').click();
   await expect(page).toHaveURL(/#\/kanji-review$/);
 
   // 明 first (L2): its first day asks meaning and kun with the kanji shown; writing waits for a day of its own.
@@ -82,6 +84,8 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
   // Graded once each: nothing more today; writing, still new, comes another day.
   await page.goto('/#/');
+  await expect(page.getByTestId('tile-kanji-review')).toContainText('0');
+  await page.goto('/#/kanji-courses');
   await expect(page.getByTestId('kanji-review-link')).toHaveText('Kanji review: none due today');
   for (const k of ['明', '夜']) {
     await page.goto(`/#/kanji/${encodeURIComponent(k)}`);
