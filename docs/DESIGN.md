@@ -103,7 +103,7 @@ Each list has its own pace:
 | Weekly target (optional, pages a week) | Until it's met (pages started in the last 7 days), "Pick for me" takes this list first |
 | Pause | No new pages from "Pick for me" and no new review cards. You can still start a page from it by hand |
 | Focus until a date | Before a test: "Pick for me" takes this list first, and its weight counts `FOCUS_BOOST` (3) times for new cards. One list at a time; it ends by itself after the date |
-| Archive | No new pages (not even by hand) and no new review cards. Hidden from import and the check pass, and its words to check or waiting leave the counts on Home (unless they're in an open list too). Its learned words still come up for review |
+| Archive | No new pages (not even by hand) and no new review cards. Hidden from import and the check pass, and its words to check or waiting leave the counts on Today and Words (unless they're in an open list too). Its learned words still come up for review |
 
 - **One list per page**, so the word group stays a clean memory anchor
   (a learned word put in other lists later leaves its page as it was). A
@@ -197,8 +197,8 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   forms; romaji ranks them after English meanings, since "kite" (きて) is
   likelier the toy than 来る. Word parts use the same endings for a verb
   ending a compound (入れず → 入れる), without the part of speech check.
-- **The Dictionary screen** (`#/dict`, a tab; Home's "Add a word from the
-  dictionary"; a list's "Add a word" opens `#/dict?list=<id>`, which is
+- **The Dictionary screen** (`#/dict`, the search icon at the top right;
+  the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
   also the list Add to list starts on; otherwise it's the last list you
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
@@ -218,9 +218,10 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   it up because you didn't know it. A word usually written in kana is added
   in kana unless you untick that. A word's editor links to its entry, and
   a memory hook's parts link to theirs (not in Review, which a tap would
-  leave, nor while the hook has unsaved text). The Dictionary tab starts a
+  leave, nor while the hook has unsaved text). The search icon starts a
   fresh search; remembered results show at once on Back and are fetched
-  again, so "yours" badges stay right. Check moved off the tab bar for it; it stays on Home's tile.
+  again, so "yours" badges stay right. Check is on the Words tab, and on Today
+  while no words wait for a page.
 - **Add many words** (`#/dict/many`, `shared/bulkAdd.ts`, AddMany; from
   the Dictionary, a list's "Add many" with `?list=`, and a kanji lesson's
   "Add many words" with `?lesson=`), after Renshuu's list tool (Mikita, 17
@@ -553,7 +554,7 @@ touching misses, grades or the schedule.
   page again" in a drill or in practice opens the same view (`StudyPage`,
   shared with the page; Mikita, 3 Nov), so going back to the page can be
   testing yourself again rather than reading it.
-- **Practise** (`#/practise`, Pages › Learned › Practise): tick one or more
+- **Practise** (`#/practise`, the Words tab's Practise card): tick one or more
   learned pages; `#/practise/3,5` drills their words as the shuffled step
   does (both directions, a word's two directions apart, misses typed once
   and back after `MISS_GAP` cards), but the page is hidden until "Where is

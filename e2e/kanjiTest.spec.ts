@@ -68,7 +68,7 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await pickLessons(page, [2, 10]);
   await expect(page.getByTestId('kanji-test-summary')).toHaveText('25 questions on 20 kanji, from 2 words.');
 
-  // A test of them counts down, here and on Home.
+  // A test of them counts down, here and on Today.
   await addTest(page, 'L2 and L10 quiz', 13);
   const quiz = page.getByTestId('kanji-test');
   await expect(quiz).toContainText('Lesson test: L2, L10');
@@ -129,7 +129,7 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   await expect(page.getByTestId('kanji-test-card')).toContainText('Test in 13 days');
 });
 
-test('lesson and summary tests: Prepare picks their lessons, Home counts down to the nearest', async ({ page, request }, testInfo) => {
+test('lesson and summary tests: Prepare picks their lessons, Today counts down to the nearest', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
   await page.goto('/#/kanji-test');
   // No test yet: every lesson is picked, as before.
@@ -170,7 +170,7 @@ test('lesson and summary tests: Prepare picks their lessons, Home counts down to
   await form.getByRole('button', { name: 'Save' }).click();
   await expect(tests.nth(1)).toContainText('Summary test: L2–L20');
 
-  // Home counts down to the nearest; its link prepares for it.
+  // Today counts down to the nearest; its link prepares for it.
   await page.goto('/#/');
   const card = page.getByTestId('kanji-test-card');
   await expect(card).toContainText('L2 test');

@@ -22,7 +22,7 @@ here (status notes and finished steps up to 17 Dec 2026), see
   relearning, practice that doesn't count, memory hooks, furigana with peeks,
   audio, a word in several lists, Add many words.
 - **Dictionary**: JMdict with per-kanji furigana and KANJIDIC2 in the
-  `shiori-dict` database, a Dictionary tab with entries, compounds in parts,
+  `shiori-dict` database, a dictionary (the search icon at the top) with entries, compounds in parts,
   inflected forms and kanji pages (by reading too).
 - **Kanji**: courses with lessons built in the app (Sakura N4, 20 lessons),
   words linked to lessons, batches of three to learn, FSRS review on four

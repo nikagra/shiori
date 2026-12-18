@@ -4,7 +4,7 @@ import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
-import { useKanjiReviewCount } from '../components/KanjiReviewLink';
+import { useKanjiReviewCount } from '../components/kanjiReviewCount';
 import { batchHref, hashFor } from '../nav';
 import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
 import { STAGE_LABEL } from './Pages';
@@ -16,7 +16,8 @@ import { STAGE_LABEL } from './Pages';
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [pages, setPages] = useState<PageSummary[]>([]);
+  /** null while loading; the Words row waits for it, so it doesn't offer a new page while one is under way. */
+  const [pages, setPages] = useState<PageSummary[] | null>(null);
   const [lists, setLists] = useState<ListSummary[]>([]);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -57,12 +58,12 @@ export function Home() {
         </Notice>
       )}
 
-      <DailyReview words={stats.reviewsDue} kanji={kanji?.due ?? null} />
+      <DailyReview words={stats.reviewsDue} kanji={kanji === undefined ? undefined : (kanji?.due ?? null)} />
 
       <section className="card stack stack--tight" aria-label="Learn new">
         <h2>Learn new</h2>
         <ul className="plain-list stack stack--tight">
-          <WordsRow stats={stats} pages={pages} lists={lists} />
+          {pages && <WordsRow stats={stats} pages={pages} lists={lists} />}
           <KanjiRow courses={courses} />
         </ul>
       </section>
@@ -106,33 +107,40 @@ export function Home() {
  * One button for the day's review: words first, then straight on to kanji
  * (#/review?then=kanji). Each kind can still be reviewed on its own.
  */
-function DailyReview({ words, kanji }: { words: number; kanji: number | null }) {
+function DailyReview({ words, kanji }: { words: number; kanji: number | null | undefined }) {
   const due = words + (kanji ?? 0);
   const start = words > 0 ? hashFor('review', { then: kanji ? 'kanji' : null }) : '#/kanji-review';
   return (
     <section className="card stack stack--tight" aria-label="Daily review" data-testid="daily-review">
       <h2>Daily review</h2>
-      <p className="muted small">
-        <span data-testid="due-words">{plural(words, 'word')}</span>
-        {kanji !== null && (
-          <>
-            {' · '}
-            <span data-testid="due-kanji">{plural(kanji, 'kanji', 'kanji')}</span>
-          </>
-        )}
-      </p>
-      {due > 0 ? (
-        <a className="button button--primary button--wide" href={start} data-testid="start-review">
-          Start review: {due}
-        </a>
+      {/* Waits for the kanji count, so an early tap doesn't skip the kanji. */}
+      {kanji === undefined ? (
+        <p className="muted small">Loading…</p>
       ) : (
-        <p data-testid="review-none">All reviewed. New ones come due tomorrow.</p>
-      )}
-      {words > 0 && kanji !== null && kanji > 0 && (
-        <p className="row small">
-          <a href="#/review">Only words</a>
-          <a href="#/kanji-review">Only kanji</a>
-        </p>
+        <>
+          <p className="muted small">
+            <span data-testid="due-words">{plural(words, 'word')}</span>
+            {kanji !== null && (
+              <>
+                {' · '}
+                <span data-testid="due-kanji">{plural(kanji, 'kanji', 'kanji')}</span>
+              </>
+            )}
+          </p>
+          {due > 0 ? (
+            <a className="button button--primary button--wide" href={start} data-testid="start-review">
+              Start review: {due}
+            </a>
+          ) : (
+            <p data-testid="review-none">All reviewed. New ones come due tomorrow.</p>
+          )}
+          {words > 0 && kanji !== null && kanji > 0 && (
+            <p className="row small">
+              <a href="#/review">Only words</a>
+              <a href="#/kanji-review">Only kanji</a>
+            </p>
+          )}
+        </>
       )}
     </section>
   );
@@ -168,7 +176,7 @@ function WordsRow({ stats, pages, lists }: { stats: Stats; pages: PageSummary[];
   if (stats.inbox > 0)
     return (
       <LearnRow kind="Words" href="#/words" testId="learn-words">
-        New page{next && ` from ${next.name}`} · {stats.inbox} waiting
+        {next ? `New page from ${next.name} · ${next.counts.inbox} waiting` : `New page · ${stats.inbox} waiting`}
       </LearnRow>
     );
   if (stats.toCheck > 0)

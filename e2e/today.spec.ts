@@ -70,9 +70,32 @@ test('the words of the daily review go on to the kanji', async ({ page, request 
   await expect(page).toHaveURL(/#\/kanji-review$/);
   await expect(page.getByTestId('kanji-review-card')).toBeVisible();
 
-  // On its own, a word review ends back on Today.
+  // On its own, a word review ends back on Today, with the kanji still due.
   await page.goto('/#/review');
+  await expect(page.getByTestId('review-done')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to Today' })).toBeVisible();
   await expect(page.getByTestId('review-then-kanji')).toHaveCount(0);
   await page.getByRole('link', { name: 'Back to Today' }).click();
   await expect(page.getByRole('heading', { name: 'Today' })).toBeVisible();
+  await expect(page.getByTestId('due-kanji')).toHaveText('2 kanji');
+});
+
+test('Today with a page under way, and with nothing to review or learn', async ({ page, request }) => {
+  await seedWords(request, { unknown: 3 });
+  expect((await request.post('/api/pages', { data: { size: 3 } })).ok()).toBeTruthy();
+  await page.goto('/');
+  // The page under way comes first; with no kanji introduced, review is words only.
+  await expect(page.getByTestId('learn-words')).toContainText('Page 1 · Manga · Step 1 of 2');
+  await expect(page.getByTestId('due-kanji')).toHaveCount(0);
+  await expect(page.getByTestId('review-none')).toBeVisible();
+
+  await resetDb(request);
+  await page.reload();
+  await expect(page.getByTestId('learn-words')).toContainText('No words waiting');
+  await expect(page.getByTestId('learn-words')).toHaveAttribute('href', '#/dict');
+
+  // #/kanji alone is the dictionary's kanji search, so the search icon is marked, not the Kanji tab.
+  await page.goto('/#/kanji');
+  await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Kanji')).not.toHaveAttribute('aria-current', 'page');
 });

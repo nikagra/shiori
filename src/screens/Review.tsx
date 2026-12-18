@@ -7,7 +7,7 @@ import { LeechLinks } from '../components/Leeches';
 import { AGAIN, HARD } from '../components/Grades';
 import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
 import { Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, SpeakButton, TypeItOnce } from '../components/ui';
-import { useKanjiReviewCount } from '../components/KanjiReviewLink';
+import { useKanjiReviewCount } from '../components/kanjiReviewCount';
 import { checkReading } from '../../shared/kana';
 import { retryAt } from '../../shared/pageSession';
 import { useSettings } from '../settings';
@@ -103,6 +103,8 @@ export function Review({ thenKanji = false }: { thenKanji?: boolean }) {
 /** After the words of the daily review: on to the kanji due, if any. */
 function KanjiNext() {
   const kanji = useKanjiReviewCount();
+  // Not "Back to Today" before the count is in: that would leave the daily review with kanji still due.
+  if (kanji === undefined) return <p className="muted small">Loading…</p>;
   return kanji && kanji.due > 0 ? (
     <a className="button button--primary" href="#/kanji-review" data-testid="review-then-kanji">
       Continue with {plural(kanji.due, 'kanji', 'kanji')}

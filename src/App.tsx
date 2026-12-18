@@ -67,10 +67,10 @@ const SearchIcon = () => (
   </svg>
 );
 
-/** A cog with six square teeth, so it doesn't read as a sun (Mikita, 18 Dec). */
+/** A cog with six square teeth, centred, so it doesn't read as a sun (Mikita, 18 Dec). */
 const SettingsIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-    <path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" />
+    <path d="M18.9 8.9 21.6 9.2 21.6 14.8 18.9 15.1 18.2 16.5 19.2 18.9 14.4 21.7 12.8 19.6 11.2 19.6 9.6 21.7 4.8 18.9 5.8 16.5 5.1 15.1 2.4 14.8 2.4 9.2 5.1 8.9 5.8 7.5 4.8 5.1 9.6 2.3 11.2 4.4 12.8 4.4 14.4 2.3 19.2 5.1 18.2 7.5Z" />
     <circle cx="12" cy="12" r="3" />
   </svg>
 );
@@ -157,7 +157,8 @@ export function App() {
       screen = <Home />;
   }
 
-  const top = section ?? '';
+  // A kanji's page is the Kanji tab's; #/kanji alone is the dictionary's kanji search.
+  const top = section === 'kanji' && !id ? 'dict' : (section ?? '');
   return (
     <div className="app">
       <header className="topbar">

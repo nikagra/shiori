@@ -209,55 +209,10 @@ p {
   padding: 16px;
 }
 
-/* Home tiles */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.tiles--three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.tiles--three .tile__value {
-  font-size: 1.6rem;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.tile--primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
-.tile__value {
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.1;
-  font-variant-numeric: tabular-nums;
-}
-
 /* The tilde hangs to the left, so the number itself sits under the button's centre. */
 .grade-intervals .approx {
   position: absolute;
   transform: translateX(-100%);
-}
-
-.tile__label {
-  font-size: 0.9rem;
 }
 
 /* Buttons */
@@ -773,16 +728,6 @@ code {
 }
 
 @media (min-width: 720px) {
-  .tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  /* Home's rows keep their own count: two reviews, three page tiles. */
-  .tiles--two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .tiles--three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .main {
     padding-top: 24px;
   }
