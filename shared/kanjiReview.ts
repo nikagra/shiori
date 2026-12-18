@@ -73,28 +73,53 @@ export interface ReadingAnswer {
 }
 
 /**
- * Typed readings checked against the readings asked, a box per reading. An
- * on reading is typed in kana (hiragana is fine for コウ), in any box. A kun
- * reading is typed as its stem (あか for あか.るい) or whole (あかるい), in a
- * box showing its okurigana (明＿るい): boxes with the same okurigana take
- * their readings in any order. Right when every reading asked was typed.
+ * The boxes for a kanji's kun readings: one per stem, its okurigana being
+ * the word's ending, not a reading of its own (Mikita, 18 Dec: 細 is ほそ
+ * and こま, not ほそ.い, ほそ.る, こま.か and こま.かい). A box shows its
+ * ending (明＿るい) when it has one; several endings, none.
+ */
+export function kunBoxes(readings: readonly string[]): { stem: string; okurigana: string; readings: string[] }[] {
+  const boxes: { stem: string; okurigana: string; readings: string[] }[] = [];
+  for (const r of readings) {
+    const { stem, okurigana } = kunParts(r);
+    const box = boxes.find((b) => normalizeKana(b.stem) === normalizeKana(stem));
+    if (!box) boxes.push({ stem, okurigana, readings: [r] });
+    else {
+      box.readings.push(r);
+      if (box.okurigana !== okurigana) box.okurigana = '';
+    }
+  }
+  return boxes;
+}
+
+/** The boxes asked for these readings: a box per on reading, a box per kun stem (kunBoxes). */
+export const readingBoxes = (readings: readonly string[], kind: 'on' | 'kun'): { okurigana: string; readings: string[] }[] =>
+  kind === 'kun' ? kunBoxes(readings) : readings.map((r) => ({ okurigana: '', readings: [r] }));
+
+/**
+ * Typed readings checked against the readings asked, a box each
+ * (readingBoxes). An on reading is typed in kana (hiragana is fine for
+ * コウ), in any box. A kun reading is typed as its stem (あか for あか.るい)
+ * or a whole word (あかるい; ほそい or ほそる for 細's ほそ), in a box
+ * showing the same ending (明＿るい): boxes with the same ending take their
+ * readings in any order. Right when every box asked was typed. `reading`
+ * is the box's first reading.
  */
 export function checkReadings(typed: readonly string[], readings: readonly string[], kind: 'on' | 'kun'): { answers: ReadingAnswer[]; right: boolean } {
-  const whole = (r: string) => normalizeKana(kunReading(r));
-  const stem = (r: string) => normalizeKana(kind === 'on' ? r : kunParts(r).stem);
-  // The okurigana a box shows: only readings with the same go in it.
-  const shows = (r: string) => (kind === 'kun' ? kunParts(r).okurigana : '');
+  const boxes = readingBoxes(readings, kind);
+  const whole = (b: (typeof boxes)[number], t: string) => b.readings.some((r) => normalizeKana(kunReading(r)) === t);
+  const stem = (b: (typeof boxes)[number], t: string) => b.readings.some((r) => normalizeKana(kind === 'on' ? r : kunParts(r).stem) === t);
   const answers: ReadingAnswer[] = typed.map((t) => ({ typed: normalizeKana(t), reading: null }));
-  const left = new Set(readings);
+  const left = new Set(boxes);
   // Whole readings first, so あげる takes あ.げる before a bare あ could.
   for (const match of [whole, stem]) {
     answers.forEach((a, i) => {
       if (a.reading !== null || !a.typed) return;
-      const box = readings[i] === undefined ? '' : shows(readings[i]);
-      const r = [...left].find((x) => shows(x) === box && match(x) === a.typed);
-      if (r !== undefined) {
-        a.reading = r;
-        left.delete(r);
+      const shows = boxes[i]?.okurigana ?? '';
+      const b = [...left].find((x) => x.okurigana === shows && match(x, a.typed));
+      if (b !== undefined) {
+        a.reading = b.readings[0];
+        left.delete(b);
       }
     });
   }

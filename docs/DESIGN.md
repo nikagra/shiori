@@ -419,9 +419,12 @@ scheduler as words (`review`, young cards capped the same way).
   with the kanji shown: meaning (Show answer, self-marked), and on and kun
   typed (the words listed with an answer leave out their kana while a
   reading side is still to come), a box per reading asked, in any order (`checkReadings`:
-  hiragana for on is fine; a kun box sits between the kanji and its
-  okurigana, 明＿るい, and takes the stem or the whole word; only boxes
-  with the same okurigana swap readings). A wrong typed
+  hiragana for on is fine; a kun box per stem, `kunBoxes`, since the
+  okurigana is the word's ending, not a reading of its own: 細 asks ほそ
+  and こま, not ほそ.い, ほそ.る, こま.か and こま.かい, Mikita, 18 Dec; a kun
+  box sits between the kanji and its ending when it has just one,
+  明＿るい, and takes the stem or a whole word; only boxes with the same
+  ending swap readings). A wrong typed
   answer counts as Again (with "It was a typo"). Each side is graded on its
   own with the grade buttons word review uses (`GradeButtons`,
   `AgainButton`). Sides missed come back later in the session as practice,

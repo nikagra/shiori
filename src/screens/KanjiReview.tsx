@@ -8,7 +8,7 @@ import { KanjiFacts } from '../components/KanjiFacts';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
 import { Notice, plural, SpeakButton } from '../components/ui';
-import { checkReadings, KANJI_PER_GO, kunParts, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
+import { checkReadings, KANJI_PER_GO, readingBoxes, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
 import { writingPrompt } from '../../shared/kanjiTest';
 import { kunReading } from '../../shared/kanjiEntry';
 
@@ -304,8 +304,9 @@ function Side({
 }
 
 /**
- * A box per reading asked, typed in kana (romaji turns into hiragana). A kun
- * reading's box sits between the kanji and its okurigana (明＿るい).
+ * A box per reading asked (readingBoxes: a kun reading's stem once, ほそ for
+ * ほそ.い and ほそ.る), typed in kana (romaji turns into hiragana). A kun box
+ * sits between the kanji and its ending when it has one (明＿るい).
  */
 function ReadingBoxes({ literal, kind, readings, onCheck }: { literal: string; kind: 'on' | 'kun'; readings: readonly string[]; onCheck: (values: string[]) => void }) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
@@ -323,16 +324,16 @@ function ReadingBoxes({ literal, kind, readings, onCheck }: { literal: string; k
         onCheck(refs.current.map((el) => el?.value ?? ''));
       }}
     >
-      {readings.map((r, i) => {
-        const okurigana = kind === 'kun' ? kunParts(r).okurigana : '';
+      {readingBoxes(readings, kind).map((box, i, boxes) => {
+        const { okurigana } = box;
         return (
-          <label key={r} className="kanji-review__box" lang="ja">
+          <label key={box.readings[0]} className="kanji-review__box" lang="ja">
             {kind === 'kun' && <span aria-hidden="true">{literal}</span>}
             <input
               ref={(el) => {
                 refs.current[i] = el;
               }}
-              aria-label={`${kind === 'on' ? 'On' : 'Kun'} reading ${i + 1} of ${readings.length}${okurigana ? `, before ${okurigana}` : ''}`}
+              aria-label={`${kind === 'on' ? 'On' : 'Kun'} reading ${i + 1} of ${boxes.length}${okurigana ? `, before ${okurigana}` : ''}`}
               placeholder={kind === 'on' ? 'on reading' : 'kun reading'}
               autoComplete="off"
               autoCorrect="off"
