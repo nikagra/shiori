@@ -11,8 +11,8 @@ test.beforeEach(async ({ request }) => {
 
 test('look a word up first, read its entry, then add it to a list', async ({ page, request }, testInfo) => {
   const manga = await listId(request, 'Manga');
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'Dictionary', exact: true }).click();
+  // The dictionary's own page (the search icon opens it in a sheet: dictSheet.spec.ts).
+  await page.goto('/#/dict');
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
 
   const search = page.getByLabel('Search the dictionary');

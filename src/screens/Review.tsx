@@ -261,7 +261,7 @@ function ReviewCard({
                   }}
                 />
                 {/* No links: a tap would leave the review. */}
-                <KanjiStrip text={word.kanji} reading={word} linked={false} />
+                <KanjiStrip text={word.kanji} reading={word} />
               </div>
             )}
           </>
@@ -277,7 +277,7 @@ function ReviewCard({
                 <JapaneseWord word={word} showReading size="small" />
                 <SpeakButton text={word.kana} />
                 <Hook word={word} />
-                <KanjiStrip text={word.kanji} reading={word} linked={false} />
+                <KanjiStrip text={word.kanji} reading={word} />
               </div>
             )}
           </>
@@ -343,7 +343,6 @@ function ReviewCard({
             <section className="card stack stack--tight" aria-label="Memory hook">
               <HookEditor
                 word={word}
-                partsLinked={false}
                 onDraft={(text) => (hookDraft.current = text)}
                 onSaved={(saved) => {
                   hookDraft.current = null;

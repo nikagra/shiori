@@ -1759,3 +1759,81 @@ html.drawing * {
   font-size: 0.9rem;
   margin-bottom: 6px;
 }
+
+/* The dictionary sheet: over the screen you're on, which waits underneath
+   (a bottom sheet on the phone, a side panel on the laptop). */
+body.sheet-open {
+  overflow: hidden;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(35 32 27 / 0.35);
+  z-index: 20;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 24px rgb(60 45 20 / 0.18);
+  z-index: 21;
+}
+
+.sheet__bar {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 8px 0;
+}
+
+.sheet__grip {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.sheet__close {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sheet__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 720px) {
+  .sheet {
+    left: auto;
+    top: 0;
+    height: auto;
+    width: min(460px, 100vw);
+    border-radius: 0;
+    box-shadow: -4px 0 24px rgb(60 45 20 / 0.18);
+  }
+  .sheet__grip {
+    display: none;
+  }
+}

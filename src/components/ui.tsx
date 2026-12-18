@@ -5,6 +5,7 @@ import { checkReading } from '../../shared/kana';
 import { furigana as furiganaSegments, hiddenKanji, isKanjiCharacter } from '../../shared/furigana';
 import { useFurigana } from '../furigana';
 import { speak } from '../speech';
+import { sheetIsOpen } from './DictSheet';
 import { kanjiHref } from '../nav';
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -299,6 +300,8 @@ export function useKeys(handlers: Record<string, () => void>, active = true) {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // The dictionary sheet is over this screen: its keys aren't this screen's.
+      if (sheetIsOpen()) return;
       const h = ref.current[e.key === ' ' ? 'Space' : e.key];
       if (h) {
         e.preventDefault();

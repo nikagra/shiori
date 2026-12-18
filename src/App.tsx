@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type MouseEvent } from 'react';
+import { DictSheet, opensInSheet, type Place } from './components/DictSheet';
 import { Home } from './screens/Home';
 import { Import } from './screens/Import';
 import { AddMany } from './screens/AddMany';
@@ -75,6 +76,45 @@ const SettingsIcon = () => (
   </svg>
 );
 
+/**
+ * The dictionary's screens, on their page or in the sheet: the search
+ * (#/dict?q=…&list=…), an entry (#/dict/1358280) and a kanji's page
+ * (#/kanji/構; #/kanji alone is the search for kanji). `key` starts a screen afresh.
+ */
+function dictScreen(section: string, id: string | undefined, params: URLSearchParams, key: number, list = listParam(params)) {
+  const q = params.get('q') ?? '';
+  if (section === 'kanji') return id ? <KanjiPage key={`${key}/${id}`} literal={id} /> : <Dictionary key={key} q="#kanji" list={null} />;
+  return id ? <DictEntryPage key={`${key}/${id}`} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={key} q={q} list={list} />;
+}
+
+/**
+ * The dictionary sheet: its trail of places, the last one shown, or null
+ * when it's closed. Any change of address (a link out of it, Back) closes it.
+ */
+function useDictSheet(onPage: boolean) {
+  const [trail, setTrail] = useState<string[] | null>(null);
+  useEffect(() => {
+    const close = () => setTrail(null);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, []);
+  const close = useCallback(() => setTrail(null), []);
+  /** A click on a dictionary link: into the sheet, unless the dictionary is the page you're on. */
+  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = (e.target as HTMLElement).closest('a')?.getAttribute('href');
+    if (!href || !opensInSheet(href) || (onPage && !trail)) return;
+    e.preventDefault();
+    setTrail((t) => [...(t ?? []), href]);
+  };
+  const place: Place = {
+    inSheet: true,
+    replace: (hash) => setTrail((t) => (t ? [...t.slice(0, -1), hash] : t)),
+    back: () => setTrail((t) => (t && t.length > 1 ? t.slice(0, -1) : null)),
+  };
+  return { trail, close, onClickCapture, place };
+}
+
 export function App() {
   const { parts, params, visit } = useHashRoute();
   // Old #/import links open Settings › Import; old #/add links open the dictionary.
@@ -136,16 +176,9 @@ export function App() {
         <Lists />
       );
       break;
-    case 'dict': {
-      const q = params.get('q') ?? '';
-      screen =
-        id === 'many' ? (
-          <AddMany key={visit} list={list} lessonId={idParam(params.get('lesson'))} />
-        ) : id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
-      break;
-    }
+    case 'dict':
     case 'kanji':
-      screen = id ? <KanjiPage key={id} literal={id} /> : <Dictionary key={visit} q="#kanji" list={null} />;
+      screen = id === 'many' ? <AddMany key={visit} list={list} lessonId={idParam(params.get('lesson'))} /> : dictScreen(section, id, params, visit, list);
       break;
     case 'check':
       screen = <Triage />;
@@ -159,8 +192,11 @@ export function App() {
 
   // A kanji's page is the Kanji tab's; #/kanji alone is the dictionary's kanji search.
   const top = section === 'kanji' && !id ? 'dict' : (section ?? '');
+  const sheet = useDictSheet(section === 'dict' || section === 'kanji');
+  const at = sheet.trail?.[sheet.trail.length - 1];
+  const where = at ? readHash(at) : null;
   return (
-    <div className="app">
+    <div className="app" onClickCapture={sheet.onClickCapture}>
       <header className="topbar">
         <a href="#/" className="brand">
           <span lang="ja" className="brand__mark">
@@ -188,6 +224,11 @@ export function App() {
           );
         })}
       </nav>
+      {where && (
+        <DictSheet place={sheet.place} onClose={sheet.close}>
+          {dictScreen(where.parts[0], where.parts[1], where.params, sheet.trail!.length)}
+        </DictSheet>
+      )}
     </div>
   );
 }

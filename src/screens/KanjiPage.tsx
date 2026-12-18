@@ -5,7 +5,8 @@ import { HookField } from '../components/HookEditor';
 import { KanjiFacts } from '../components/KanjiFacts';
 import { StrokeOrderDetails } from '../components/StrokeOrder';
 import { BackLink, Notice, shortDate, Written } from '../components/ui';
-import { dictHref, entryHref, lessonHref, wordHref } from '../nav';
+import { usePlace } from '../components/DictSheet';
+import { entryHref, lessonHref, wordHref } from '../nav';
 import { lessonHeading, lessonTitle, MAX_LESSON_KANJI, type CourseSummary, type LessonRef } from '../../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../../shared/furigana';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -36,8 +37,9 @@ export function KanjiPage({ literal }: { literal: string }) {
     };
   }, [literal]);
 
+  const place = usePlace();
   const back = (
-    <BackLink onClick={() => (history.length > 1 ? history.back() : (location.hash = dictHref()))}>Back</BackLink>
+    <BackLink onClick={place.back}>Back</BackLink>
   );
   if (!data) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 
