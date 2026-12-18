@@ -33,11 +33,11 @@ test('Today: one daily review of words and kanji, and what to learn next of each
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '160-today');
 
-  // The tools at the top: the dictionary and settings.
+  // The tools at the top: the dictionary (a sheet over Today) and settings.
   const tools = page.getByRole('navigation', { name: 'Tools' });
   await tools.getByRole('link', { name: 'Dictionary' }).click();
-  await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
-  await expect(tools.getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('dialog', { name: 'Dictionary' }).getByRole('heading', { name: 'Dictionary' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close the dictionary' }).click();
 
   // Words: pages, practice and lists in one tab.
   await tab(page, 'Words').click();

@@ -253,7 +253,7 @@ function Side({
           {/* Folded: a kanji like 明 has ten kun readings, and the ones asked are what matters here. */}
           <details className="kanji-review__all">
             <summary className="small">All its readings and parts</summary>
-            <KanjiFacts kanji={item.entry} partPages={[]} used={asked} linked={false} />
+            <KanjiFacts kanji={item.entry} partPages={[]} used={asked} />
           </details>
         </>
       )}

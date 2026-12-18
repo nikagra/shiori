@@ -6,7 +6,8 @@ import { WordLists } from '../components/WordLists';
 import { WordParts } from '../components/HookEditor';
 import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { BackLink, Notice, plural, SpeakButton, Written } from '../components/ui';
-import { addManyHref, dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
+import { addManyHref, dictHref, entryHref, hashFor, wordHref, type DictContext } from '../nav';
+import { usePlace } from '../components/DictSheet';
 import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -19,8 +20,9 @@ import { STATE_LABELS } from '../../shared/wordSearch';
 /** The search. `list` is the list you came from, kept for adding. */
 export function Dictionary({ q, list }: { q: string; list: number | null }) {
   const search = useDictSearch(q);
-  // What you searched for stays in the address, so Back from an entry comes back to it.
-  useEffect(() => replaceHash(dictHref({ q: search.searched, list })), [search.searched, list]);
+  const place = usePlace();
+  // What you searched for stays in the address (or the sheet's place), so Back from an entry comes back to it.
+  useEffect(() => place.replace(dictHref({ q: search.searched, list })), [search.searched, list]);
   const ctx: DictContext = { q: search.results?.query, list };
   // The kanji in what you searched for show above the words; with #kanji, only they do.
   const kanji = kanjiQuery(search.searched);

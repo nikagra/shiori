@@ -163,5 +163,10 @@ test('a review answer shows the kanji, without leaving the review', async ({ pag
   const strip = card.getByTestId('kanji-strip');
   await expect(strip).toContainText('夜');
   await expect(strip).toContainText('night, evening');
-  await expect(strip.getByRole('link')).toHaveCount(0);
+  // A kanji opens in the dictionary sheet, and the review waits under it.
+  await strip.getByRole('link', { name: /^Kanji 夜/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Dictionary' })).toBeVisible();
+  await expect(page).toHaveURL(/#\/review$/);
+  await page.getByRole('button', { name: 'Close the dictionary' }).click();
+  await expect(strip).toContainText('night, evening');
 });

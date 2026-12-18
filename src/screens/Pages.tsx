@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, type ListSummary, type PageSummary, type Stats } from '../api';
 import { Notice } from '../components/ui';
+import { useOnSheetClosed } from '../components/DictSheet';
 import { navigate } from '../nav';
 import { useSettings } from '../settings';
 import { newWordsReached } from '../../shared/study';
@@ -21,7 +22,7 @@ export function Pages() {
   const [moreToday, setMoreToday] = useState(false);
   const [settings] = useSettings();
 
-  useEffect(() => {
+  const load = () =>
     Promise.all([api.pages(), api.stats(), api.lists()]).then(
       ([p, s, l]) => {
         setPages(p);
@@ -30,7 +31,11 @@ export function Pages() {
       },
       (e: Error) => setError(e.message),
     );
+  useEffect(() => {
+    load();
   }, []);
+  // Words added from the dictionary sheet wait for a page once it closes.
+  useOnSheetClosed(load);
 
   async function create() {
     setBusy(true);

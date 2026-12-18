@@ -197,8 +197,19 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   forms; romaji ranks them after English meanings, since "kite" (きて) is
   likelier the toy than 来る. Word parts use the same endings for a verb
   ending a compound (入れず → 入れる), without the part of speech check.
-- **The Dictionary screen** (`#/dict`, the search icon at the top right;
-  the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
+- **The dictionary sheet** (`src/components/DictSheet.tsx`; Mikita, 3 and
+  17 Dec): a link to the dictionary or a kanji's page (the search icon, a
+  kanji on a review card, a hook's parts) opens it in a sheet over the
+  screen you're on, a side panel on the laptop, so a review or a drill
+  waits underneath on the same card. The sheet keeps its own trail of
+  places (`Place`: the search keeps what you typed with `replace`, a
+  kanji's Back is `back`); its links move within it, a link anywhere else
+  closes it and goes there, and so does any change of address. While it's
+  open, the screen's keys (`useKeys`) rest. Escape, × or a tap outside
+  closes it. On the dictionary's own page (`#/dict`, `#/kanji/構`) its links
+  stay pages, and Add many words is always a page.
+- **The Dictionary screen** (`#/dict`; the search icon and other
+  dictionary links open it in the sheet above; the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
   also the list Add to list starts on; otherwise it's the last list you
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
@@ -217,8 +228,8 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   glosses to start with). An added word waits for a page, since you looked
   it up because you didn't know it. A word usually written in kana is added
   in kana unless you untick that. A word's editor links to its entry, and
-  a memory hook's parts link to theirs (not in Review, which a tap would
-  leave, nor while the hook has unsaved text). The search icon starts a
+  a memory hook's parts link to theirs (not while the hook has unsaved
+  text). The search icon starts a
   fresh search; remembered results show at once on Back and are fetched
   again, so "yours" badges stay right. Check is on the Words tab, and on Today
   while no words wait for a page.
@@ -304,8 +315,8 @@ word is written with, so nothing has to be kept in sync.
 - **Ways in.** A dictionary entry's head links each kanji, and "Kanji in
   this word" lists them with their first meanings and readings
   (`KanjiStrip`). The same strip is in a word's editor and the memory hook
-  panel (on a page, or after a review miss). On a review answer it shows
-  without links, since a tap would leave the review. A search with kanji in
+  panel (on a page, or after a review miss). On a review answer its kanji open in
+  the dictionary sheet, so the review waits underneath. A search with kanji in
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
   the kanji. With no kanji, `#kanji` finds kanji by reading (Mikita, 3 Dec):
   kou #kanji, こう #kanji or コウ #kanji lists the kanji read こう (an on

@@ -11,8 +11,8 @@ test.beforeEach(async ({ request }) => {
 
 test('look a word up first, read its entry, then add it to a list', async ({ page, request }, testInfo) => {
   const manga = await listId(request, 'Manga');
-  await page.goto('/#/');
-  await page.getByRole('link', { name: 'Dictionary', exact: true }).click();
+  // The dictionary's own page (the search icon opens it in a sheet: dictSheet.spec.ts).
+  await page.goto('/#/dict');
   await expect(page.getByRole('heading', { name: 'Dictionary' })).toBeVisible();
 
   const search = page.getByLabel('Search the dictionary');
@@ -127,6 +127,13 @@ test('a list’s Add a word opens the dictionary for that list, and old links st
   await expect(page.getByRole('combobox', { name: 'To list' })).toHaveValue(String(school));
   await page.getByRole('button', { name: 'Add to School' }).click();
   await expect(page.getByText('Added 犬 to School.')).toBeVisible();
+  // It opened in the sheet over the list: its link back to the list closes it, and the list shows the word.
+  const sheet = page.getByRole('dialog', { name: 'Dictionary' });
+  await sheet.getByRole('link', { name: /^‹ Results for/ }).click();
+  await sheet.getByRole('link', { name: '‹ School' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#/lists/${school}$`));
+  await expect(page.getByText('犬').first()).toBeVisible();
 
   // Old Add a word links open the dictionary, with the list kept.
   await page.goto(`/#/add/${school}`);

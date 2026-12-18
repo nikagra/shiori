@@ -71,13 +71,14 @@ order (Mikita chose safety and tidying first):
    and test practice. Still to do with pairs or later: kanji vocabulary in
    one place (the test's course-list fallback stays, Mikita 17 Dec) and a
    batch leading to a page of its lesson's words.
-4. **The dictionary from anywhere** (Mikita, 3 Dec): a sheet over the
-   current screen (a side panel on the laptop), so looking a word up doesn't
-   end a review or a drill. Open: whether "Add to list" works from the sheet
-   in the middle of a review (probably yes, as it doesn't touch the
-   session), and whether links inside it (a word in its list) are off
-   there, as the kanji strip's are in review. Dictionary links from the
-   page grid and review cards come with it.
+4. ~~**The dictionary from anywhere**~~ Done (18 Dec): the search icon,
+   and any link to the dictionary or a kanji's page, open a sheet over the
+   current screen (a side panel on the laptop); a review waits underneath
+   on the same card, and its keys rest while the sheet is open. Add to list
+   works in it; a link out of it (a word in its list) closes it and goes
+   there. Review cards' kanji and a hook's parts are links again. Later:
+   dictionary links from the page grid, and the phone's Back closing the
+   sheet (now it leaves the screen underneath).
 5. **Verb pairs (jidoushi/tadoushi)** (Mikita, 28 Oct and 17 Dec): a pair is
    learned as one item, always in the order 自 → 他; pairs proposed from the
    dictionary's vi/vt tags and grouped by ending pattern; pair pages and one

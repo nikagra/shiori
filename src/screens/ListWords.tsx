@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useOnSheetClosed } from '../components/DictSheet';
 import { bind, toKana, unbind } from 'wanakana';
 import { api, writtenForm, type ListSummary, type ListWord } from '../api';
 import { BackLink, DangerButton, Notice, plural, shortDate } from '../components/ui';
@@ -42,6 +43,13 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
       (e: Error) => setError(e.message),
     );
   }, [id]);
+  // A word added from the dictionary sheet shows once it closes.
+  useOnSheetClosed(() => {
+    Promise.all([api.lists(), api.listWords(id)]).then(([l, w]) => {
+      setLists(l);
+      setWords(w);
+    }, (e: Error) => setError(e.message));
+  });
   useEffect(() => setLimit(SHOW_AT_ONCE), [filter.text, filter.states, leechesOnly]);
 
   if (!words || !lists) return error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>;

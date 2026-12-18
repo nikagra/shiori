@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { DictSheet, isDictRoute, opensInSheet, SHEET_CLOSED, type Place } from './components/DictSheet';
 import { Home } from './screens/Home';
 import { Import } from './screens/Import';
 import { AddMany } from './screens/AddMany';
@@ -75,6 +76,58 @@ const SettingsIcon = () => (
   </svg>
 );
 
+/**
+ * The dictionary's screens, on their page or in the sheet: the search
+ * (#/dict?q=…&list=…), an entry (#/dict/1358280) and a kanji's page
+ * (#/kanji/構; #/kanji alone is the search for kanji). `key` starts a screen afresh.
+ */
+function dictScreen(section: string, id: string | undefined, params: URLSearchParams, key: number, list = listParam(params)) {
+  const q = params.get('q') ?? '';
+  if (section === 'kanji') return id ? <KanjiPage key={`${key}/${id}`} literal={id} /> : <Dictionary key={key} q="#kanji" list={null} />;
+  return id ? <DictEntryPage key={`${key}/${id}`} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={key} q={q} list={list} />;
+}
+
+/**
+ * The dictionary sheet: its trail of places, the last one shown, or null
+ * when it's closed. Any change of address (a link out of it, Back) closes it.
+ */
+function useDictSheet(onPage: boolean) {
+  const [trail, setTrail] = useState<string[] | null>(null);
+  const open = trail !== null;
+  const close = useCallback(() => setTrail(null), []);
+  useEffect(() => {
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, [close]);
+  // Once it closes, the screen underneath loads again what the sheet may have changed (a word added to its list).
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) window.dispatchEvent(new Event(SHEET_CLOSED));
+    wasOpen.current = open;
+  }, [open]);
+  /** A click on a dictionary link: into the sheet, unless the dictionary is the page you're on. */
+  const onClickCapture = (e: MouseEvent<HTMLElement>) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const href = (e.target as HTMLElement).closest('a')?.getAttribute('href');
+    if (!href) return;
+    if (!opensInSheet(href) || (onPage && !open)) {
+      // A link out of the sheet to the screen already underneath changes no address: close the sheet instead.
+      if (open && href === (window.location.hash || '#/')) {
+        e.preventDefault();
+        close();
+      }
+      return;
+    }
+    e.preventDefault();
+    setTrail((t) => [...(t ?? []), href]);
+  };
+  const place: Place = {
+    replace: (hash) => setTrail((t) => (t ? [...t.slice(0, -1), hash] : t)),
+    back: () => setTrail((t) => (t && t.length > 1 ? t.slice(0, -1) : null)),
+  };
+  return { trail, open, close, onClickCapture, place };
+}
+
 export function App() {
   const { parts, params, visit } = useHashRoute();
   // Old #/import links open Settings › Import; old #/add links open the dictionary.
@@ -136,16 +189,13 @@ export function App() {
         <Lists />
       );
       break;
-    case 'dict': {
-      const q = params.get('q') ?? '';
-      screen =
-        id === 'many' ? (
-          <AddMany key={visit} list={list} lessonId={idParam(params.get('lesson'))} />
-        ) : id ? <DictEntryPage key={id} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={visit} q={q} list={list} />;
-      break;
-    }
+    case 'dict':
     case 'kanji':
-      screen = id ? <KanjiPage key={id} literal={id} /> : <Dictionary key={visit} q="#kanji" list={null} />;
+      screen = isDictRoute([section, id ?? '']) ? (
+        dictScreen(section, id, params, visit, list)
+      ) : (
+        <AddMany key={visit} list={list} lessonId={idParam(params.get('lesson'))} />
+      );
       break;
     case 'check':
       screen = <Triage />;
@@ -159,9 +209,12 @@ export function App() {
 
   // A kanji's page is the Kanji tab's; #/kanji alone is the dictionary's kanji search.
   const top = section === 'kanji' && !id ? 'dict' : (section ?? '');
+  const sheet = useDictSheet(isDictRoute([section ?? '', id ?? '']));
+  const at = sheet.trail?.[sheet.trail.length - 1];
+  const where = at ? readHash(at) : null;
   return (
-    <div className="app">
-      <header className="topbar">
+    <div className="app" onClickCapture={sheet.onClickCapture}>
+      <header className="topbar" inert={sheet.open}>
         <a href="#/" className="brand">
           <span lang="ja" className="brand__mark">
             栞
@@ -177,8 +230,11 @@ export function App() {
           </a>
         </nav>
       </header>
-      <main className="main">{screen}</main>
-      <nav className="tabbar" aria-label="Main">
+      {/* Under the sheet, the screen takes no focus or keys (Tab can't reach a grade button). */}
+      <main className="main" inert={sheet.open}>
+        {screen}
+      </main>
+      <nav className="tabbar" aria-label="Main" inert={sheet.open}>
         {TABS.map((t) => {
           const here = (t.sections as readonly string[]).includes(top);
           return (
@@ -188,6 +244,11 @@ export function App() {
           );
         })}
       </nav>
+      {where && (
+        <DictSheet place={sheet.place} at={at!} onClose={sheet.close}>
+          {dictScreen(where.parts[0], where.parts[1], where.params, sheet.trail!.length)}
+        </DictSheet>
+      )}
     </div>
   );
 }
