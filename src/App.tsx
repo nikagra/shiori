@@ -21,7 +21,7 @@ import { KanjiBatch } from './screens/KanjiBatch';
 import { KanjiReview } from './screens/KanjiReview';
 import { stopSpeaking } from './speech';
 
-// Hash routes: #/, #/review, #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
+// Hash routes: #/ (Today), #/review (#/review?then=kanji goes on to kanji after), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
@@ -47,14 +47,33 @@ function useHashRoute() {
   return route;
 }
 
-const NAV = [
-  { href: '#/', label: 'Home', match: '' },
-  { href: '#/review', label: 'Review', match: 'review' },
-  { href: '#/pages', label: 'Pages', match: 'pages' },
-  { href: '#/lists', label: 'Lists', match: 'lists' },
-  { href: '#/dict', label: 'Dictionary', match: 'dict' },
-  { href: '#/settings', label: 'Settings', match: 'settings' },
-];
+/**
+ * The bottom bar: one tab per kind of practice, each with its learning and
+ * practice (Mikita, 17 Dec 2026: words and kanji side by side, verb pairs to
+ * come; the daily review of all of them on Today). Lists sit under Words; the
+ * dictionary and settings are in the top bar. `sections` are the screens each
+ * tab holds, so it shows as the one you are in.
+ */
+const TABS = [
+  { href: '#/', label: 'Today', sections: ['', 'review', 'kanji-review', 'check'] },
+  { href: '#/words', label: 'Words', sections: ['words', 'pages', 'practise', 'lists'] },
+  { href: '#/kanji-courses', label: 'Kanji', sections: ['kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji'] },
+] as const;
+
+const SearchIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+  </svg>
+);
+
+/** A cog with six square teeth, so it doesn't read as a sun (Mikita, 18 Dec). */
+const SettingsIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+    <path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
 
 export function App() {
   const { parts, params, visit } = useHashRoute();
@@ -65,7 +84,10 @@ export function App() {
   let screen;
   switch (section) {
     case 'review':
-      screen = <Review />;
+      screen = <Review key={visit} thenKanji={params.get('then') === 'kanji'} />;
+      break;
+    case 'words':
+      screen = <Pages />;
       break;
     case 'pages':
       screen =
@@ -135,6 +157,7 @@ export function App() {
       screen = <Home />;
   }
 
+  const top = section ?? '';
   return (
     <div className="app">
       <header className="topbar">
@@ -144,14 +167,25 @@ export function App() {
           </span>
           Shiori
         </a>
+        <nav className="topbar__tools" aria-label="Tools">
+          <a href="#/dict" className="icon-button" aria-current={top === 'dict' ? 'page' : undefined} aria-label="Dictionary" title="Dictionary">
+            <SearchIcon />
+          </a>
+          <a href="#/settings" className="icon-button" aria-current={top === 'settings' ? 'page' : undefined} aria-label="Settings" title="Settings">
+            <SettingsIcon />
+          </a>
+        </nav>
       </header>
       <main className="main">{screen}</main>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map((n) => (
-          <a key={n.href} href={n.href} className={`tabbar__item${(section === 'practise' || section === 'kanji-test' || section === 'kanji-courses' || section === 'kanji-lessons' ? 'pages' : section === 'kanji' ? 'dict' : (section ?? '')) === n.match ? ' tabbar__item--active' : ''}`}>
-            {n.label}
-          </a>
-        ))}
+        {TABS.map((t) => {
+          const here = (t.sections as readonly string[]).includes(top);
+          return (
+            <a key={t.href} href={t.href} className={`tabbar__item${here ? ' tabbar__item--active' : ''}`} aria-current={here ? 'page' : undefined}>
+              {t.label}
+            </a>
+          );
+        })}
       </nav>
     </div>
   );

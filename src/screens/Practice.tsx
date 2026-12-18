@@ -3,8 +3,7 @@ import { api, type MissedWord, type PageDetail, type PageSummary } from '../api'
 import { inReview } from '../../shared/study';
 import { LeechLinks } from '../components/Leeches';
 import { ReviewFirst } from '../components/ReviewFirst';
-import { KanjiTestCard } from '../components/KanjiTestCard';
-import { Notice, plural } from '../components/ui';
+import { BackLink, Notice, plural } from '../components/ui';
 import { navigate } from '../nav';
 import { startDrill, type DrillState } from '../../shared/pageSession';
 import { Drill } from './PageView';
@@ -51,12 +50,12 @@ function PracticePicker() {
 
   return (
     <div className="stack">
+      <BackLink href="#/words">Words</BackLink>
       <h1>Practise</h1>
       <p className="muted">
         Pick learned pages to go through again, shuffled, both directions mixed. It isn't counted: review and its schedule stay as they are.
       </p>
       <ReviewFirst />
-      <KanjiTestCard />
       {missed > 0 && (
         <section className="card stack stack--tight" aria-label="Today's misses">
           <p data-testid="missed-today">
@@ -70,7 +69,7 @@ function PracticePicker() {
       )}
       {pages.length === 0 ? (
         <Notice>
-          No learned pages yet. Finish both steps of a page in <a href="#/pages">Pages</a> first.
+          No learned pages yet. Finish both steps of a page in <a href="#/words">Words</a> first.
         </Notice>
       ) : (
         <>

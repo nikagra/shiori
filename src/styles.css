@@ -85,9 +85,35 @@ p {
 }
 
 .topbar {
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
   border-bottom: 1px solid var(--line);
   background: var(--paper);
+}
+
+/* The dictionary and settings, at the top right of every screen. */
+.topbar__tools {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.icon-button[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .brand {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, studyDay, type ListChanges, type ListSummary } from '../api';
-import { DangerButton, Notice, plural, shortDate } from '../components/ui';
+import { BackLink, DangerButton, Notice, plural, shortDate } from '../components/ui';
 import { useSettings } from '../settings';
 import { FOCUS_BOOST, MAX_NAME, MAX_PAGES_PER_WEEK, TYPING_CARDS_PER_DAY, WEIGHTS } from '../../shared/lists';
 
@@ -64,6 +64,7 @@ export function Lists() {
 
   return (
     <div className="stack">
+      <BackLink href="#/words">Words</BackLink>
       <h1>Lists</h1>
       <p className="muted">
         Each list keeps its own pace. A page always comes from one list. New pages are shared by weight, and so are

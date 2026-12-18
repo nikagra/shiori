@@ -6,7 +6,8 @@ import { KanjiStrip } from '../components/KanjiStrip';
 import { LeechLinks } from '../components/Leeches';
 import { AGAIN, HARD } from '../components/Grades';
 import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
-import { Hook, JapaneseWord, KanaInput, Meaning, Notice, SpeakButton, TypeItOnce } from '../components/ui';
+import { Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, SpeakButton, TypeItOnce } from '../components/ui';
+import { useKanjiReviewCount } from '../components/KanjiReviewLink';
 import { checkReading } from '../../shared/kana';
 import { retryAt } from '../../shared/pageSession';
 import { useSettings } from '../settings';
@@ -20,7 +21,8 @@ import { speak } from '../speech';
 type SessionItem = QueueItem & { retry?: number };
 
 
-export function Review() {
+/** thenKanji: part of Today's daily review (#/review?then=kanji), so the kanji due come next. */
+export function Review({ thenKanji = false }: { thenKanji?: boolean }) {
   const session = useReviewSession<SessionItem>(api.reviewQueue);
   const { items, item, index, length, position, total, left, graded, error, setError, showIntervals, load, next } = session;
   /** Words that became leeches this session: they've left review. */
@@ -54,9 +56,11 @@ export function Review() {
           <button className="button button--primary" onClick={load}>
             Continue with the next {Math.min(50, left)}
           </button>
+        ) : thenKanji ? (
+          <KanjiNext />
         ) : (
-          <a className="button" href="#/pages">
-            Go to pages
+          <a className="button" href="#/">
+            Back to Today
           </a>
         )}
         {/* Only once review is done: practice belongs after it. */}
@@ -93,6 +97,20 @@ export function Review() {
         }}
       />
     </div>
+  );
+}
+
+/** After the words of the daily review: on to the kanji due, if any. */
+function KanjiNext() {
+  const kanji = useKanjiReviewCount();
+  return kanji && kanji.due > 0 ? (
+    <a className="button button--primary" href="#/kanji-review" data-testid="review-then-kanji">
+      Continue with {plural(kanji.due, 'kanji', 'kanji')}
+    </a>
+  ) : (
+    <a className="button" href="#/">
+      Back to Today
+    </a>
   );
 }
 

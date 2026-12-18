@@ -1,5 +1,5 @@
 import { isKanjiCharacter } from '../shared/furigana';
-import { lessonFor, lessonsUsing, MAX_COURSE_TEXT, MAX_LESSON_KANJI, MAX_LINKS, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
+import { lessonFor, lessonsUsing, nextBatch, MAX_COURSE_TEXT, MAX_LESSON_KANJI, MAX_LINKS, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
 import { AppError, cleanText, getListRow, inList, isUniqueViolation, iso, toWord, type KanjiWord, type Word, type WordRow } from './db';
 
 // Kanji courses and their lessons (shared/kanjiCourse.ts; migration
@@ -42,11 +42,11 @@ export async function listCourses(db: D1Database): Promise<CourseSummary[]> {
     ),
     db.prepare('SELECT lesson_id, COUNT(*) AS n FROM kanji_lesson_words GROUP BY lesson_id'),
   ]);
-  const kanjiOf = new Map<number, string>();
-  const introducedOf = new Map<number, number>();
+  const kanjiOf = new Map<number, { literal: string; introduced: boolean }[]>();
   for (const r of kanji.results as { lesson_id: number; literal: string; introduced: number }[]) {
-    kanjiOf.set(r.lesson_id, (kanjiOf.get(r.lesson_id) ?? '') + r.literal);
-    introducedOf.set(r.lesson_id, (introducedOf.get(r.lesson_id) ?? 0) + r.introduced);
+    const all = kanjiOf.get(r.lesson_id) ?? [];
+    all.push({ literal: r.literal, introduced: Boolean(r.introduced) });
+    kanjiOf.set(r.lesson_id, all);
   }
   const wordsOf = new Map((words.results as { lesson_id: number; n: number }[]).map((r) => [r.lesson_id, r.n]));
   const lessonRows = lessons.results as { id: number; course_id: number; label: string; title: string; group_label: string | null }[];
@@ -58,15 +58,19 @@ export async function listCourses(db: D1Database): Promise<CourseSummary[]> {
     lessons: lessonRows
       .filter((l) => l.course_id === c.id)
       .map(
-        (l): LessonSummary => ({
-          id: l.id,
-          label: l.label,
-          title: l.title,
-          group: l.group_label,
-          kanji: kanjiOf.get(l.id) ?? '',
-          words: wordsOf.get(l.id) ?? 0,
-          introduced: introducedOf.get(l.id) ?? 0,
-        }),
+        (l): LessonSummary => {
+          const kanji = kanjiOf.get(l.id) ?? [];
+          return {
+            id: l.id,
+            label: l.label,
+            title: l.title,
+            group: l.group_label,
+            kanji: kanji.map((k) => k.literal).join(''),
+            words: wordsOf.get(l.id) ?? 0,
+            introduced: kanji.filter((k) => k.introduced).length,
+            nextBatch: nextBatch(kanji),
+          };
+        },
       ),
   }));
 }
@@ -275,6 +279,7 @@ export async function getLesson(db: D1Database, id: number): Promise<LessonDetai
     words: wordList.length,
     introduced: kanjiRows.filter((r) => r.introduced).length,
     introducedKanji: kanjiRows.filter((r) => r.introduced).map((r) => r.literal).join(''),
+    nextBatch: nextBatch(kanjiRows.map((r) => ({ introduced: Boolean(r.introduced) }))),
     courseId: lesson.course_id,
     courseName: lesson.course_name,
     listId: c.list_id,

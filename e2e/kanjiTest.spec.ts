@@ -54,7 +54,8 @@ async function pickKinds(page: Page, kinds: string[]) {
 
 test('the lessons, kanji for later, and reading practice that names the detail you missed', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
-  await page.goto('/#/practise');
+  // Test practice is on the Kanji tab.
+  await page.goto('/#/kanji-courses');
   await page.getByTestId('kanji-test-card').getByRole('link', { name: 'Practise kanji' }).click();
   await expect(page).toHaveURL(/#\/kanji-test$/);
   await expect(page.getByTestId('kanji-lesson')).toHaveCount(20);

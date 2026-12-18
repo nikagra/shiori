@@ -425,8 +425,8 @@ scheduler as words (`review`, young cards capped the same way).
   own with the grade buttons word review uses (`GradeButtons`,
   `AgainButton`). Sides missed come back later in the session as practice,
   not graded, as in word review. Logged in `kanji_review_log`.
-- **Ways in**: Home shows a tile with the kanji due beside word review's,
-  and Kanji courses a "Review N kanji" button, once a kanji is
+- **Ways in**: Today's daily review counts the kanji due and goes on to
+  them after the words; "Only kanji" starts them alone, once a kanji is
   introduced (`/api/kanji-review/count`). The kanji's page has an In review
   card: when each side comes back, and each reading ticked when it's asked,
   with why (your words, on or off by hand).
@@ -498,7 +498,7 @@ FSRS (kanji cards come after the test).
   lessons; a new or edited test covers the lessons picked. Coming in, the
   lessons are the test asked for (`?test=`) or the nearest; with no test,
   every lesson, as before.
-- **Ways in**: a Kanji test card on Practise, and on Home while a test is
+- **Ways in**: a Kanji test card on the Kanji tab, and on Today while a test is
   coming up, named and counting down to the nearest ("Test in 13 days");
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
@@ -872,10 +872,18 @@ can join later without a third copy.
   review (Review) and kanji review (KanjiReview) use them all; the page
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
-- **Home** shows word review and kanji review as two tiles of the same
-  shape, side by side; a page's state is a row of three smaller tiles below.
+- **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
+  practice): the bottom bar is Today · Words · Kanji (Pairs to come), each
+  tab the home of its kind: Words has pages, practice and lists; Kanji
+  (`#/kanji-courses`) each course with its next batch (the first batch, in
+  course order, with a kanji not introduced: `nextInCourse`), and test
+  practice. The dictionary and Settings are icons at the top right.
+- **Today** (`#/`) is the day: one daily review of every kind (words first,
+  then on to the kanji: `#/review?then=kanji`), with Only words / Only
+  kanji; Learn new, a row per kind with the next thing to learn; then the
+  test coming up, leeches and a stopped backup.
 - **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
-  page: "‹ Pages"; a kanji's page: "‹ Back", a step back in history).
+  page: "‹ Words"; a kanji's page: "‹ Back", a step back in history).
 - **Deletes** are a `DangerButton` (quiet red text, never full width, never
   a grade's red border) in a `DangerZone` below a line at the end of the
   screen: a page, a kanji lesson, a course. Deletes of a thing inside a
@@ -888,7 +896,7 @@ can join later without a third copy.
 
 | Part | Where | Notes |
 |---|---|---|
-| UI | `src/` (React 19, Vite) | Screens: Home, Triage (Check), Pages, PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
+| UI | `src/` (React 19, Vite) | Screens: Home (Today), Triage (Check), Pages (the Words tab), PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiCourses (the Kanji tab), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
 | Shared logic | `shared/` | Pure TypeScript used by both UI and worker; unit tested |
 | API | `worker/index.ts` (Hono on Cloudflare Workers) | Under `/api/*`; the rest is the single-page app. Also the nightly cron (`scheduled`) |
 | Data access | `worker/db.ts` | Multi-row changes run as one D1 batch, so a failed or repeated request can't leave half-done state |

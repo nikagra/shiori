@@ -43,8 +43,8 @@ export function KanjiReview() {
         ) : (
           <p className="muted small">Kanji start review the day after their batch is introduced, or after “I know these” on a lesson.</p>
         )}
-        <a className="button" href="#/kanji-courses">
-          Kanji courses
+        <a className="button" href="#/">
+          Back to Today
         </a>
       </div>
     );

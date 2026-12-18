@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoHorizontalScroll, resetDb, seedWords, shot, typeItOnce, type PageWord } from './helpers';
+import { expectNoHorizontalScroll, resetDb, seedWords, shot, tab, typeItOnce, type PageWord } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
@@ -109,9 +109,9 @@ test('learn a page: study, in order, shuffled, then it graduates', async ({ page
   expect(learned.words.filter((w: PageWord & { misses: { step2: { en_jp: number } } }) => w.misses.step2.en_jp === 1)).toHaveLength(1);
 
   // First reviews come tomorrow, not today.
-  await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByTestId('tile-review')).toContainText('0');
-  await expect(page.getByTestId('tile-inbox')).toContainText('2');
+  await tab(page, 'Today').click();
+  await expect(page.getByTestId('due-words')).toHaveText('0 words');
+  await expect(page.getByTestId('learn-words')).toContainText('2 waiting');
 });
 
 test('stopping a drill keeps the page at its step, and Start carries on', async ({ page }) => {
@@ -145,6 +145,6 @@ test('stopping a drill keeps the page at its step, and Start carries on', async 
   await first.getByRole('button', { name: 'Take it off without a replacement' }).click();
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('button', { name: 'Start step 1' })).toBeVisible();
-  await page.getByRole('link', { name: '‹ Pages' }).click();
+  await page.getByRole('link', { name: '‹ Words' }).click();
   await expect(page.getByText('Step 1 of 2')).toBeVisible();
 });

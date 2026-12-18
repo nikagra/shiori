@@ -5,7 +5,7 @@ import { navigate } from '../nav';
 import { useSettings } from '../settings';
 import { newWordsReached } from '../../shared/study';
 
-const STAGE_LABEL = { ordered: 'Step 1 of 2', shuffled: 'Step 2 of 2', graduated: 'Learned' } as const;
+export const STAGE_LABEL = { ordered: 'Step 1 of 2', shuffled: 'Step 2 of 2', graduated: 'Learned' } as const;
 /** Above this many reviews, a new page would pile on more than a short session can hold. */
 const BUSY_REVIEWS = 60;
 
@@ -69,14 +69,23 @@ export function Pages() {
 
   return (
     <div className="stack">
-      <h1>Pages</h1>
+      <h1>Words</h1>
+
+      {inProgress.length > 0 && (
+        <section className="stack stack--tight" aria-label="In progress">
+          <h2>In progress</h2>
+          {inProgress.map((p) => (
+            <PageLink key={p.id} page={p} />
+          ))}
+        </section>
+      )}
 
       <section className="card stack">
         <h2>New page</h2>
         {stats.inbox === 0 ? (
           <>
             <p className="muted">
-              No words waiting. {stats.toCheck > 0 ? <a href="#/check">Check imported words</a> : <a href="#/settings/import">Import words</a>} first.
+              No words waiting. {stats.toCheck > 0 ? <a href="#/check">Check imported words</a> : <a href="#/dict">Add words</a>} first.
             </p>
             {stats.toCheck > 0 &&
               (asking ? (
@@ -125,34 +134,60 @@ export function Pages() {
                 </a>
               </>
             )}
-            <a href="#/lists" className="link-button">
-              Lists, weights and weekly targets
-            </a>
           </>
         )}
       </section>
 
-      {inProgress.length > 0 && (
-        <section className="stack stack--tight">
-          <h2>In progress</h2>
-          {inProgress.map((p) => (
-            <PageLink key={p.id} page={p} />
-          ))}
-        </section>
-      )}
       {learned.length > 0 && (
-        <section className="stack stack--tight">
-          <div className="row row--between">
-            <h2>Learned</h2>
-            <a href="#/practise" className="link-button">
-              Practise
-            </a>
+        <details className="more" data-testid="learned-pages">
+          <summary>Learned pages ({learned.length})</summary>
+          <div className="stack stack--tight">
+            {learned.map((p) => (
+              <PageLink key={p.id} page={p} />
+            ))}
           </div>
-          {learned.map((p) => (
-            <PageLink key={p.id} page={p} />
-          ))}
-        </section>
+        </details>
       )}
+
+      <section className="card stack stack--tight" aria-label="Practise">
+        <h2>Practise</h2>
+        <p className="muted small">Learned pages again, shuffled. It doesn’t change your reviews.</p>
+        <a href="#/practise" className="button">
+          Practise learned pages
+        </a>
+      </section>
+
+      <section className="stack stack--tight" aria-label="Lists">
+        <div className="row row--between">
+          <h2>Lists</h2>
+          <a href="#/dict" className="link-button">
+            Add words
+          </a>
+        </div>
+        {lists
+          .filter((l) => !l.archived)
+          .map((l) => (
+            <a key={l.id} href={`#/lists/${l.id}`} className="list-item" data-testid="words-list">
+              <span>
+                <strong>{l.name}</strong>
+                {l.counts.inbox > 0 && <span className="muted"> · {l.counts.inbox} waiting</span>}
+                {l.paused && <span className="muted"> · paused</span>}
+              </span>
+              <span aria-hidden="true">›</span>
+            </a>
+          ))}
+        {stats.toCheck > 0 && (
+          <a href="#/check" className="list-item" data-testid="words-to-check">
+            <span>
+              <strong>{stats.toCheck}</strong> imported, to check
+            </span>
+            <span aria-hidden="true">›</span>
+          </a>
+        )}
+        <a href="#/lists" className="link-button">
+          All lists, weights and weekly targets
+        </a>
+      </section>
     </div>
   );
 }

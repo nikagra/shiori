@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ListSummary } from '../api';
 import { firstTimes, KanjiGo, newGo, type Go } from '../components/KanjiGo';
 import { KanjiTestPlans } from '../components/KanjiTestPlans';
-import { Notice, plural } from '../components/ui';
+import { BackLink, Notice, plural } from '../components/ui';
 import { useSettings } from '../settings';
 import { GO_SIZES, KIND_LABELS, nearestTest, readiness, orderQuestions, pickGo, QUESTION_KINDS, readinessText, testQuestions, wordsForLessons, type KanjiTestData, type KanjiTestPlan, type QuestionKind } from '../../shared/kanjiTest';
 import { lessonName } from '../../shared/kanjiCourse';
@@ -155,13 +155,11 @@ export function KanjiTest({ testId = null }: { testId?: number | null }) {
 
   return (
     <div className="stack">
+      <BackLink href="#/kanji-courses">Kanji</BackLink>
       <h1>Kanji test</h1>
       <p className="muted">
         A kanji course, lesson by lesson. Practise it the way the test asks: read a word, write it from its reading, pick it among look-alikes, recall a kanji’s
         meaning. Tap a kanji to put it off for later. Nothing here changes your reviews.
-      </p>
-      <p className="small">
-        <a href="#/kanji-courses">Kanji courses</a>: lessons, their kanji and their words.
       </p>
 
       {data.settings.courseId !== null && (

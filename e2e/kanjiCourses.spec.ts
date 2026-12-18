@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { expectNoHorizontalScroll, listId, resetDb, shot } from './helpers';
+import { expectNoHorizontalScroll, listId, resetDb, shot, tab } from './helpers';
 
 // Kanji courses (#/kanji-courses): Sakura N4 comes with its 20 lessons; new
 // courses and lessons are made in the app, kanji attached from the
@@ -20,11 +20,19 @@ async function kanjiVocab(request: APIRequestContext) {
 
 test('a new course and lesson, with kanji attached by typing them or by a reading', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
-  await page.goto('/#/kanji-test');
-  await page.getByRole('link', { name: 'Kanji courses' }).click();
+  // Courses are the Kanji tab, each with the next batch to learn.
+  await page.goto('/#/');
+  await tab(page, 'Kanji').click();
   await expect(page).toHaveURL(/#\/kanji-courses$/);
+  await expect(page.getByRole('heading', { name: 'Kanji', exact: true })).toBeVisible();
   await expect(page.getByTestId('kanji-course')).toHaveCount(1);
-  await expect(page.getByTestId('kanji-course')).toContainText('20 lessons · 200 kanji');
+  await expect(page.getByTestId('kanji-course')).toContainText('0 of 200 kanji introduced');
+  await expect(page.getByTestId('kanji-course')).toContainText('Batch 1 of 3 next');
+  await expect(page.getByTestId('learn-batch')).toHaveAttribute('href', /#\/kanji-lessons\/\d+\/batches\/1$/);
+  await expect(page.getByTestId('kanji-course').getByRole('link', { name: /All 20 lessons/ })).toBeVisible();
+  await expect(tab(page, 'Kanji')).toHaveAttribute('aria-current', 'page');
+
+  await page.getByText('New course').click();
 
   await page.getByLabel('Course name').fill('N3 Somatome');
   await page.getByLabel('Word list of the new course').selectOption({ label: 'Sakura Kanji Vocab' });
@@ -33,7 +41,7 @@ test('a new course and lesson, with kanji attached by typing them or by a readin
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '130-kanji-courses');
 
-  await page.getByTestId('kanji-course').filter({ hasText: 'N3 Somatome' }).click();
+  await page.getByTestId('kanji-course').filter({ hasText: 'N3 Somatome' }).getByRole('link', { name: /All 0 lessons/ }).click();
   await expect(page.getByRole('heading', { name: 'N3 Somatome' })).toBeVisible();
   await page.getByLabel('Number').fill('1-1');
   await page.getByLabel('Group (optional)').fill('Week 1');
@@ -98,7 +106,7 @@ test("a word's kanji lessons, a list linked at once, and a Renshuu list imported
 
   // The rest of the list at once: 夜 goes to L10; 明るい is linked already, ねこ has no kanji.
   await page.goto('/#/kanji-courses');
-  await page.getByTestId('kanji-course').click();
+  await page.getByTestId('kanji-course').getByRole('link', { name: /All \d+ lessons/ }).click();
   // Saved before going on: the link screen reads the course's list.
   const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/kanji-courses\/\d+$/.test(r.url()));
   await page.getByLabel('Word list of the course').selectOption({ label: 'Sakura Kanji Vocab' });
@@ -123,7 +131,7 @@ test("a word's kanji lessons, a list linked at once, and a Renshuu list imported
 
   // A Renshuu list made for L2: its words are added to the course's list and linked; 猫 isn't a course kanji.
   await page.goto('/#/kanji-courses');
-  await page.getByTestId('kanji-course').click();
+  await page.getByTestId('kanji-course').getByRole('link', { name: /All \d+ lessons/ }).click();
   await page.getByTestId('course-lesson').filter({ hasText: 'L2 形容詞' }).click();
   await expect(page.getByTestId('lesson-words').getByRole('listitem')).toHaveCount(1);
   await page.getByRole('link', { name: 'Import a Renshuu list into it' }).click();
@@ -151,7 +159,7 @@ test('after a link the rest start unchecked, so a second tap links nothing', asy
   expect((await request.post('/api/import', { data: { text, list: 'Two' } })).ok()).toBeTruthy();
   const two = await listId(request, 'Two');
   await page.goto('/#/kanji-courses');
-  await page.getByTestId('kanji-course').click();
+  await page.getByTestId('kanji-course').getByRole('link', { name: /All \d+ lessons/ }).click();
   await expect(page).toHaveURL(/kanji-courses\/\d+/);
   const course = page.url().match(/kanji-courses\/(\d+)/)![1];
   await page.goto(`/#/kanji-courses/${course}/link?list=${two}`);
@@ -174,7 +182,7 @@ test('after a link the rest start unchecked, so a second tap links nothing', asy
 test('a batch: each kanji introduced, then a check; done, the batch is introduced', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
   await page.goto('/#/kanji-courses');
-  await page.getByTestId('kanji-course').click();
+  await page.getByTestId('kanji-course').getByRole('link', { name: /All \d+ lessons/ }).click();
   await page.getByLabel('Word list of the course').selectOption({ label: 'Sakura Kanji Vocab' });
   await page.getByTestId('course-lesson').filter({ hasText: 'L10 時' }).click();
   await expect(page.getByTestId('lesson-introduced')).toHaveText('0 of 10 kanji introduced');

@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { plural } from './ui';
 
-// The way into kanji review (#/kanji-review), with how many kanji are due
-// today: on the kanji courses screen, once a kanji is introduced (Home has a tile).
+// How many kanji are due for review (#/kanji-review): for Today's daily
+// review, and to go on from the words of it to the kanji.
 
 /**
  * How many kanji are due today, or null while loading, when it can't load
@@ -15,14 +14,4 @@ export function useKanjiReviewCount() {
     api.kanjiReviewCount().then(setCount, () => undefined);
   }, []);
   return count && count.introduced > 0 ? count : null;
-}
-
-export function KanjiReviewLink() {
-  const count = useKanjiReviewCount();
-  if (!count) return null;
-  return (
-    <a href="#/kanji-review" className={`button button--wide${count.due > 0 ? ' button--primary' : ''}`} data-testid="kanji-review-link">
-      {count.due > 0 ? `Review ${plural(count.due, 'kanji', 'kanji')}` : 'Kanji review: none due today'}
-    </a>
-  );
 }

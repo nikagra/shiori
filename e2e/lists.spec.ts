@@ -110,12 +110,12 @@ test('a new page comes from one list, and "pick for me" follows the weekly targe
   await expect(page.locator('.page-cell')).toHaveCount(5);
 
   // School met its target and has nothing left: Manga is next. Pick it by hand.
-  await page.getByRole('link', { name: '‹ Pages' }).click();
+  await page.getByRole('link', { name: '‹ Words' }).click();
   await expect(from.locator('option').first()).toHaveText('Pick for me (Manga)');
   await from.selectOption({ label: 'Manga: 12 waiting' });
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.getByRole('heading', { name: 'Page 2 · Manga' })).toBeVisible();
-  await page.getByRole('link', { name: '‹ Pages' }).click();
+  await page.getByRole('link', { name: '‹ Words' }).click();
   await expect(page.locator('.list-item').first()).toContainText('Manga · 10 words');
   await expect(page.locator('.list-item').nth(1)).toContainText('School · 5 words');
 });
