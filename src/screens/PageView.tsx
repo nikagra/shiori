@@ -106,7 +106,7 @@ export function PageView({ id }: { id: number }) {
 
   return (
     <div className="stack">
-      <BackLink href="#/pages">Pages</BackLink>
+      <BackLink href="#/words">Words</BackLink>
       <h1>
         Page {page.number}
         {page.listName && <span className="muted h1__sub"> · {page.listName}</span>}
@@ -197,7 +197,7 @@ export function PageView({ id }: { id: number }) {
             try {
               await api.deletePage(page.id);
               for (const stage of ['ordered', 'shuffled']) saveDrill(page, stage, null);
-              navigate('/pages');
+              navigate('/words');
             } catch (e) {
               setDeleteError((e as Error).message);
             }

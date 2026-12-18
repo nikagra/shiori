@@ -74,3 +74,21 @@ export async function typeItOnce(page: Page, kana: string) {
   await once.getByLabel('Type the word').fill(kana);
   await once.getByRole('button', { name: 'Check' }).click();
 }
+
+/** A tab of the bottom bar: Today, Words or Kanji. */
+export const tab = (page: Page, name: 'Today' | 'Words' | 'Kanji') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+
+/** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana), and 明 (L2) and 夜 (L10) introduced yesterday. */
+export async function introduced(request: APIRequestContext) {
+  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  const text = '明るい/あかるい - bright\n夜/よる - night';
+  expect((await request.post('/api/import', { data: { text, list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
+  for (let i = 0; i < 5; i++) {
+    const r = await (await request.post('/api/dict/look-up')).json();
+    if (r.remaining === 0) break;
+  }
+  const [sakura] = (await (await request.get('/api/kanji-courses')).json()) as { id: number }[];
+  expect((await request.put(`/api/kanji-courses/${sakura.id}`, { data: { listId: await listId(request, 'Sakura Kanji Vocab') } })).ok()).toBeTruthy();
+  expect((await request.put('/api/kanji/introduced', { data: { kanji: ['夜', '明'], introduced: true } })).ok()).toBeTruthy();
+  expect((await request.post('/api/test/kanji-due')).ok()).toBeTruthy();
+}

@@ -1,5 +1,5 @@
-import { expect, test, type APIRequestContext } from '@playwright/test';
-import { expectNoHorizontalScroll, listId, resetDb, shot, studyDay } from './helpers';
+import { expect, test } from '@playwright/test';
+import { expectNoHorizontalScroll, introduced, resetDb, shot, studyDay } from './helpers';
 
 // Kanji review (#/kanji-review): introduced kanji come back along their
 // sides (writing, meaning, on, kun), each graded on its own, the readings
@@ -10,27 +10,13 @@ test.beforeEach(async ({ request }) => {
   await resetDb(request);
 });
 
-/** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana), and 明 (L2) and 夜 (L10) introduced yesterday. */
-async function introduced(request: APIRequestContext) {
-  expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
-  const text = '明るい/あかるい - bright\n夜/よる - night';
-  expect((await request.post('/api/import', { data: { text, list: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
-  for (let i = 0; i < 5; i++) {
-    const r = await (await request.post('/api/dict/look-up')).json();
-    if (r.remaining === 0) break;
-  }
-  const [sakura] = (await (await request.get('/api/kanji-courses')).json()) as { id: number }[];
-  expect((await request.put(`/api/kanji-courses/${sakura.id}`, { data: { listId: await listId(request, 'Sakura Kanji Vocab') } })).ok()).toBeTruthy();
-  expect((await request.put('/api/kanji/introduced', { data: { kanji: ['夜', '明'], introduced: true } })).ok()).toBeTruthy();
-  expect((await request.post('/api/test/kanji-due')).ok()).toBeTruthy();
-}
-
 test('a kanji’s due sides asked together, each graded on its own, a miss practised again; writing another day', async ({ page, request }, testInfo) => {
   await introduced(request);
   await page.goto('/#/');
-  // Home shows kanji review as a tile beside word review, the same shape.
-  await expect(page.getByTestId('tile-kanji-review').locator('.tile__value')).toHaveText('2');
-  await page.getByTestId('tile-kanji-review').click();
+  // Today's daily review counts the kanji; with no words due, it starts with them.
+  await expect(page.getByTestId('due-kanji')).toHaveText('2 kanji');
+  await expect(page.getByTestId('start-review')).toHaveText('Start review: 2');
+  await page.getByTestId('start-review').click();
   await expect(page).toHaveURL(/#\/kanji-review$/);
 
   // 明 first (L2): its first day asks meaning and kun with the kanji shown; writing waits for a day of its own.
@@ -84,9 +70,8 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
   // Graded once each: nothing more today; writing, still new, comes another day.
   await page.goto('/#/');
-  await expect(page.getByTestId('tile-kanji-review').locator('.tile__value')).toHaveText('0');
-  await page.goto('/#/kanji-courses');
-  await expect(page.getByTestId('kanji-review-link')).toHaveText('Kanji review: none due today');
+  await expect(page.getByTestId('due-kanji')).toHaveText('0 kanji');
+  await expect(page.getByTestId('review-none')).toBeVisible();
   for (const k of ['明', '夜']) {
     await page.goto(`/#/kanji/${encodeURIComponent(k)}`);
     await expect(page.getByTestId('kanji-in-review')).toContainText('Writing: new');

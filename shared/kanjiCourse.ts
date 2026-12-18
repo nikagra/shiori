@@ -37,6 +37,8 @@ export interface LessonSummary {
   words: number;
   /** How many of its kanji are introduced (phase 2). */
   introduced: number;
+  /** The first of its batches (1-based) with a kanji not introduced yet, or null when all are. */
+  nextBatch: number | null;
 }
 
 export interface CourseSummary {
@@ -83,6 +85,25 @@ export function batches<T>(kanji: readonly T[]): T[][] {
   if (n % 3 === 2) sizes.push(2);
   let at = 0;
   return sizes.map((size) => kanji.slice(at, (at += size)));
+}
+
+/** The first batch (1-based) with a kanji not introduced yet, or null when every kanji is. */
+export function nextBatch(kanji: readonly { introduced: boolean }[]): number | null {
+  const at = batches(kanji).findIndex((b) => b.some((k) => !k.introduced));
+  return at < 0 ? null : at + 1;
+}
+
+/**
+ * What to learn next in a course (the Kanji tab and Today, Mikita 17 Dec):
+ * the next batch of the first lesson, in course order, that has one.
+ */
+export function nextInCourse(course: Pick<CourseSummary, 'lessons'>): { lesson: LessonSummary; batch: number; kanji: string[] } | null {
+  for (const lesson of course.lessons) {
+    if (lesson.nextBatch === null) continue;
+    const kanji = batches([...lesson.kanji])[lesson.nextBatch - 1] ?? [];
+    return { lesson, batch: lesson.nextBatch, kanji };
+  }
+  return null;
 }
 
 /** Where each kanji of a course is: its lesson. */

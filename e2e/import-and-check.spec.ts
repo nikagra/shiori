@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, FIXTURE, resetDb, shot } from './helpers';
+import { expectNoHorizontalScroll, FIXTURE, resetDb, shot, tab } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
@@ -23,9 +23,10 @@ test('import a Renshuu export, then sort words by recalling them', async ({ page
   await page.getByRole('button', { name: /Import renshuu_custom_sample/ }).click();
   await expect(page.getByTestId('import-result')).toContainText('Added 0 words, skipped 48');
 
-  // Check is on Home's tile (the Dictionary has its place in the tab bar).
-  await page.getByRole('link', { name: 'Home', exact: true }).click();
-  await page.getByTestId('tile-check').click();
+  // Checking is what Today offers to learn next while no words wait for a page.
+  await tab(page, 'Today').click();
+  await expect(page.getByTestId('learn-words')).toContainText('48 imported, to check');
+  await page.getByTestId('learn-words').click();
   await expect(page.getByTestId('triage-remaining')).toHaveText('48 left');
   // Meaning stays hidden until you commit.
   await expect(page.getByRole('button', { name: 'I knew it' })).toHaveCount(0);
@@ -46,13 +47,14 @@ test('import a Renshuu export, then sort words by recalling them', async ({ page
   await page.getByRole('button', { name: /Not worth learning/ }).click();
   await expect(page.getByTestId('triage-remaining')).toHaveText('43 left');
 
-  await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByTestId('tile-check')).toContainText('43');
-  await expect(page.getByTestId('tile-inbox')).toContainText('3');
+  await tab(page, 'Today').click();
+  await expect(page.getByTestId('learn-words')).toContainText('3 waiting');
   // The known word's meaning→Japanese card is new and due today.
-  await expect(page.getByTestId('tile-review')).toContainText('1');
+  await expect(page.getByTestId('due-words')).toHaveText('1 word');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '05-home-after-check');
+  await tab(page, 'Words').click();
+  await expect(page.getByTestId('words-to-check')).toContainText('43 imported, to check');
 });
 
 test('reports lines it cannot read', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { batches, kanjiToAttach, lessonFor, lessonName, lessonsUsing, lessonTitle } from '../shared/kanjiCourse';
+import { batches, kanjiToAttach, lessonFor, lessonName, lessonsUsing, lessonTitle, nextBatch, nextInCourse, type LessonSummary } from '../shared/kanjiCourse';
 import { KANJI_LESSONS, SAKURA_N4_SEED } from '../shared/kanjiLessons';
 import { backupToSql, parseBackup } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
@@ -24,6 +24,29 @@ describe('batches of a lesson', () => {
     expect(sizes(1)).toEqual([1]);
     expect(sizes(0)).toEqual([]);
     expect(batches([...'住所京都府県市区町村'])).toEqual([['住', '所', '京'], ['都', '府', '県'], ['市', '区', '町', '村']]);
+  });
+});
+
+describe('what to learn next', () => {
+  const k = (flags: string) => [...flags].map((f) => ({ introduced: f === 'y' }));
+  it('is the first batch with a kanji not introduced', () => {
+    expect(nextBatch(k('yyyyyyyyyy'))).toBeNull();
+    expect(nextBatch(k(''))).toBeNull();
+    expect(nextBatch(k('nnnnnnn'))).toBe(1);
+    expect(nextBatch(k('yyyyyynnnn'))).toBe(3);
+    // A batch learned out of order is skipped; one with a kanji left is not.
+    expect(nextBatch(k('nnnyyyyyyy'))).toBe(1);
+    expect(nextBatch(k('yyyyynyyyy'))).toBe(2);
+  });
+
+  it('is in the first lesson, in course order, with a batch to learn', () => {
+    const lesson = (id: number, kanji: string, next: number | null): LessonSummary => ({ id, label: String(id), title: '', group: null, kanji, words: 0, introduced: 0, nextBatch: next });
+    expect(nextInCourse({ lessons: [lesson(1, '朝昼夜', null), lesson(2, '春夏秋冬東西南北', 2), lesson(3, '山川', 1)] })).toEqual({
+      lesson: lesson(2, '春夏秋冬東西南北', 2),
+      batch: 2,
+      kanji: ['冬', '東', '西'],
+    });
+    expect(nextInCourse({ lessons: [lesson(1, '朝昼夜', null)] })).toBeNull();
   });
 });
 
@@ -158,6 +181,13 @@ describe('lessons', () => {
     await expect(courses.updateLesson(db, one.id, { kanji: '満駐無', was: '駐無満' }, now)).rejects.toThrow('changed since you opened it');
     await courses.updateLesson(db, one.id, { kanji: '満駐無', was: '満駐' }, now);
     expect((await courses.getLesson(db, one.id)).kanji).toBe('満駐無');
+
+    // Its next batch follows the kanji introduced.
+    const lessonOne = async () => (await courses.listCourses(db)).find((c) => c.id === courseId)!.lessons.find((l) => l.id === one.id)!;
+    expect((await lessonOne()).nextBatch).toBe(1);
+    await repo.setKanjiIntroduced(db, ['満', '駐', '無'], true, now);
+    expect(await lessonOne()).toMatchObject({ introduced: 3, nextBatch: null });
+    expect((await courses.getLesson(db, one.id)).nextBatch).toBeNull();
   });
 
   it('refuse request bodies that are not fields of text', async () => {

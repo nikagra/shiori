@@ -1,28 +1,44 @@
-import { useEffect, useState } from 'react';
-import { api, type Stats } from '../api';
+import { useEffect, useState, type ReactNode } from 'react';
+import { api, type ListSummary, type PageSummary, type Stats } from '../api';
 import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
-import { useKanjiReviewCount } from '../components/KanjiReviewLink';
+import { useKanjiReviewCount } from '../components/kanjiReviewCount';
+import { batchHref, hashFor } from '../nav';
+import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
+import { STAGE_LABEL } from './Pages';
+
+// Today (#/; Mikita, 17 Dec 2026: Home and Review in one): the day's review
+// of every kind of practice behind one button, then what there is to learn
+// next of each kind, then what's coming up. Each kind's own screens are its
+// tab (Words, Kanji).
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
+  /** null while loading; the Words row waits for it, so it doesn't offer a new page while one is under way. */
+  const [pages, setPages] = useState<PageSummary[] | null>(null);
+  const [lists, setLists] = useState<ListSummary[]>([]);
+  const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** When the last nightly copy was saved, if newer runs have failed. Full details are in Settings › Backup. */
   const [backupStale, setBackupStale] = useState<string | null>(null);
-  /** Kanji due today, once a kanji is introduced; a failed load leaves the tile out. */
+  /** Kanji due today, once a kanji is introduced; null leaves kanji out. */
   const kanji = useKanjiReviewCount();
 
   useEffect(() => {
     api.stats().then(setStats, (e: Error) => setError(e.message));
+    // The rows of "Learn new" are ways in: one that can't load is left out.
+    api.pages().then(setPages, () => undefined);
+    api.lists().then(setLists, () => undefined);
+    api.kanjiCourses().then(setCourses, () => undefined);
     lookUpInBackground();
     api.nightlyBackups().then(
       (n) => {
         const savedAt = n.latest?.savedAt;
         if (savedAt && nightlyIsStale(savedAt, new Date())) setBackupStale(new Date(savedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }));
       },
-      // Settings › Backup reports a failed check; Home stays quiet.
+      // Settings › Backup reports a failed check; Today stays quiet.
       () => {},
     );
   }, []);
@@ -35,48 +51,24 @@ export function Home() {
 
   return (
     <div className="stack">
+      <h1>Today</h1>
       {empty && (
         <Notice>
           <p>Welcome. Start by <a href="#/settings/import">importing a Renshuu list</a>.</p>
         </Notice>
       )}
 
-      {/* Reviews first, each kind of practice a tile of the same shape (Mikita, 17 Dec). */}
-      <section className="tiles tiles--two" aria-label="Reviews">
-        <a href="#/review" className={`tile${stats.reviewsDue > 0 ? ' tile--primary' : ''}`} data-testid="tile-review">
-          <span className="tile__value">{stats.reviewsDue}</span>
-          <span className="tile__label">word reviews today</span>
-        </a>
-        {kanji && (
-          <a href="#/kanji-review" className={`tile${kanji.due > 0 ? ' tile--primary' : ''}`} data-testid="tile-kanji-review">
-            <span className="tile__value">{kanji.due}</span>
-            <span className="tile__label">kanji to review today</span>
-          </a>
-        )}
-      </section>
+      <DailyReview words={stats.reviewsDue} kanji={kanji === undefined ? undefined : (kanji?.due ?? null)} />
 
-      <section className="tiles tiles--three" aria-label="Words">
-        <a href="#/pages" className="tile" data-testid="tile-pages">
-          <span className="tile__value">{stats.pagesInProgress}</span>
-          <span className="tile__label">{stats.pagesInProgress === 1 ? 'page in progress' : 'pages in progress'}</span>
-        </a>
-        <a href="#/pages" className="tile" data-testid="tile-inbox">
-          <span className="tile__value">{stats.inbox}</span>
-          <span className="tile__label">waiting for a page</span>
-        </a>
-        <a href="#/check" className="tile" data-testid="tile-check">
-          <span className="tile__value">{stats.toCheck}</span>
-          <span className="tile__label">imported, to check</span>
-        </a>
+      <section className="card stack stack--tight" aria-label="Learn new">
+        <h2>Learn new</h2>
+        <ul className="plain-list stack stack--tight">
+          {pages && <WordsRow stats={stats} pages={pages} lists={lists} />}
+          <KanjiRow courses={courses} />
+        </ul>
       </section>
 
       <KanjiTestCard onlyBeforeTest />
-
-      <a href="#/dict" className="button button--wide">
-        Add a word from the dictionary
-      </a>
-
-      <p className="muted">{plural(stats.learned - leeches, 'word')} in spaced review.</p>
 
       {leeches > 0 && (
         <Notice>
@@ -103,6 +95,113 @@ export function Home() {
           </p>
         </Notice>
       )}
+
+      <p className="muted small">
+        {plural(stats.learned - leeches, 'word')} in spaced review{kanji ? `, ${plural(kanji.introduced, 'kanji', 'kanji')} introduced` : ''}.
+      </p>
     </div>
   );
+}
+
+/**
+ * One button for the day's review: words first, then straight on to kanji
+ * (#/review?then=kanji). Each kind can still be reviewed on its own.
+ */
+function DailyReview({ words, kanji }: { words: number; kanji: number | null | undefined }) {
+  const due = words + (kanji ?? 0);
+  const start = words > 0 ? hashFor('review', { then: kanji ? 'kanji' : null }) : '#/kanji-review';
+  return (
+    <section className="card stack stack--tight" aria-label="Daily review" data-testid="daily-review">
+      <h2>Daily review</h2>
+      {/* Waits for the kanji count, so an early tap doesn't skip the kanji. */}
+      {kanji === undefined ? (
+        <p className="muted small">Loading…</p>
+      ) : (
+        <>
+          <p className="muted small">
+            <span data-testid="due-words">{plural(words, 'word')}</span>
+            {kanji !== null && (
+              <>
+                {' · '}
+                <span data-testid="due-kanji">{plural(kanji, 'kanji', 'kanji')}</span>
+              </>
+            )}
+          </p>
+          {due > 0 ? (
+            <a className="button button--primary button--wide" href={start} data-testid="start-review">
+              Start review: {due}
+            </a>
+          ) : (
+            <p data-testid="review-none">All reviewed. New ones come due tomorrow.</p>
+          )}
+          {words > 0 && kanji !== null && kanji > 0 && (
+            <p className="row small">
+              <a href="#/review">Only words</a>
+              <a href="#/kanji-review">Only kanji</a>
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/** A row of "Learn new": what it is, and the next thing to learn of it. */
+function LearnRow({ kind, href, testId, children }: { kind: string; href: string; testId: string; children: ReactNode }) {
+  return (
+    <li>
+      <a className="list-item" href={href} data-testid={testId}>
+        <span>
+          <strong>{kind}</strong>
+          <br />
+          <span className="muted small">{children}</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </a>
+    </li>
+  );
+}
+
+/** A page under way, or else a new page from the list next in turn, or words to check or add first. */
+function WordsRow({ stats, pages, lists }: { stats: Stats; pages: PageSummary[]; lists: ListSummary[] }) {
+  const page = pages.find((p) => p.stage !== 'graduated');
+  if (page)
+    return (
+      <LearnRow kind="Words" href={`#/pages/${page.id}`} testId="learn-words">
+        Page {page.number}
+        {page.listName && ` · ${page.listName}`} · {STAGE_LABEL[page.stage]}
+      </LearnRow>
+    );
+  const next = lists.find((l) => l.next);
+  if (stats.inbox > 0)
+    return (
+      <LearnRow kind="Words" href="#/words" testId="learn-words">
+        {next ? `New page from ${next.name} · ${next.counts.inbox} waiting` : `New page · ${stats.inbox} waiting`}
+      </LearnRow>
+    );
+  if (stats.toCheck > 0)
+    return (
+      <LearnRow kind="Words" href="#/check" testId="learn-words">
+        {stats.toCheck} imported, to check
+      </LearnRow>
+    );
+  return (
+    <LearnRow kind="Words" href="#/dict" testId="learn-words">
+      No words waiting. Add some from the dictionary
+    </LearnRow>
+  );
+}
+
+/** The next batch of the first course that has one; none once every kanji is introduced. */
+function KanjiRow({ courses }: { courses: CourseSummary[] }) {
+  for (const course of courses) {
+    const next = nextInCourse(course);
+    if (!next) continue;
+    return (
+      <LearnRow kind="Kanji" href={batchHref(next.lesson.id, next.batch)} testId="learn-kanji">
+        {course.name} · {lessonName(next.lesson.label)} batch {next.batch} (<span lang="ja">{next.kanji.join(' ')}</span>)
+      </LearnRow>
+    );
+  }
+  return null;
 }

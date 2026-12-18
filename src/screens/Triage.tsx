@@ -130,8 +130,8 @@ export function Triage() {
             </p>
           )}
         </Notice>
-        <a className="button button--primary" href="#/pages">
-          Go to pages
+        <a className="button button--primary" href="#/words">
+          Go to Words
         </a>
       </div>
     );

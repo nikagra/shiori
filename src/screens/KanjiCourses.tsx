@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonProposals, type ListSummary } from '../api';
 import { BackLink, DangerButton, DangerZone, Notice, plural } from '../components/ui';
-import { KanjiReviewLink } from '../components/KanjiReviewLink';
-import { courseHref, lessonHref } from '../nav';
-import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
+import { KanjiTestCard } from '../components/KanjiTestCard';
+import { batchHref, courseHref, lessonHref } from '../nav';
+import { batches, lessonName, MAX_COURSE_TEXT, nextInCourse, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
 
-// Kanji courses (#/kanji-courses; Mikita, 8 Dec 2026): a class's or a book's
+// Kanji courses (#/kanji-courses, the Kanji tab; Mikita, 8 Dec 2026): a class's or a book's
 // kanji in lessons. Lessons are made here: a lesson's kanji are attached on
 // its page, and words are linked from a list at once (Link words to lessons)
 // or one by one (the Kanji lessons in a word's editor; a word can be in several). The words stay in their own lists.
@@ -50,6 +50,11 @@ function ListSelect({ lists, value, onChange, label }: { lists: ListSummary[]; v
   );
 }
 
+/**
+ * The Kanji tab (#/kanji-courses; Mikita, 17 Dec 2026: courses were hard to
+ * find): each course with its next batch to learn, then test practice, then
+ * a new course.
+ */
 export function KanjiCourses() {
   const { courses, lists, error, run } = useCourses();
   const [name, setName] = useState('');
@@ -57,55 +62,83 @@ export function KanjiCourses() {
 
   return (
     <div className="stack">
-      <BackLink href="#/kanji-test">Kanji test</BackLink>
-      <h1>Kanji courses</h1>
-      <p className="muted">
-        A course is a class's or a book's kanji, in lessons. Its word list holds the words you learn for it; words from other lists can be linked to
-        its lessons too.
-      </p>
-      <KanjiReviewLink />
+      <h1>Kanji</h1>
       {error && <Notice kind="error">{error}</Notice>}
       {!courses ? (
         !error && <p className="muted">Loading…</p>
       ) : (
-        <ul className="plain-list stack stack--tight">
-          {courses.map((c) => (
-            <li key={c.id}>
-              <a className="list-item" href={courseHref(c.id)} data-testid="kanji-course">
-                <span>
-                  <strong>{c.name}</strong>
-                  <br />
-                  <span className="muted small">
-                    {plural(c.lessons.length, 'lesson')} · {plural(kanjiCount(c), 'kanji', 'kanji')}
-                    {c.listName && ` · words in ${c.listName}`}
-                  </span>
-                </span>
-                <span aria-hidden="true">›</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+        courses.map((c) => <CourseCard key={c.id} course={c} />)
       )}
 
-      <form
-        className="card stack stack--tight"
-        aria-label="New course"
-        onSubmit={(e) => {
-          e.preventDefault();
-          run(() => api.createKanjiCourse({ name, listId })).then((ok) => ok && setName(''));
-        }}
-      >
-        <h2>New course</h2>
-        <input aria-label="Course name" placeholder="e.g. N3 Somatome" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_COURSE_TEXT} />
-        <label className="row row--between">
-          <span>Word list</span>
-          <ListSelect lists={lists} value={listId} onChange={setListId} label="Word list of the new course" />
-        </label>
-        <button className="button" disabled={!name.trim()}>
-          Add course
-        </button>
-      </form>
+      <KanjiTestCard />
+
+      <details className="more" open={courses?.length === 0}>
+        <summary>New course</summary>
+        <form
+          className="stack stack--tight"
+          aria-label="New course"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => api.createKanjiCourse({ name, listId })).then((ok) => ok && setName(''));
+          }}
+        >
+          <p className="muted small">
+            A course is a class's or a book's kanji, in lessons. Its word list holds the words you learn for it; words from other lists can be linked to
+            its lessons too.
+          </p>
+          <input aria-label="Course name" placeholder="e.g. N3 Somatome" value={name} onChange={(e) => setName(e.target.value)} maxLength={MAX_COURSE_TEXT} />
+          <label className="row row--between">
+            <span>Word list</span>
+            <ListSelect lists={lists} value={listId} onChange={setListId} label="Word list of the new course" />
+          </label>
+          <button className="button" disabled={!name.trim()}>
+            Add course
+          </button>
+        </form>
+      </details>
     </div>
+  );
+}
+
+/** A course on the Kanji tab: how far you are, and its next batch to learn. */
+function CourseCard({ course }: { course: CourseSummary }) {
+  const total = kanjiCount(course);
+  const introduced = course.lessons.reduce((n, l) => n + l.introduced, 0);
+  const next = nextInCourse(course);
+  return (
+    <section className="card stack stack--tight" aria-label={course.name} data-testid="kanji-course">
+      <div className="row row--between">
+        <h2>{course.name}</h2>
+        <span className="muted small">
+          {introduced} of {plural(total, 'kanji', 'kanji')} introduced
+        </span>
+      </div>
+      {next ? (
+        <>
+          <a className="list-item" href={lessonHref(next.lesson.id)}>
+            <span>
+              <strong>{lessonName(next.lesson.label)}</strong> {next.lesson.title}
+              <br />
+              <span className="muted small">
+                Batch {next.batch} of {batches([...next.lesson.kanji]).length} next ·{' '}
+                <span lang="ja" className="kanji-row">
+                  {next.kanji.join(' ')}
+                </span>
+              </span>
+            </span>
+            <span aria-hidden="true">›</span>
+          </a>
+          <a className="button button--primary button--wide" href={batchHref(next.lesson.id, next.batch)} data-testid="learn-batch">
+            Learn batch {next.batch}
+          </a>
+        </>
+      ) : (
+        <p className="muted small">{total > 0 ? 'Every kanji is introduced.' : 'No kanji yet: open a lesson to attach its kanji.'}</p>
+      )}
+      <a className="link-button" href={courseHref(course.id)}>
+        All {plural(course.lessons.length, 'lesson')}
+      </a>
+    </section>
   );
 }
 
@@ -133,9 +166,7 @@ export function KanjiCourse({ id }: { id: number }) {
     setLesson((l) => ({ label: l.label || next, title: l.title, group: l.group || (last?.group ?? '') }));
   }, [course?.name, course?.lessons.length]);
 
-  const back = (
-    <BackLink href="#/kanji-courses">Kanji courses</BackLink>
-  );
+  const back = <BackLink href="#/kanji-courses">Kanji</BackLink>;
   if (!courses) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
   if (!course) return <div className="stack">{back}<Notice kind="error">This course isn't there any more.</Notice></div>;
 

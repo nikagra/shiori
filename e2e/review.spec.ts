@@ -19,8 +19,8 @@ test('review both directions with honest grading', async ({ page, request }, tes
   await makeDue(request);
   await page.goto('/');
   // 4 words × 2 directions are due, but only one direction per word per day.
-  await expect(page.getByTestId('tile-review')).toContainText('4');
-  await page.getByTestId('tile-review').click();
+  await expect(page.getByTestId('due-words')).toHaveText('4 words');
+  await page.getByTestId('start-review').click();
 
   const graded: string[] = [];
   // Four cards, plus the missed one again today: five in all.
@@ -90,8 +90,9 @@ test('review both directions with honest grading', async ({ page, request }, tes
     graded.push(direction);
   }
   await expect(page.getByTestId('review-done')).toHaveText('Done: 4 reviewed.');
-  await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByTestId('tile-review')).toContainText('0');
+  await page.getByRole('link', { name: 'Back to Today' }).click();
+  await expect(page.getByTestId('due-words')).toHaveText('0 words');
+  await expect(page.getByTestId('review-none')).toBeVisible();
 });
 
 test('peeking at the page caps the grade at Hard', async ({ page, request }, testInfo) => {

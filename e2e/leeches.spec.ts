@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, studyDay, type PageWord } from './helpers';
+import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, tab, studyDay, type PageWord } from './helpers';
 
 // A word that keeps slipping leaves review until you give it a new approach.
 
@@ -34,7 +34,7 @@ test('a leech leaves review, then gets a hook and a fresh page', async ({ page, 
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '90-review-leech');
 
-  await page.getByRole('link', { name: 'Home' }).click();
+  await tab(page, 'Today').click();
   await expect(page.getByTestId('home-leeches')).toContainText('1 word needs a new approach: Manga (1)');
   await page.getByRole('link', { name: 'Manga (1)' }).click();
   await expect(page.getByRole('button', { name: /Leeches only/ })).toHaveAttribute('aria-pressed', 'true');
@@ -57,7 +57,7 @@ test('a leech leaves review, then gets a hook and a fresh page', async ({ page, 
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/^Saved/)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Pages', exact: true }).click();
+  await tab(page, 'Words').click();
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.locator('.page-cell[data-position="0"] .page-cell__word')).toHaveAttribute('data-written', leech.kanji ?? leech.kana);
   // The hook shows with the answer.

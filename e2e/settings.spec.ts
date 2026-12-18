@@ -1,17 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, resetDb, seedWords, shot } from './helpers';
+import { expectNoHorizontalScroll, resetDb, seedWords, shot, tab } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
 });
 
-test('settings live in one place, and Home is only about studying', async ({ page, request }, testInfo) => {
+test('settings live in one place, at the top, and Today is only about studying', async ({ page, request }, testInfo) => {
   await seedWords(request, { unknown: 14 });
   await page.goto('/');
-  await expect(page.getByTestId('tile-review')).toBeVisible();
+  await expect(page.getByTestId('daily-review')).toBeVisible();
   for (const name of ['Audio', 'Furigana', 'Backup']) await expect(page.getByRole('region', { name })).toHaveCount(0);
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   for (const name of ['New words', 'Pages', 'Audio', 'Furigana', 'Words', 'Grading', 'Backup']) await expect(page.getByRole('region', { name, exact: true })).toBeVisible();
   await expectNoHorizontalScroll(page);
@@ -32,7 +32,7 @@ test('settings live in one place, and Home is only about studying', async ({ pag
   await expect(audio.getByLabel(/Listening practice/)).toBeChecked();
   await expect(sizes.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('link', { name: 'Pages', exact: true }).click();
+  await tab(page, 'Words').click();
   await expect(page.getByTestId('page-size')).toHaveText('10 words per page, 12 new words a day (0 today). Change them in Settings.');
   await expect(page.getByRole('group', { name: 'Words per page' })).toHaveCount(0);
   await shot(page, testInfo, '51-pages-size-from-settings');
@@ -53,13 +53,13 @@ test('new words a day: set once for every device, and Pages asks past it', async
   await expect(newWords.getByLabel('New words a day')).toHaveValue('8');
   await shot(page, testInfo, '54-settings-new-words');
 
-  await page.getByRole('link', { name: 'Pages', exact: true }).click();
+  await tab(page, 'Words').click();
   await expect(page.getByTestId('page-size')).toContainText('8 new words a day (0 today)');
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.locator('.page-cell')).toHaveCount(12);
 
   // 12 started today, over the 8: Pages asks before another.
-  await page.getByRole('link', { name: 'Pages', exact: true }).click();
+  await tab(page, 'Words').click();
   await expect(page.getByText("You've started 12 new words today, your daily 8.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start a new page' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Pick the words yourself' })).toHaveCount(0);
@@ -87,8 +87,8 @@ test('import opens from Settings, and old links still work', async ({ page }, te
   await page.getByRole('region', { name: 'Words' }).getByRole('link', { name: 'Import from Renshuu' }).click();
   await expect(page).toHaveURL(/#\/settings\/import$/);
   await expect(page.getByRole('heading', { name: 'Import from Renshuu' })).toBeVisible();
-  const tabs = page.getByRole('navigation', { name: 'Main' });
-  await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveClass(/tabbar__item--active/);
+  const tools = page.getByRole('navigation', { name: 'Tools' });
+  await expect(tools.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '52-settings-import');
   await page.getByRole('link', { name: '‹ Settings' }).click();
@@ -96,10 +96,10 @@ test('import opens from Settings, and old links still work', async ({ page }, te
 
   await page.goto('/#/import');
   await expect(page.getByRole('heading', { name: 'Import from Renshuu' })).toBeVisible();
-  await expect(tabs.getByRole('link', { name: 'Settings' })).toHaveClass(/tabbar__item--active/);
+  await expect(tools.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
 });
 
-test('Home warns when the nightly backup has stopped', async ({ page }, testInfo) => {
+test('Today warns when the nightly backup has stopped', async ({ page }, testInfo) => {
   const savedAt = new Date(Date.now() - 3 * 86_400_000).toISOString();
   await page.route('/api/backup/nightly', (route) => route.fulfill({ json: { latest: { date: savedAt.slice(0, 10), savedAt, size: 1000 }, count: 5 } }));
   await page.goto('/');
@@ -117,6 +117,6 @@ test('Home warns when the nightly backup has stopped', async ({ page }, testInfo
   const nightly = page.waitForResponse('**/api/backup/nightly');
   await page.goto('/');
   await nightly;
-  await expect(page.getByTestId('tile-review')).toBeVisible();
+  await expect(page.getByTestId('daily-review')).toBeVisible();
   await expect(page.getByTestId('home-backup-warning')).toHaveCount(0);
 });

@@ -69,7 +69,7 @@ export function PagePicker({ listId: initial }: { listId: number | null }) {
 
   return (
     <div className="stack picker">
-      <BackLink href="#/pages">Pages</BackLink>
+      <BackLink href="#/words">Words</BackLink>
       <h1>Pick the words</h1>
       {choices.length === 0 ? (
         <p className="muted">

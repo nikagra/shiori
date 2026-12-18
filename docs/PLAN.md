@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-17)
+## Status (2026-12-18)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -22,7 +22,7 @@ here (status notes and finished steps up to 17 Dec 2026), see
   relearning, practice that doesn't count, memory hooks, furigana with peeks,
   audio, a word in several lists, Add many words.
 - **Dictionary**: JMdict with per-kanji furigana and KANJIDIC2 in the
-  `shiori-dict` database, a Dictionary tab with entries, compounds in parts,
+  `shiori-dict` database, a dictionary (the search icon at the top) with entries, compounds in parts,
   inflected forms and kanji pages (by reading too).
 - **Kanji**: courses with lessons built in the app (Sakura N4, 20 lessons),
   words linked to lessons, batches of three to learn, FSRS review on four
@@ -61,11 +61,16 @@ order (Mikita chose safety and tidying first):
    deletes are a quiet danger button, at a screen's end when they delete the
    screen (Delete lesson no longer borrows the Again button); back links are
    all "‹ …" at the top left. See "Screens: shared shapes" in DESIGN.md.
-3. **Navigation and Today.** Bottom bar Today · Words · Kanji · Pairs, with
-   the dictionary and Settings in the top bar. Today merges Home and Review:
-   one daily review across types, Learn new per type, tests coming up.
-   Lists move off the bar; kanji vocabulary lives in one place (the course's
-   list), and a batch can lead to a page of its lesson's words.
+3. ~~**Navigation and Today.**~~ Done (18 Dec, after Mikita's OK on the
+   sketch): bottom bar Today · Words · Kanji (Pairs joins with step 5), the
+   dictionary and Settings as icons in the top bar. Today merges Home and
+   Review: one "Start review" for words then kanji (`#/review?then=kanji`),
+   Only words / Only kanji, Learn new per type (the page under way or the
+   next list; the course's next batch), the test coming up. Words holds
+   pages, practice and lists; Kanji holds each course with its next batch,
+   and test practice. Still to do with pairs or later: kanji vocabulary in
+   one place (the test's course-list fallback stays, Mikita 17 Dec) and a
+   batch leading to a page of its lesson's words.
 4. **The dictionary from anywhere** (Mikita, 3 Dec): a sheet over the
    current screen (a side panel on the laptop), so looking a word up doesn't
    end a review or a drill. Open: whether "Add to list" works from the sheet
