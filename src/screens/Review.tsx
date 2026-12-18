@@ -260,7 +260,7 @@ function ReviewCard({
                     setWord(await api.updateWord(word.id, { coreMeaning: m }));
                   }}
                 />
-                {/* No links: a tap would leave the review. */}
+                {/* A kanji opens in the dictionary sheet; the review waits under it. */}
                 <KanjiStrip text={word.kanji} reading={word} />
               </div>
             )}

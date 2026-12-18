@@ -4,6 +4,7 @@ import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
+import { useOnSheetClosed } from '../components/DictSheet';
 import { useKanjiReviewCount } from '../components/kanjiReviewCount';
 import { batchHref, hashFor } from '../nav';
 import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
@@ -26,12 +27,17 @@ export function Home() {
   /** Kanji due today, once a kanji is introduced; null leaves kanji out. */
   const kanji = useKanjiReviewCount();
 
-  useEffect(() => {
+  const load = () => {
     api.stats().then(setStats, (e: Error) => setError(e.message));
     // The rows of "Learn new" are ways in: one that can't load is left out.
     api.pages().then(setPages, () => undefined);
     api.lists().then(setLists, () => undefined);
     api.kanjiCourses().then(setCourses, () => undefined);
+  };
+  // Words added from the dictionary sheet count once it closes.
+  useOnSheetClosed(load);
+  useEffect(() => {
+    load();
     lookUpInBackground();
     api.nightlyBackups().then(
       (n) => {

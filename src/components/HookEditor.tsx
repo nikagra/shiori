@@ -66,17 +66,15 @@ export function HookEditor({
   word,
   onSaved,
   onDraft,
-  partsLinked = true,
 }: {
   word: HookWord;
   onSaved: (word: ListWord) => void;
   /** Each change to the text, saved or not. */
   onDraft?: (text: string) => void;
-  /** Whether the word's parts and kanji open their pages: not in the middle of a review, which a tap would leave. A hook you haven't saved turns the links off too, so a tap doesn't lose it. */
-  partsLinked?: boolean;
 }) {
   const [changed, setChanged] = useState(false);
-  const linked = partsLinked && !changed;
+  // A hook you haven't saved turns the parts' links off, so a tap doesn't lose it.
+  const linked = !changed;
   return (
     <div className="stack stack--tight" data-testid="hook-editor">
       <WordParts word={word} linkTo={linked ? (seq) => entryHref(seq) : undefined} />

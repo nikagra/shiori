@@ -208,8 +208,8 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   open, the screen's keys (`useKeys`) rest. Escape, × or a tap outside
   closes it. On the dictionary's own page (`#/dict`, `#/kanji/構`) its links
   stay pages, and Add many words is always a page.
-- **The Dictionary screen** (`#/dict`, the search icon at the top right;
-  the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
+- **The Dictionary screen** (`#/dict`; the search icon and other
+  dictionary links open it in the sheet above; the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
   also the list Add to list starts on; otherwise it's the last list you
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
@@ -315,8 +315,8 @@ word is written with, so nothing has to be kept in sync.
 - **Ways in.** A dictionary entry's head links each kanji, and "Kanji in
   this word" lists them with their first meanings and readings
   (`KanjiStrip`). The same strip is in a word's editor and the memory hook
-  panel (on a page, or after a review miss). On a review answer it shows
-  without links, since a tap would leave the review. A search with kanji in
+  panel (on a page, or after a review miss). On a review answer its kanji open in
+  the dictionary sheet, so the review waits underneath. A search with kanji in
   it shows the strip above the words; `#kanji` (構わない #kanji) shows only
   the kanji. With no kanji, `#kanji` finds kanji by reading (Mikita, 3 Dec):
   kou #kanji, こう #kanji or コウ #kanji lists the kanji read こう (an on

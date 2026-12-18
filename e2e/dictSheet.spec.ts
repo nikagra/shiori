@@ -46,9 +46,10 @@ test('the dictionary opens over a review, and the review waits on the same card'
   await expect(sheet).toHaveCount(0);
   await expect(card).toHaveText(before);
 
-  // Escape closes it too.
+  // Escape closes it too (outside a box you type in).
   await page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Dictionary' }).click();
   await expect(page.getByRole('dialog', { name: 'Dictionary' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Dictionary' }).focus();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Dictionary' })).toHaveCount(0);
   await expect(card).toHaveText(before);
@@ -75,4 +76,20 @@ test('a kanji tapped on a review card opens in the sheet', async ({ page }) => {
   await sheet.getByRole('button', { name: '‹ Back' }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByTestId('review-card')).toBeVisible();
+});
+
+test('a tap outside closes the sheet; Escape in a box you type in does not', async ({ page }) => {
+  await page.goto('/#/review');
+  await page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Dictionary' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Dictionary' });
+  const search = sheet.getByLabel('Search the dictionary');
+  await search.fill('taberu');
+  await search.press('Escape');
+  await expect(sheet).toBeVisible();
+  // The review underneath can't be reached by Tab while the sheet is open.
+  for (let i = 0; i < 8; i++) await page.keyboard.press('Tab');
+  await expect(page.getByTestId('review-card')).not.toContainText('Again');
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-dict-sheet]') !== null || document.activeElement === document.body)).toBe(true);
+  await page.mouse.click(5, 5);
+  await expect(sheet).toHaveCount(0);
 });

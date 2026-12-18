@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { replaceHash } from '../nav';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { readHash, replaceHash } from '../nav';
 
 // The dictionary from anywhere (Mikita, 3 and 17 Dec 2026): a link to the
 // dictionary or a kanji's page opens it in a sheet over the screen you're
@@ -15,32 +15,63 @@ import { replaceHash } from '../nav';
 export interface Place {
   replace: (hash: string) => void;
   back: () => void;
-  inSheet: boolean;
 }
 
 const PagePlace: Place = {
   replace: replaceHash,
   back: () => (history.length > 1 ? history.back() : (location.hash = '#/dict')),
-  inSheet: false,
 };
 
 const PlaceContext = createContext<Place>(PagePlace);
 
 export const usePlace = () => useContext(PlaceContext);
 
-/** Addresses the sheet opens: the dictionary's search and entries, and kanji pages (not Add many words, a page of its own). */
+/**
+ * The dictionary's own addresses, in one place: its search and entries
+ * (#/dict, #/dict/1358280) and kanji pages (#/kanji/構), not Add many words
+ * (#/dict/many, a page of its own). #/kanji alone is the kanji search.
+ */
+export const isDictRoute = (parts: readonly string[]) => (parts[0] === 'dict' && parts[1] !== 'many') || parts[0] === 'kanji';
+
+/** Links the sheet opens: the dictionary's addresses, but not #/kanji alone (a search for kanji, a page). */
 export function opensInSheet(href: string): boolean {
-  if (href.startsWith('#/dict/many')) return false;
-  return /^#\/dict(?:[/?]|$)/.test(href) || /^#\/kanji\/[^/?]/.test(href);
+  if (!href.startsWith('#/')) return false;
+  const { parts } = readHash(href);
+  return isDictRoute(parts) && !(parts[0] === 'kanji' && !parts[1]);
+}
+
+/** Tells the screen under the sheet that it closed, so a screen showing what the sheet can change (a list's words) loads again. */
+export const SHEET_CLOSED = 'shiori:sheet-closed';
+
+export function useOnSheetClosed(reload: () => void) {
+  const ref = useRef(reload);
+  ref.current = reload;
+  useEffect(() => {
+    const on = () => ref.current();
+    window.addEventListener(SHEET_CLOSED, on);
+    return () => window.removeEventListener(SHEET_CLOSED, on);
+  }, []);
 }
 
 /** True while the sheet is open: the screen underneath leaves its keys alone (a 1 typed there isn't a grade). */
 export const sheetIsOpen = () => document.querySelector('[data-dict-sheet]') !== null;
 
-export function DictSheet({ place, onClose, children }: { place: Place; onClose: () => void; children: ReactNode }) {
+/** `at`: the place shown, so a new one starts at its top. */
+export function DictSheet({ place, at, onClose, children }: { place: Place; at: string; onClose: () => void; children: ReactNode }) {
+  const sheet = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  // Focus moves into the sheet (the screen underneath is inert), unless something in it took it (the search box).
+  useEffect(() => {
+    if (!sheet.current?.contains(document.activeElement)) sheet.current?.focus();
+  }, []);
+  useEffect(() => {
+    body.current?.scrollTo(0, 0);
+  }, [at]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      const target = e.target as HTMLElement | null;
+      // Escape in a box you're typing in (a memory hook) doesn't throw the sheet and the text away.
+      if (e.key === 'Escape' && !(target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'))) onClose();
     };
     window.addEventListener('keydown', onKey);
     // The screen underneath stays put while the sheet scrolls.
@@ -54,14 +85,14 @@ export function DictSheet({ place, onClose, children }: { place: Place; onClose:
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} aria-hidden="true" />
-      <section className="sheet" role="dialog" aria-modal="true" aria-label="Dictionary" data-dict-sheet>
+      <section ref={sheet} className="sheet" role="dialog" aria-modal="true" aria-label="Dictionary" tabIndex={-1} data-dict-sheet>
         <div className="sheet__bar">
           <span className="sheet__grip" aria-hidden="true" />
           <button type="button" className="sheet__close" aria-label="Close the dictionary" onClick={onClose}>
             ×
           </button>
         </div>
-        <div className="sheet__body">
+        <div ref={body} className="sheet__body">
           <PlaceContext.Provider value={place}>{children}</PlaceContext.Provider>
         </div>
       </section>

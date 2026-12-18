@@ -126,6 +126,13 @@ test('a list’s Add a word opens the dictionary for that list, and old links st
   await expect(page.getByRole('combobox', { name: 'To list' })).toHaveValue(String(school));
   await page.getByRole('button', { name: 'Add to School' }).click();
   await expect(page.getByText('Added 犬 to School.')).toBeVisible();
+  // It opened in the sheet over the list: its link back to the list closes it, and the list shows the word.
+  const sheet = page.getByRole('dialog', { name: 'Dictionary' });
+  await sheet.getByRole('link', { name: /^‹ Results for/ }).click();
+  await sheet.getByRole('link', { name: '‹ School' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#/lists/${school}$`));
+  await expect(page.getByText('犬').first()).toBeVisible();
 
   // Old Add a word links open the dictionary, with the list kept.
   await page.goto(`/#/add/${school}`);
