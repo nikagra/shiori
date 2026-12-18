@@ -5,7 +5,7 @@ import { HookField } from '../components/HookEditor';
 import { KanjiFacts } from '../components/KanjiFacts';
 import { KanjiGo, newGo, type Go } from '../components/KanjiGo';
 import { StrokeOrder } from '../components/StrokeOrder';
-import { Notice, plural, SpeakButton, Written } from '../components/ui';
+import { BackLink, Notice, plural, SpeakButton, Written } from '../components/ui';
 import { batchHref, lessonHref } from '../nav';
 import { checkQuestions, lessonHeading, lessonName, type BatchData, type BatchKanji } from '../../shared/kanjiCourse';
 import { orderQuestions } from '../../shared/kanjiTest';
@@ -38,9 +38,7 @@ export function KanjiBatch({ lessonId, number }: { lessonId: number; number: num
   }, [step.at, step.at === 'intro' ? step.index : step.round]);
 
   const back = (
-    <a href={lessonHref(lessonId)} className="link-button link-button--back">
-      ‹ {data ? lessonHeading(data.lesson) : 'Lesson'}
-    </a>
+    <BackLink href={lessonHref(lessonId)}>{data ? lessonHeading(data.lesson) : 'Lesson'}</BackLink>
   );
   if (!data) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 

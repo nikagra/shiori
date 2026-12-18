@@ -55,9 +55,12 @@ order (Mikita chose safety and tidying first):
    trimmed (history moved to HISTORY.md). Still to decide: deleting old
    merged branches, and dropping test practice's fallback to the course's
    whole word list once lessons' words are linked.
-2. **One review engine, buttons and layout.** Word and kanji review share
-   their grading and saving code; a danger button style (Delete lesson
-   looks off today because it borrows the Again button); one screen layout.
+2. ~~**One review engine, buttons and layout.**~~ Done (17 Dec): word and
+   kanji review share their session, grading, saving and keys, with the same
+   buttons in the same place; Home shows both reviews as matching tiles;
+   deletes are a quiet danger button, at a screen's end when they delete the
+   screen (Delete lesson no longer borrows the Again button); back links are
+   all "‹ …" at the top left. See "Screens: shared shapes" in DESIGN.md.
 3. **Navigation and Today.** Bottom bar Today · Words · Kanji · Pairs, with
    the dictionary and Settings in the top bar. Today merges Home and Review:
    one daily review across types, Learn new per type, tests coming up.
@@ -73,7 +76,9 @@ order (Mikita chose safety and tidying first):
 5. **Verb pairs (jidoushi/tadoushi)** (Mikita, 28 Oct and 17 Dec): a pair is
    learned as one item, always in the order 自 → 他; pairs proposed from the
    dictionary's vi/vt tags and grouped by ending pattern; pair pages and one
-   FSRS card per pair inside the daily review.
+   FSRS card per pair inside the daily review. Later, the same pairs for
+   related words you mix up, such as 貸す/借りる (Mikita, 17 Dec, from the
+   test: not now, but an important learning vector).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,
    wrong okurigana) and misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already

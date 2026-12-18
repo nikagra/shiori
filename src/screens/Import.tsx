@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ImportResult, type LessonDetail, type ListSummary } from '../api';
 import { lessonHref } from '../nav';
 import { lessonHeading, lessonName, lessonTitle } from '../../shared/kanjiCourse';
-import { Notice } from '../components/ui';
+import { BackLink, Notice } from '../components/ui';
 import { lookUpAll } from '../components/DictSearch';
 import { firstOpenList } from '../../shared/lists';
 
@@ -79,13 +79,9 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
   return (
     <div className="stack">
       {lesson ? (
-        <a href={lessonHref(lesson.id)} className="link-button link-button--back">
-          ‹ {lessonHeading(lesson)}
-        </a>
+        <BackLink href={lessonHref(lesson.id)}>{lessonHeading(lesson)}</BackLink>
       ) : (
-        <a href="#/settings" className="link-button link-button--back">
-          ‹ Settings
-        </a>
+        <BackLink href="#/settings">Settings</BackLink>
       )}
       <h1>Import from Renshuu</h1>
       {lesson && <IntoLessonNotice lesson={lesson} lists={lists} testId="import-lesson" />}

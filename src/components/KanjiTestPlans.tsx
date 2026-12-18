@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { Notice, plural } from './ui';
+import { DangerButton, Notice, plural } from './ui';
 import { lessonsLabel } from '../../shared/kanjiCourse';
 import { compareTests, MAX_TEST_NAME, readinessText, testIn, testScope, type KanjiTestLesson, type KanjiTestPlan, type LessonReadiness } from '../../shared/kanjiTest';
 
@@ -146,9 +146,9 @@ export function KanjiTestPlans({ courseId, lessons, tests, picked, preparing, re
             Cancel
           </button>
           {editing && (
-            <button type="button" className="button button--again" disabled={sending} onClick={() => remove(editing)}>
+            <DangerButton disabled={sending} onConfirm={() => remove(editing)}>
               Delete
-            </button>
+            </DangerButton>
           )}
         </div>
       </form>

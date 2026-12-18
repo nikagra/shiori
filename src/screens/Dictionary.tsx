@@ -5,7 +5,7 @@ import { AddToList } from '../components/AddToList';
 import { WordLists } from '../components/WordLists';
 import { WordParts } from '../components/HookEditor';
 import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
-import { Notice, plural, SpeakButton, Written } from '../components/ui';
+import { BackLink, Notice, plural, SpeakButton, Written } from '../components/ui';
 import { addManyHref, dictHref, entryHref, hashFor, replaceHash, wordHref, type DictContext } from '../nav';
 import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
@@ -97,9 +97,7 @@ export function BackToList({ list }: { list: number }) {
     );
   }, [list]);
   return name ? (
-    <a href={hashFor(`lists/${list}`)} className="link-button link-button--back">
-      ← {name}
-    </a>
+    <BackLink href={hashFor(`lists/${list}`)}>{name}</BackLink>
   ) : null;
 }
 
@@ -129,15 +127,11 @@ function EntryBack({ ctx }: { ctx: DictContext }) {
   const results = ctx.q ? <>Results for “{ctx.q}”</> : 'Dictionary';
   if (previous === undefined)
     return (
-      <a href={dictHref(ctx)} className="link-button link-button--back">
-        ← {results}
-      </a>
+      <BackLink href={dictHref(ctx)}>{results}</BackLink>
     );
   return (
     <div className="row row--between">
-      <a href={entryHref(previous, { ...ctx, from: from.slice(0, -1) })} className="link-button link-button--back" data-testid="entry-back">
-        ← {word ? <span lang="ja">{word}</span> : 'Previous entry'}
-      </a>
+      <BackLink href={entryHref(previous, { ...ctx, from: from.slice(0, -1) })} testId="entry-back">{word ? <span lang="ja">{word}</span> : 'Previous entry'}</BackLink>
       <a href={dictHref(ctx)} className="link-button">
         {results}
       </a>

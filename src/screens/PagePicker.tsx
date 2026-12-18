@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type ListSummary, type ListWord } from '../api';
-import { Notice, plural } from '../components/ui';
+import { BackLink, Notice, plural } from '../components/ui';
 import { SimilarNotice } from '../components/SimilarNotice';
 import { pickable, WordPicker } from '../components/WordPicker';
 import { navigate } from '../nav';
@@ -69,9 +69,7 @@ export function PagePicker({ listId: initial }: { listId: number | null }) {
 
   return (
     <div className="stack picker">
-      <a href="#/pages" className="link-button link-button--back">
-        ← Pages
-      </a>
+      <BackLink href="#/pages">Pages</BackLink>
       <h1>Pick the words</h1>
       {choices.length === 0 ? (
         <p className="muted">

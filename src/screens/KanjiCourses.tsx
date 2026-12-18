@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, writtenForm, type LessonProposals, type ListSummary } from '../api';
-import { Notice, plural } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { KanjiReviewLink } from '../components/KanjiReviewLink';
 import { courseHref, lessonHref } from '../nav';
 import { lessonName, MAX_COURSE_TEXT, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
@@ -57,9 +57,7 @@ export function KanjiCourses() {
 
   return (
     <div className="stack">
-      <a href="#/kanji-test" className="link-button link-button--back">
-        ‹ Kanji test
-      </a>
+      <BackLink href="#/kanji-test">Kanji test</BackLink>
       <h1>Kanji courses</h1>
       <p className="muted">
         A course is a class's or a book's kanji, in lessons. Its word list holds the words you learn for it; words from other lists can be linked to
@@ -136,9 +134,7 @@ export function KanjiCourse({ id }: { id: number }) {
   }, [course?.name, course?.lessons.length]);
 
   const back = (
-    <a href="#/kanji-courses" className="link-button link-button--back">
-      ‹ Kanji courses
-    </a>
+    <BackLink href="#/kanji-courses">Kanji courses</BackLink>
   );
   if (!courses) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
   if (!course) return <div className="stack">{back}<Notice kind="error">This course isn't there any more.</Notice></div>;
@@ -228,7 +224,7 @@ export function KanjiCourse({ id }: { id: number }) {
       </section>
 
       <details className="more">
-        <summary>Rename, delete</summary>
+        <summary>Rename</summary>
         <div className="stack">
           <form
             className="add-row"
@@ -242,21 +238,17 @@ export function KanjiCourse({ id }: { id: number }) {
               Rename
             </button>
           </form>
-          <div className="row">
-            <button
-              type="button"
-              className="button button--again"
-              onClick={() => {
-                if (window.confirm(`Delete ${course.name} and its lessons? Its words stay in their lists.`)) {
-                  run(() => api.deleteKanjiCourse(id)).then((ok) => ok && (location.hash = '#/kanji-courses'));
-                }
-              }}
-            >
-              Delete course
-            </button>
-          </div>
         </div>
       </details>
+
+      <DangerZone>
+        <DangerButton
+          confirm={`Delete ${course.name} and its lessons? Its words stay in their lists.`}
+          onConfirm={() => run(() => api.deleteKanjiCourse(id)).then((ok) => ok && (location.hash = '#/kanji-courses'))}
+        >
+          Delete course
+        </DangerButton>
+      </DangerZone>
     </div>
   );
 }
@@ -331,9 +323,7 @@ export function LinkWords({ courseId, listId: firstList }: { courseId: number; l
 
   return (
     <div className="stack">
-      <a href={courseHref(courseId)} className="link-button link-button--back">
-        ‹ {course?.name ?? 'Course'}
-      </a>
+      <BackLink href={courseHref(courseId)}>{course?.name ?? 'Course'}</BackLink>
       <h1>Link words to lessons</h1>
       <p className="muted">
         Each word not in a lesson yet is proposed for the latest lesson that teaches one of its kanji. Uncheck any that's wrong; in a word's

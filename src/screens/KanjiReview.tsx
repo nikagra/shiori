@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
-import { api, ApiError } from '../api';
+import { api } from '../api';
 import { DrawingPad } from '../components/DrawingPad';
-import { AGAIN, AgainButton, EASY, GOOD, GradeButtons, HARD } from '../components/Grades';
+import { AGAIN } from '../components/Grades';
+import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
 import { KanjiFacts } from '../components/KanjiFacts';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
-import { Notice, plural, Progress, SaveStatus, SpeakButton, useKeys } from '../components/ui';
+import { Notice, plural, SpeakButton } from '../components/ui';
 import { checkReadings, KANJI_PER_GO, kunParts, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
 import { writingPrompt } from '../../shared/kanjiTest';
 import { kunReading } from '../../shared/kanjiEntry';
-import { retryAt } from '../../shared/pageSession';
 
 // Kanji review (#/kanji-review; shared/kanjiReview.ts): today's kanji, one
 // at a time, each asking its sides that are due: writing it (from a word
@@ -24,38 +24,12 @@ import { retryAt } from '../../shared/pageSession';
 type SessionKanji = KanjiReviewItem & { retry?: number };
 
 export function KanjiReview() {
-  const [items, setItems] = useState<SessionKanji[] | null>(null);
-  const [total, setTotal] = useState(0);
-  const [index, setIndex] = useState(0);
-  const [graded, setGraded] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [showIntervals, setShowIntervals] = useState(true);
-  useEffect(() => {
-    api.study().then(
-      (p) => setShowIntervals(p.showIntervals),
-      () => undefined,
-    );
-  }, []);
-
-  const load = useCallback(() => {
-    setItems(null);
-    api.kanjiReview().then(
-      (q) => {
-        setItems(q.items);
-        setTotal(q.total);
-        setIndex(0);
-      },
-      (e: Error) => setError(e.message),
-    );
-  }, []);
-  useEffect(load, [load]);
+  const { items, item, position, total, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!items) return <p className="muted">Loading…</p>;
 
-  const item = items[index];
   if (!item) {
-    const left = total - items.filter((i) => !i.retry).length;
     return (
       <div className="stack">
         <h1>Kanji review</h1>
@@ -76,23 +50,15 @@ export function KanjiReview() {
     );
   }
 
-  const done = index;
   return (
     <KanjiReviewCardView
       key={`${item.literal}:${item.retry ?? 0}`}
       item={item}
-      position={done}
-      total={done + (items.length - index)}
+      position={position}
+      total={total}
       showIntervals={showIntervals}
       onError={setError}
-      onDone={(missed) => {
-        if (missed.length) {
-          const at = retryAt(index, items.length);
-          setItems([...items.slice(0, at), { ...item, cards: missed, retry: (item.retry ?? 0) + 1 }, ...items.slice(at)]);
-        }
-        if (!item.retry) setGraded((g) => g + 1);
-        setIndex((i) => i + 1);
-      }}
+      onDone={(missed) => next(missed.length ? { ...item, cards: missed } : undefined)}
     />
   );
 }
@@ -131,19 +97,18 @@ function KanjiReviewCardView({
 
   return (
     <div className="stack">
-      <div className="row row--between">
-        <h1>Kanji review</h1>
-        <span className="muted">
-          {position + 1} / {total}
-        </span>
-      </div>
-      <Progress done={position} total={total} />
-      <article className="card flash stack" data-testid="kanji-review-card" data-vector={card.vector}>
-        {retry && (
-          <span className="flash__retry" data-testid="retry-badge">
-            Again today: practice, not graded
-          </span>
-        )}
+      <ReviewHeader title="Kanji review" position={position} total={total} />
+      <Side
+        key={card.cardId}
+        item={item}
+        card={card}
+        retry={retry}
+        showIntervals={showIntervals}
+        onRevealed={() => setWritten(true)}
+        onError={onError}
+        onNext={next}
+      >
+        {retry && <RetryBadge />}
         <p className="row kanji-review__sides" aria-label="Sides today">
           {item.cards.map((c, i) => (
             <span key={c.cardId} className={`badge${i === step ? ' badge--current' : i < step ? ' badge--done' : ''}`}>
@@ -156,23 +121,18 @@ function KanjiReviewCardView({
             {item.literal}
           </p>
         )}
-        <Side
-          key={card.cardId}
-          item={item}
-          card={card}
-          retry={retry}
-          showIntervals={showIntervals}
-          onRevealed={() => setWritten(true)}
-          onError={onError}
-          onNext={next}
-        />
-      </article>
+      </Side>
     </div>
   );
 }
 
-/** One side of a kanji: the question, the answer, and its grade. */
+/**
+ * One side of a kanji: the card with the question and the answer (below
+ * `children`, what the card shows of the whole kanji), then the answer box
+ * and the grades under it, as in word review.
+ */
 function Side({
+  children,
   item,
   card,
   retry,
@@ -190,12 +150,12 @@ function Side({
   onError: (message: string) => void;
   /** Graded (or practised); `again`: missed, so it comes back today. */
   onNext: (again: boolean) => void;
+  children: ReactNode;
 }) {
   const [shown, setShown] = useState(false);
   const [typed, setTyped] = useState<{ answers: ReadingAnswer[]; right: boolean; typo: boolean } | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { sending, saveError, save } = useSaveGrade(onError);
   const started = useRef(Date.now());
   // A writing question gives one of your words in kana, a different one each time when there are several.
   const [word] = useState(() => item.words[Math.floor(Math.random() * item.words.length)]);
@@ -222,33 +182,19 @@ function Side({
   const grade = async (rating: number) => {
     if (sending) return;
     if (retry) return onNext(rating === AGAIN);
-    setSending(true);
-    setSaveError(null);
-    try {
-      await api.submitKanjiReview(card.cardId, {
+    const sent = await save(() =>
+      api.submitKanjiReview(card.cardId, {
         rating,
         answer: typed && !gaveUp ? typed.answers.map((a) => a.typed).join(' ') : undefined,
         correct: typed && !gaveUp ? typed.right || typed.typo : undefined,
         durationMs: Date.now() - started.current,
         due: card.due,
-      });
-      onNext(rating === AGAIN);
-    } catch (e) {
-      if (e instanceof ApiError && e.refused) return onError(e.message);
-      // Lost on the way: tapping the grade sends it again.
-      setSaveError((e as Error).message);
-      setSending(false);
-    }
+      }),
+    );
+    if (sent.ok) onNext(rating === AGAIN);
   };
 
-  useKeys({
-    Space: () => (!reading && !shown ? reveal() : undefined),
-    Enter: () => (!reading && !shown ? reveal() : undefined),
-    '1': () => (answered ? grade(AGAIN) : !reading ? dontKnow() : undefined),
-    '2': () => (answered && passed ? grade(retry ? GOOD : HARD) : undefined),
-    '3': () => (answered && passed && !retry ? grade(GOOD) : undefined),
-    '4': () => (answered && passed && !retry ? grade(EASY) : undefined),
-  });
+  useReviewKeys({ answered, passed, retry, revealable: !reading, onReveal: reveal, onDontKnow: dontKnow, onGrade: grade });
 
   const question =
     card.vector === 'writing' ? (
@@ -325,7 +271,11 @@ function Side({
 
   return (
     <>
-      {question}
+      <article className="card flash stack" data-testid="kanji-review-card" data-vector={card.vector}>
+        {children}
+        {question}
+        {answer}
+      </article>
       {reading && !typed && (
         <ReadingBoxes
           literal={item.literal}
@@ -334,48 +284,20 @@ function Side({
           onCheck={(values) => setTyped({ ...checkReadings(values, asked, card.vector as 'on' | 'kun'), typo: false })}
         />
       )}
-      {!answered && (
-        <div className="grade-row grade-row--two">
-          <button className="button button--again" onClick={dontKnow} title="Shortcut: 1">
-            Don’t know
-          </button>
-          {!reading && (
-            <button className="button button--primary" onClick={reveal} title="Shortcut: Space">
-              Show answer
-            </button>
-          )}
-        </div>
-      )}
-      {answer}
+      {!answered && <RevealButtons onDontKnow={dontKnow} onReveal={reading ? undefined : reveal} />}
       {answered && (
-        <div className="stack stack--tight kanji-review__grades">
-          {retry ? (
-            passed && !reading ? (
-              <div className="grade-row grade-row--two" data-testid="retry-row">
-                <button className="button button--again" onClick={() => grade(AGAIN)}>
-                  Missed
-                </button>
-                <button className="button button--good" onClick={() => grade(GOOD)}>
-                  Got it
-                </button>
-              </div>
-            ) : (
-              <button className={`button button--wide ${passed ? 'button--good' : 'button--again'}`} onClick={() => grade(passed ? GOOD : AGAIN)}>
-                {passed ? 'Got it' : 'Continue'}
-              </button>
-            )
-          ) : passed ? (
-            <GradeButtons intervals={card.intervals} showIntervals={showIntervals} sending={sending} what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}`} onGrade={grade} />
-          ) : (
-            <AgainButton intervals={card.intervals} showIntervals={showIntervals} sending={sending} onAgain={() => grade(AGAIN)} />
-          )}
-          {reading && typed && !passed && !gaveUp && (
-            <button className="link-button" onClick={() => setTyped({ ...typed, typo: true })}>
-              It was a typo — count it as correct
-            </button>
-          )}
-          <SaveStatus sending={sending} error={saveError} />
-        </div>
+        <ReviewGrades
+          retry={retry}
+          passed={passed}
+          revealable={!reading}
+          intervals={card.intervals}
+          showIntervals={showIntervals}
+          sending={sending}
+          saveError={saveError}
+          what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}`}
+          onGrade={grade}
+          onTypo={reading && typed && !passed && !gaveUp ? () => setTyped({ ...typed, typo: true }) : undefined}
+        />
       )}
     </>
   );

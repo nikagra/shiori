@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, writtenForm, type LessonDetail, type ListSummary, type ListWord, type MyEntryWord } from '../api';
 import { DictResults, SenseList, type SearchResults } from '../components/DictSearch';
 import { ALL_ARCHIVED } from '../components/AddToList';
-import { Notice, plural, Progress } from '../components/ui';
+import { BackLink, Notice, plural, Progress } from '../components/ui';
 import { useSettings } from '../settings';
 import { dictHref, lessonHref } from '../nav';
 import { BackToList } from './Dictionary';
@@ -206,15 +206,11 @@ export function AddMany({ list, lessonId }: { list: number | null; lessonId: num
   return (
     <div className="stack">
       {lesson ? (
-        <a href={lessonHref(lesson.id)} className="link-button link-button--back">
-          ‹ {lessonHeading(lesson)}
-        </a>
+        <BackLink href={lessonHref(lesson.id)}>{lessonHeading(lesson)}</BackLink>
       ) : list !== null ? (
         <BackToList list={list} />
       ) : (
-        <a href={dictHref()} className="link-button link-button--back">
-          ← Dictionary
-        </a>
+        <BackLink href={dictHref()}>Dictionary</BackLink>
       )}
       <h1>Add many words</h1>
       {lesson && <IntoLessonNotice lesson={lesson} lists={lists} testId="add-many-lesson" />}

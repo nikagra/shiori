@@ -8,6 +8,7 @@
   --accent-ink: #ffffff;
   --accent-soft: #f3dcd4;
   --again: #b5442c;
+  --danger: #9e2f1c;
   --hard: #a3741c;
   --good: #3d7a4a;
   --easy: #2f6690;
@@ -32,6 +33,7 @@
     --accent-ink: #1b1a17;
     --accent-soft: #4a2c23;
     --again: #e0775c;
+    --danger: #ef8a70;
     --hard: #d4a24a;
     --good: #7fbf8b;
     --easy: #7fb2da;
@@ -188,6 +190,14 @@ p {
   gap: 12px;
 }
 
+.tiles--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tiles--three .tile__value {
+  font-size: 1.6rem;
+}
+
 .tile {
   display: flex;
   flex-direction: column;
@@ -279,6 +289,14 @@ p {
 .button--easy {
   color: var(--easy);
   border-color: var(--easy);
+}
+
+/* Deletes: quiet, never full width, and never the red of a grade's border,
+   so they don't read as Again. They live in a danger zone at a screen's end. */
+.button--danger {
+  align-self: flex-start;
+  background: transparent;
+  color: var(--danger);
 }
 
 .grade-row {
@@ -732,6 +750,13 @@ code {
   .tiles {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* Home's rows keep their own count: two reviews, three page tiles. */
+  .tiles--two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles--three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .main {
     padding-top: 24px;
   }
@@ -1012,6 +1037,7 @@ rt {
 .danger-zone {
   border-top: 1px solid var(--line);
   padding-top: 16px;
+  margin-top: 8px;
 }
 
 /* Dictionary: a result's senses, numbered, with part of speech in front. */
@@ -1680,7 +1706,7 @@ html.drawing * {
 }
 
 .kanji-review__boxes,
-.kanji-review__grades {
+.review-grades {
   width: 100%;
 }
 

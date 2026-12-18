@@ -4,13 +4,15 @@ import { Notice, plural } from '../components/ui';
 import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
-import { KanjiReviewLink } from '../components/KanjiReviewLink';
+import { useKanjiReviewCount } from '../components/KanjiReviewLink';
 
 export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** When the last nightly copy was saved, if newer runs have failed. Full details are in Settings › Backup. */
   const [backupStale, setBackupStale] = useState<string | null>(null);
+  /** Kanji due today, once a kanji is introduced; a failed load leaves the tile out. */
+  const kanji = useKanjiReviewCount();
 
   useEffect(() => {
     api.stats().then(setStats, (e: Error) => setError(e.message));
@@ -39,11 +41,21 @@ export function Home() {
         </Notice>
       )}
 
-      <section className="tiles">
+      {/* Reviews first, each kind of practice a tile of the same shape (Mikita, 17 Dec). */}
+      <section className="tiles tiles--two" aria-label="Reviews">
         <a href="#/review" className={`tile${stats.reviewsDue > 0 ? ' tile--primary' : ''}`} data-testid="tile-review">
           <span className="tile__value">{stats.reviewsDue}</span>
-          <span className="tile__label">reviews today</span>
+          <span className="tile__label">word reviews today</span>
         </a>
+        {kanji && (
+          <a href="#/kanji-review" className={`tile${kanji.due > 0 ? ' tile--primary' : ''}`} data-testid="tile-kanji-review">
+            <span className="tile__value">{kanji.due}</span>
+            <span className="tile__label">kanji to review today</span>
+          </a>
+        )}
+      </section>
+
+      <section className="tiles tiles--three" aria-label="Words">
         <a href="#/pages" className="tile" data-testid="tile-pages">
           <span className="tile__value">{stats.pagesInProgress}</span>
           <span className="tile__label">{stats.pagesInProgress === 1 ? 'page in progress' : 'pages in progress'}</span>
@@ -57,8 +69,6 @@ export function Home() {
           <span className="tile__label">imported, to check</span>
         </a>
       </section>
-
-      <KanjiReviewLink />
 
       <KanjiTestCard onlyBeforeTest />
 

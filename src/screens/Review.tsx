@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, shortPos, type PageDetail, type QueueItem } from '../api';
+import { useEffect, useRef, useState } from 'react';
+import { api, shortPos, type PageDetail, type QueueItem } from '../api';
 import { PageGrid } from '../components/PageGrid';
 import { HookEditor } from '../components/HookEditor';
 import { KanjiStrip } from '../components/KanjiStrip';
 import { LeechLinks } from '../components/Leeches';
-import { AGAIN, AgainButton, EASY, GOOD, GradeButtons, HARD } from '../components/Grades';
-import { Hook, JapaneseWord, KanaInput, Meaning, Notice, Progress, SaveStatus, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
+import { AGAIN, HARD } from '../components/Grades';
+import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
+import { Hook, JapaneseWord, KanaInput, Meaning, Notice, SpeakButton, TypeItOnce } from '../components/ui';
 import { checkReading } from '../../shared/kana';
 import { retryAt } from '../../shared/pageSession';
 import { useSettings } from '../settings';
@@ -20,44 +21,17 @@ type SessionItem = QueueItem & { retry?: number };
 
 
 export function Review() {
-  const [items, setItems] = useState<SessionItem[] | null>(null);
-  const [total, setTotal] = useState(0);
-  const [index, setIndex] = useState(0);
-  const [done, setDone] = useState(0);
-  /** Cards graded this session (retries are practice, not grades). */
-  const [graded, setGraded] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  // Shown until you turn it off in Settings; a failed load keeps it shown.
-  const [showIntervals, setShowIntervals] = useState(true);
-  useEffect(() => {
-    api.study().then(
-      (p) => setShowIntervals(p.showIntervals),
-      () => undefined,
-    );
-  }, []);
+  const session = useReviewSession<SessionItem>(api.reviewQueue);
+  const { items, item, index, length, position, total, left, graded, error, setError, showIntervals, load, next } = session;
   /** Words that became leeches this session: they've left review. */
   const [leeches, setLeeches] = useState<QueueItem['word'][]>([]);
   /** Words on a page missed this session, for "Practise today's misses" at the end (it drills words on their pages, leeches left out). */
   const [missed, setMissed] = useState<Set<number>>(new Set());
   const toPractise = [...missed].filter((id) => !leeches.some((w) => w.id === id)).length;
 
-  const load = useCallback(() => {
-    setItems(null);
-    api.reviewQueue().then(
-      (q) => {
-        setItems(q.items);
-        setTotal(q.total);
-        setIndex(0);
-      },
-      (e: Error) => setError(e.message),
-    );
-  }, []);
-  useEffect(load, [load]);
-
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!items) return <p className="muted">Loading…</p>;
 
-  const item = items[index];
   const leechNotice = leeches.length > 0 && (
     <Notice>
       <p data-testid="leech-notice">
@@ -68,8 +42,6 @@ export function Review() {
     </Notice>
   );
   if (!item) {
-    // Retries are extra copies of cards already in the session, not more of the queue.
-    const left = total - items.filter((i) => !i.retry).length;
     const more = left > 0;
     return (
       <div className="stack">
@@ -106,24 +78,18 @@ export function Review() {
       <ReviewCard
         key={`${item.cardId}:${item.retry ?? 0}`}
         item={item}
-        position={done}
-        total={done + (items.length - index)}
-        comesBackAfter={retryAt(index, items.length) - index - 1}
+        position={position}
+        total={total}
+        comesBackAfter={retryAt(index, length) - index - 1}
         showIntervals={showIntervals}
         onError={setError}
         onGraded={(leech, again, word) => {
           if (leech) setLeeches((all) => [...all, item.word]);
           // Missed: back in this session after a few other cards (Mikita, 30 Oct:
           // a word missed today and only seen again tomorrow is missed again).
-          if (again) {
-            if (item.page) setMissed((m) => new Set(m).add(item.word.id));
-            const at = retryAt(index, items.length);
-            // With the word as it is now: a meaning edited on the card stays edited.
-            setItems([...items.slice(0, at), { ...item, word, retry: (item.retry ?? 0) + 1 }, ...items.slice(at)]);
-          }
-          if (!item.retry) setGraded((g) => g + 1);
-          setDone((d) => d + 1);
-          setIndex((i) => i + 1);
+          // With the word as it is now: a meaning edited on the card stays edited.
+          if (again && item.page) setMissed((m) => new Set(m).add(item.word.id));
+          next(again ? { ...item, word } : undefined);
         }}
       />
     </div>
@@ -178,8 +144,7 @@ function ReviewCard({
   // grade: this card tests meaning, the peek counts against the kanji instead.
   const [moved, setMoved] = useState('');
   const [hintPage, setHintPage] = useState<PageDetail | null>(null);
-  const [sending, setSending] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const { sending, saveError, setSaveError, save } = useSaveGrade(onError);
   const started = useRef(Date.now());
   const reading = item.direction === 'jp_en';
   const listening = reading && settings.listenFirst;
@@ -210,10 +175,8 @@ function ReviewCard({
     // A retry is practice: only whether it's right now matters.
     if (retry) return rating === AGAIN ? setCopying(true) : onGraded(false, false, word);
     if (hintUsed && rating > HARD) return;
-    setSending(true);
-    setSaveError(null);
-    try {
-      const result = await api.submitReview(item.cardId, {
+    const sent = await save(() =>
+      api.submitReview(item.cardId, {
         rating,
         hintUsed,
         // A give-up on a typing card is logged with no answer, unlike an empty one.
@@ -221,17 +184,12 @@ function ReviewCard({
         correct: typed ? typed.correct || typed.typo : undefined,
         durationMs: Date.now() - started.current,
         due: item.due,
-      });
-      // A leech leaves review: another look the same way isn't what it needs.
-      if (rating === AGAIN && !result.leech) setCopying(true);
-      else onGraded(result.leech, false, word);
-    } catch (e) {
-      // Turned down (the card is gone, say): sending it again won't help.
-      if (e instanceof ApiError && e.refused) return onError(e.message);
-      // Lost on the way: the answer stays on screen, and tapping the grade sends it again.
-      setSaveError((e as Error).message);
-      setSending(false);
-    }
+      }),
+    );
+    if (!sent.ok) return;
+    // A leech leaves review: another look the same way isn't what it needs.
+    if (rating === AGAIN && !sent.result.leech) setCopying(true);
+    else onGraded(sent.result.leech, false, word);
   };
 
   const dontKnow = () => {
@@ -249,35 +207,14 @@ function ReviewCard({
   const answered = reading ? revealed : typed !== null;
   const passed = !gaveUp && (reading || (typed !== null && (typed.correct || typed.typo)));
 
-  useKeys(
-    {
-      Space: () => (reading && !revealed ? reveal() : undefined),
-      Enter: () => (reading && !revealed ? reveal() : undefined),
-      // A right typed retry offers only Got it, so 1 does nothing there.
-      '1': () => (answered ? (retry && passed && !reading ? undefined : grade(AGAIN)) : reading ? dontKnow() : undefined),
-      '2': () => (answered && passed ? grade(retry ? GOOD : HARD) : undefined),
-      '3': () => (answered && passed && !retry ? grade(GOOD) : undefined),
-      '4': () => (answered && passed && !retry ? grade(EASY) : undefined),
-    },
-    !copying,
-  );
+  useReviewKeys({ answered, passed, retry, revealable: reading, onReveal: reveal, onDontKnow: dontKnow, onGrade: grade }, !copying);
 
   return (
     <div className="stack">
-      <div className="row row--between">
-        <h1>Review</h1>
-        <span className="muted">
-          {position + 1} / {total}
-        </span>
-      </div>
-      <Progress done={position} total={total} />
+      <ReviewHeader title="Review" position={position} total={total} />
 
       <article className="card flash" data-testid="review-card" data-direction={item.direction}>
-        {retry && (
-          <span className="flash__retry" data-testid="retry-badge">
-            Again today: practice, not graded
-          </span>
-        )}
+        {retry && <RetryBadge />}
         <span className="flash__kind">{reading ? 'What does it mean?' : 'How do you say it?'}</span>
         {reading ? (
           <>
@@ -336,16 +273,7 @@ function ReviewCard({
         </section>
       )}
 
-      {reading && !revealed && (
-        <div className="grade-row grade-row--two">
-          <button className="button button--again" onClick={dontKnow} title="Shortcut: 1">
-            Don’t know
-          </button>
-          <button className="button button--primary" onClick={reveal} title="Shortcut: Space">
-            Show answer
-          </button>
-        </div>
-      )}
+      {reading && !revealed && <RevealButtons onDontKnow={dontKnow} onReveal={reveal} />}
       {reading && !revealed && !retry && (
         <p className="muted small grade-hint" data-testid="dont-know-hint">
           Don’t know counts as Again. Show answer lets you grade yourself.
@@ -360,51 +288,23 @@ function ReviewCard({
               if (settings.autoPlay) speak(word.kana);
             }}
           />
-          <button className="button button--again button--wide" onClick={dontKnow}>
-            Don’t know
-          </button>
+          <RevealButtons onDontKnow={dontKnow} />
         </div>
       )}
 
-      {answered && !copying && retry && (
-        <div className="stack stack--tight">
-          {passed && reading ? (
-            <div className="grade-row grade-row--two" data-testid="retry-row">
-              <button className="button button--again" onClick={() => grade(AGAIN)}>
-                Missed
-              </button>
-              <button className="button button--good" onClick={() => grade(GOOD)}>
-                Got it
-              </button>
-            </div>
-          ) : (
-            <button className={`button button--wide ${passed ? 'button--good' : 'button--again'}`} onClick={() => grade(passed ? GOOD : AGAIN)}>
-              {passed ? 'Got it' : 'Continue'}
-            </button>
-          )}
-          {!passed && !reading && !gaveUp && (
-            <button className="link-button" onClick={() => setTyped({ ...typed!, typo: true })}>
-              It was a typo — count it as correct
-            </button>
-          )}
-        </div>
-      )}
-      {answered && !copying && !retry && (
-        <div className="stack stack--tight">
-          {passed ? (
-            <GradeButtons intervals={item.intervals} showIntervals={showIntervals} sending={sending} capped={hintUsed} onGrade={grade} />
-          ) : (
-            <>
-              <AgainButton intervals={item.intervals} showIntervals={showIntervals} sending={sending} onAgain={() => grade(AGAIN)} />
-              {!reading && !gaveUp && (
-                <button className="link-button" onClick={() => setTyped({ ...typed!, typo: true })}>
-                  It was a typo — count it as correct
-                </button>
-              )}
-            </>
-          )}
-          <SaveStatus sending={sending} error={saveError} />
-        </div>
+      {answered && !copying && (
+        <ReviewGrades
+          retry={retry}
+          passed={passed}
+          revealable={reading}
+          intervals={item.intervals}
+          showIntervals={showIntervals}
+          sending={sending}
+          saveError={saveError}
+          capped={hintUsed}
+          onGrade={grade}
+          onTypo={!passed && !reading && !gaveUp ? () => setTyped({ ...typed!, typo: true }) : undefined}
+        />
       )}
 
       {copying && (

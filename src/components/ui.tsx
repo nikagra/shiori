@@ -353,3 +353,50 @@ export function TypeItOnce({
     </section>
   );
 }
+
+/**
+ * The end of a screen, below a line: where deleting it (or what it holds)
+ * lives, apart from the buttons you use every day.
+ */
+export function DangerZone({ error, children }: { error?: string | null; children: ReactNode }) {
+  return (
+    <div className="danger-zone stack stack--tight" data-testid="danger-zone">
+      {error && <Notice kind="error">{error}</Notice>}
+      {children}
+    </div>
+  );
+}
+
+/** A delete: asks `confirm` first (left out: no question), then runs `onConfirm`. */
+export function DangerButton({ children, confirm, disabled, onConfirm }: { children: ReactNode; confirm?: string; disabled?: boolean; onConfirm: () => void }) {
+  return (
+    <button
+      type="button"
+      className="button button--small button--danger"
+      disabled={disabled}
+      onClick={() => {
+        if (confirm === undefined || window.confirm(confirm)) onConfirm();
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The way back up, at the top left of a screen, always "‹ where it goes":
+ * a link to the screen above, or (with `onClick`) a step back in history.
+ */
+export function BackLink({ href, onClick, testId, children }: { href?: string; onClick?: () => void; testId?: string; children: ReactNode }) {
+  if (onClick)
+    return (
+      <button type="button" className="link-button link-button--back" onClick={onClick} data-testid={testId}>
+        ‹ {children}
+      </button>
+    );
+  return (
+    <a href={href} className="link-button link-button--back" data-testid={testId}>
+      ‹ {children}
+    </a>
+  );
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { bind, toKana, unbind } from 'wanakana';
 import { api, writtenForm, type ListSummary, type ListWord } from '../api';
-import { Notice, plural, shortDate } from '../components/ui';
+import { BackLink, DangerButton, Notice, plural, shortDate } from '../components/ui';
 import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
 import { KanjiStrip } from '../components/KanjiStrip';
@@ -64,9 +64,7 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
 
   return (
     <div className="stack">
-      <a href="#/lists" className="link-button link-button--back">
-        ← Lists
-      </a>
+      <BackLink href="#/lists">Lists</BackLink>
       <div className="row row--between">
         <h1>{list.name}</h1>
         {!list.archived && (
@@ -325,23 +323,18 @@ function WordEditor({
                 Set aside
               </button>
             )}
-            <button
-              type="button"
-              className="button button--again"
+            <DangerButton
               disabled={busy}
-              onClick={() => {
-                const history = w.hasCards ? ' and its review history' : '';
-                const everywhere = w.lists.length > 1 ? `, from all ${w.lists.length} of its lists` : '';
-                if (window.confirm(`Delete ${name}${history}${everywhere}? This can't be undone.`)) {
-                  run(
-                    () => api.deleteWord(w.id).then(() => null),
-                    () => `Deleted ${name}.`,
-                  );
-                }
-              }}
+              confirm={`Delete ${name}${w.hasCards ? ' and its review history' : ''}${w.lists.length > 1 ? `, from all ${w.lists.length} of its lists` : ''}? This can't be undone.`}
+              onConfirm={() =>
+                run(
+                  () => api.deleteWord(w.id).then(() => null),
+                  () => `Deleted ${name}.`,
+                )
+              }
             >
               Delete
-            </button>
+            </DangerButton>
           </div>
           {w.canCheckAgain && w.status === 'graduated' && (
             <p className="muted small">Check again undoes your check pass answer, while the word has no reviews yet.</p>

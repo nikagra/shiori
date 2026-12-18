@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, shortPos, writtenForm, type ListWord, type PageDetail } from '../api';
 import { ReviewFirst } from '../components/ReviewFirst';
+import { RevealButtons } from '../components/ReviewSession';
 import { PageGrid } from '../components/PageGrid';
 import { StudyPage } from '../components/StudyPage';
 import { HookEditor } from '../components/HookEditor';
 import { SimilarNotice } from '../components/SimilarNotice';
-import { Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Hook, JapaneseWord, KanaInput, Meaning, Notice, plural, Progress, SpeakButton, TypeItOnce, useKeys } from '../components/ui';
 import { pickable, WordPicker } from '../components/WordPicker';
 import { navigate } from '../nav';
 import { answerStep, currentStep, drillFits, isDrillDone, MAX_PAGE_WORDS, missesByCard, startDrill, type DrillState, type DrillStep } from '../../shared/pageSession';
@@ -105,15 +106,11 @@ export function PageView({ id }: { id: number }) {
 
   return (
     <div className="stack">
-      <div className="row row--between">
-        <h1>
-          Page {page.number}
-          {page.listName && <span className="muted h1__sub"> · {page.listName}</span>}
-        </h1>
-        <a href="#/pages" className="link-button">
-          All pages
-        </a>
-      </div>
+      <BackLink href="#/pages">Pages</BackLink>
+      <h1>
+        Page {page.number}
+        {page.listName && <span className="muted h1__sub"> · {page.listName}</span>}
+      </h1>
 
       {page.stage === 'graduated' ? (
         <>
@@ -189,16 +186,14 @@ export function PageView({ id }: { id: number }) {
         )
       )}
 
-      <div className="danger-zone stack stack--tight">
-        {deleteError && <Notice kind="error">{deleteError}</Notice>}
-        <button
-          className="link-button"
-          onClick={async () => {
-            const what =
-              page.stage === 'graduated'
-                ? 'Its words stay in review with their history, but review can no longer show you this page.'
-                : `Its ${plural(page.words.length, 'word')} go back to waiting for a page.`;
-            if (!window.confirm(`Delete page ${page.number}? ${what}`)) return;
+      <DangerZone error={deleteError}>
+        <DangerButton
+          confirm={`Delete page ${page.number}? ${
+            page.stage === 'graduated'
+              ? 'Its words stay in review with their history, but review can no longer show you this page.'
+              : `Its ${plural(page.words.length, 'word')} go back to waiting for a page.`
+          }`}
+          onConfirm={async () => {
             try {
               await api.deletePage(page.id);
               for (const stage of ['ordered', 'shuffled']) saveDrill(page, stage, null);
@@ -209,8 +204,8 @@ export function PageView({ id }: { id: number }) {
           }}
         >
           Delete this page
-        </button>
-      </div>
+        </DangerButton>
+      </DangerZone>
     </div>
   );
 }
@@ -551,16 +546,7 @@ export function Drill({
         )}
       </article>
 
-      {jpPrompt && !revealed && (
-        <div className="grade-row grade-row--two">
-          <button className="button button--again" onClick={dontKnow} title="Shortcut: 1">
-            Don’t know yet
-          </button>
-          <button className="button button--primary" onClick={() => reveal()} title="Shortcut: Space">
-            Show answer
-          </button>
-        </div>
-      )}
+      {jpPrompt && !revealed && <RevealButtons dontKnow="Don’t know yet" onDontKnow={dontKnow} onReveal={() => reveal()} />}
       {jpPrompt && revealed && gaveUp && !encoding && (
         <button className="button button--primary button--wide" autoFocus onClick={miss}>
           Continue
@@ -586,9 +572,7 @@ export function Drill({
               if (settings.autoPlay) speak(word.kana);
             }}
           />
-          <button className="button button--again button--wide" onClick={dontKnow}>
-            Don’t know yet
-          </button>
+          <RevealButtons dontKnow="Don’t know yet" onDontKnow={dontKnow} />
         </div>
       )}
       {!jpPrompt && typed && !encoding && (
