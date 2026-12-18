@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { askedReadings, checkReadings, KANJI_NEW_PER_DAY, kunParts, oneKindToday, pickToday, vectorsOf, type KanjiCardRow, type KanjiVector } from '../shared/kanjiReview';
+import { askedReadings, checkReadings, KANJI_NEW_PER_DAY, kunBoxes, kunParts, oneKindToday, pickToday, vectorsOf, type KanjiCardRow, type KanjiVector } from '../shared/kanjiReview';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import * as repo from '../worker/db';
@@ -42,9 +42,19 @@ describe('typed readings', () => {
   it('take a kun reading’s stem or the whole word, the whole one first', () => {
     expect(checkReadings(['あか'], ['あか.るい'], 'kun').right).toBe(true);
     expect(checkReadings(['あかるい'], ['あか.るい'], 'kun').right).toBe(true);
-    // A box shows its okurigana (明＿ける, 明＿く): a reading goes in its own box only.
-    expect(checkReadings(['あ', 'あ'], ['あ.ける', 'あ.く'], 'kun').right).toBe(true);
-    expect(checkReadings(['あく', 'あける'], ['あ.ける', 'あ.く'], 'kun').right).toBe(false);
+    // One box per stem: 細 is ほそ and こま, whichever word's ending you type.
+    expect(kunBoxes(['ほそ.い', 'ほそ.る', 'こま.か', 'こま.かい']).map((b) => [b.stem, b.okurigana, b.readings.length])).toEqual([
+      ['ほそ', '', 2],
+      ['こま', '', 2],
+    ]);
+    expect(checkReadings(['ほそ', 'こま'], ['ほそ.い', 'ほそ.る', 'こま.か', 'こま.かい'], 'kun').right).toBe(true);
+    expect(checkReadings(['ほそる', 'こまかい'], ['ほそ.い', 'ほそ.る', 'こま.か', 'こま.かい'], 'kun').right).toBe(true);
+    expect(checkReadings(['ほそ', 'ほそ'], ['ほそ.い', 'ほそ.る', 'こま.か', 'こま.かい'], 'kun').right).toBe(false);
+    // A box shows its ending when it has one (明＿るい, 明＿ける): a reading goes in its own box only.
+    expect(checkReadings(['あか', 'あ'], ['あか.るい', 'あ.ける'], 'kun').right).toBe(true);
+    expect(checkReadings(['あける', 'あかるい'], ['あか.るい', 'あ.ける'], 'kun').right).toBe(false);
+    // あ.ける and あ.く share a stem: one box.
+    expect(checkReadings(['あ'], ['あ.ける', 'あ.く'], 'kun').right).toBe(true);
     // Boxes with the same okurigana (none here) take their readings in any order.
     expect(checkReadings(['よる', 'よ'], ['よ', 'よる'], 'kun').right).toBe(true);
     // An empty box is a miss.
