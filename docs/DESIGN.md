@@ -379,8 +379,9 @@ one per kanji and side) with its own schedule, graded by the same
 scheduler as words (`review`, young cards capped the same way).
 
 - **Readings asked** are the ones the kanji's lesson words use
-  (`usedReadings`, the same words a batch introduction shows: the lesson's
-  linked words and the course list's words in no lesson), unless one is
+  (`usedReadings`, from the words linked to the kanji's lessons only;
+  Mikita, 18 Dec: the course list's unlinked words brought in readings
+  not learned yet), unless one is
   switched on or off by hand on the kanji's page (`kanji_readings`), which
   wins (`askedReadings`). A kanji has an on (or kun) side only while it has
   such a reading to ask (`vectorsOf`); a side that goes away keeps its card,

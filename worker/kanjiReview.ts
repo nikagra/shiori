@@ -58,15 +58,14 @@ async function forReview(study: D1Database, dict: D1Database, literals: readonly
     for (const lesson of lessons) {
       for (const k of [...lesson.kanji].filter((c) => wanted.has(c))) {
         const mine = words.get(k) ?? new Map<number, TestWord>();
-        for (const w of lessonWordsWith(courseWords, lesson.id, [k])) mine.set(w.id, w);
+        // Only words linked to the lesson (Mikita, 18 Dec): the course list's other words brought in readings not learned yet.
+        for (const w of lessonWordsWith(courseWords, lesson.id, [k]).filter((w) => w.lessons?.includes(lesson.id))) mine.set(w.id, w);
         words.set(k, mine);
       }
     }
   }
   return entries.map((entry) => {
     const theirs = [...(words.get(entry.literal)?.values() ?? [])];
-    // Linked words first: they're the lesson's own.
-    theirs.sort((a, b) => Number(!a.lessons?.length) - Number(!b.lessons?.length));
     const used = usedReadings(entry, theirs);
     const byHand = new Map(byHandRows.results.filter((r) => r.literal === entry.literal).map((r) => [r.reading, r.asked === 1]));
     return { literal: entry.literal, entry, used, byHand, readings: askedReadings(entry, used, byHand), words: theirs };

@@ -121,11 +121,20 @@ describe('kanji review', () => {
     const db = createTestDb();
     const dict = createDictDb();
     const vocab = await repo.createList(db, 'Sakura Kanji Vocab', now);
-    await repo.importWords(db, parseRenshuuExport('夜/よる - night\n夜明け/よあけ - dawn').words, vocab.id, now);
+    // 今夜 (こんや) is in the list but linked to no lesson: its ヤ isn't asked.
+    await repo.importWords(db, parseRenshuuExport('夜/よる - night\n夜明け/よあけ - dawn\n今夜/こんや - tonight').words, vocab.id, now);
     // Their per-kanji furigana come from the dictionary.
     await lookUpWords(db, dict);
     const [sakura] = await courses.listCourses(db);
     await courses.updateCourse(db, sakura.id, { listId: vocab.id }, now);
+    // 夜 and 夜明け linked to L10 (夜), 夜明け to L2 (明) too.
+    const id = async (kanji: string) => (await db.prepare('SELECT id FROM words WHERE kanji = ?').bind(kanji).first<{ id: number }>())!.id;
+    const lesson = (n: number) => sakura.lessons.find((l) => l.label === String(n))!.id;
+    await courses.linkWords(db, [
+      { lessonId: lesson(10), wordId: await id('夜') },
+      { lessonId: lesson(10), wordId: await id('夜明け') },
+      { lessonId: lesson(2), wordId: await id('夜明け') },
+    ], now);
     return { db, dict };
   }
 

@@ -10,7 +10,7 @@ test.beforeEach(async ({ request }) => {
   await resetDb(request);
 });
 
-/** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana), and 明 (L2) and 夜 (L10) introduced yesterday. */
+/** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana) and linked to their lessons, and 明 (L2) and 夜 (L10) introduced yesterday. */
 async function introduced(request: APIRequestContext) {
   expect((await request.post('/api/lists', { data: { name: 'Sakura Kanji Vocab' } })).ok()).toBeTruthy();
   const text = '明るい/あかるい - bright\n夜/よる - night';
@@ -19,8 +19,15 @@ async function introduced(request: APIRequestContext) {
     const r = await (await request.post('/api/dict/look-up')).json();
     if (r.remaining === 0) break;
   }
-  const [sakura] = (await (await request.get('/api/kanji-courses')).json()) as { id: number }[];
-  expect((await request.put(`/api/kanji-courses/${sakura.id}`, { data: { listId: await listId(request, 'Sakura Kanji Vocab') } })).ok()).toBeTruthy();
+  const [sakura] = (await (await request.get('/api/kanji-courses')).json()) as { id: number; lessons: { id: number; label: string }[] }[];
+  const list = await listId(request, 'Sakura Kanji Vocab');
+  expect((await request.put(`/api/kanji-courses/${sakura.id}`, { data: { listId: list } })).ok()).toBeTruthy();
+  // Readings come only from words linked to a lesson: 明るい to L2, 夜 to L10.
+  const words = (await (await request.get(`/api/lists/${list}/words`)).json()) as { id: number; kanji: string }[];
+  const lesson = (n: number) => sakura.lessons.find((l) => l.label === String(n))!.id;
+  const word = (kanji: string) => words.find((w) => w.kanji === kanji)!.id;
+  const links = [{ lessonId: lesson(2), wordId: word('明るい') }, { lessonId: lesson(10), wordId: word('夜') }];
+  expect((await request.post('/api/kanji-lessons/links', { data: { links } })).ok()).toBeTruthy();
   expect((await request.put('/api/kanji/introduced', { data: { kanji: ['夜', '明'], introduced: true } })).ok()).toBeTruthy();
   expect((await request.post('/api/test/kanji-due')).ok()).toBeTruthy();
 }
