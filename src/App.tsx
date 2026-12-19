@@ -20,6 +20,8 @@ import { KanjiCourse, KanjiCourses, LinkWords } from './screens/KanjiCourses';
 import { KanjiLesson } from './screens/KanjiLesson';
 import { KanjiBatch } from './screens/KanjiBatch';
 import { KanjiReview } from './screens/KanjiReview';
+import { Pairs, PairSet } from './screens/Pairs';
+import { PairEditor } from './screens/PairEditor';
 import { stopSpeaking } from './speech';
 
 // Hash routes: #/ (Today), #/review (#/review?then=kanji goes on to kanji after), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
@@ -28,6 +30,7 @@ import { stopSpeaking } from './speech';
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
+// #/pairs (the Pairs tab: pair sets; #/pairs/3 a pair's editor), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it),
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
 /** The route, and `visit`, which counts address changes: a screen keyed on it starts afresh each time you go to it (the Dictionary tab clears the search). */
@@ -50,8 +53,8 @@ function useHashRoute() {
 
 /**
  * The bottom bar: one tab per kind of practice, each with its learning and
- * practice (Mikita, 17 Dec 2026: words and kanji side by side, verb pairs to
- * come; the daily review of all of them on Today). Lists sit under Words; the
+ * practice (Mikita, 17 Dec 2026: words, kanji and pairs side by side; the
+ * daily review of all of them on Today). Lists sit under Words; the
  * dictionary and settings are in the top bar. `sections` are the screens each
  * tab holds, so it shows as the one you are in.
  */
@@ -59,6 +62,7 @@ const TABS = [
   { href: '#/', label: 'Today', sections: ['', 'review', 'kanji-review', 'check'] },
   { href: '#/words', label: 'Words', sections: ['words', 'pages', 'practise', 'lists'] },
   { href: '#/kanji-courses', label: 'Kanji', sections: ['kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji'] },
+  { href: '#/pairs', label: 'Pairs', sections: ['pairs', 'pair-sets'] },
 ] as const;
 
 const SearchIcon = () => (
@@ -181,6 +185,12 @@ export function App() {
       ) : (
         <KanjiLesson key={id} id={Number(id)} />
       );
+      break;
+    case 'pairs':
+      screen = idParam(id) ? <PairEditor key={id} id={Number(id)} setId={null} /> : <Pairs key={visit} />;
+      break;
+    case 'pair-sets':
+      screen = !idParam(id) ? <Pairs key={visit} /> : sub === 'new' ? <PairEditor key={visit} id={null} setId={Number(id)} /> : <PairSet key={visit} id={Number(id)} />;
       break;
     case 'lists':
       screen = id ? (

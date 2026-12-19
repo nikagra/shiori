@@ -1,6 +1,7 @@
 // Typed client for the Shiori API.
 
 import { parseBackup, type Backup, type NightlyStatus } from '../shared/backup';
+import type { Pair, PairInput, PairRef, PairSetDetail, PairSetSummary } from '../shared/pairs';
 import type { FuriganaPrefs, Ruby } from '../shared/furigana';
 import type { DictEntry, Inflection } from '../shared/dictionary';
 import type { WordPart } from '../shared/wordParts';
@@ -382,6 +383,20 @@ export const api = {
   /** `due`: the card's due date as it was shown, so a retried answer that already got through isn't counted twice. */
   submitReview: (cardId: number, body: { rating: number; hintUsed: boolean; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number; leech: boolean }>('POST', `/review/${cardId}`, body),
+  pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
+  pairSet: (id: number) => call<PairSetDetail>('GET', `/pair-sets/${id}`),
+  createPairSet: (name: string) => call<{ id: number }>('POST', '/pair-sets', { name }),
+  renamePairSet: (id: number, name: string) => call<{ ok: true }>('PUT', `/pair-sets/${id}`, { name }),
+  /** Its pairs that are in no other set go with it. */
+  deletePairSet: (id: number) => call<{ pairsDeleted: number }>('DELETE', `/pair-sets/${id}`),
+  pair: (id: number) => call<Pair>('GET', `/pairs/${id}`),
+  createPair: (pair: PairInput) => call<Pair>('POST', '/pairs', pair),
+  /** Replaces the pair with what you send: its words, hook, sentences and sets. */
+  updatePair: (id: number, pair: PairInput) => call<Pair>('PUT', `/pairs/${id}`, pair),
+  deletePair: (id: number) => call<{ ok: true }>('DELETE', `/pairs/${id}`),
+  /** The pairs a word is in, by its dictionary entry or its spelling. */
+  pairsOfWord: (w: { seq: number | null; kanji: string | null; kana: string }) =>
+    call<PairRef[]>('GET', `/pairs/of-word?${new URLSearchParams({ seq: w.seq ? String(w.seq) : '', kanji: w.kanji ?? '', kana: w.kana })}`),
 };
 
 export const writtenForm = (w: Pick<Word, 'kanji' | 'kana'>) => w.kanji ?? w.kana;
