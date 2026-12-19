@@ -544,7 +544,7 @@ covered).
   with its kana, its two meanings beside it, one under the other. "Hide
   meanings" or "Hide pairs" covers a side (the page's `SelfTest`, with its
   own labels), and a tap turns a pair over. With nothing hidden, a tap
-  opens the pair's editor (`#/pairs/12`; a new one is
+  opens the pair's editor (`#/pairs/12?set=1`, Back and Save return to that set; a new one is
   `#/pair-sets/1/new`).
 - **Test sentences**: each side can hold sentences as a school test gives
   them (the L1・L2 自他動詞 mini test: two columns, jidoushi left, five rows):
@@ -925,7 +925,7 @@ can join later without a third copy.
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
-  practice): the bottom bar is Today · Words · Kanji (Pairs to come), each
+  practice): the bottom bar is Today · Words · Kanji · Pairs, each
   tab the home of its kind: Words has pages, practice and lists; Kanji
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test

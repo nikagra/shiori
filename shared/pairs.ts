@@ -13,11 +13,11 @@ export type PairKind = (typeof PAIR_KINDS)[number];
 export const PAIR_SIDES = ['first', 'second'] as const;
 export type PairSide = (typeof PAIR_SIDES)[number];
 
-/** How each kind names its two sides, and what the kind is called. */
-export const KIND_INFO: Record<PairKind, { name: string; first: string; second: string }> = {
-  transitivity: { name: 'Jidoushi and tadoushi', first: 'Jidoushi', second: 'Tadoushi' },
-  direction: { name: 'Two directions', first: 'Giving', second: 'Getting' },
-  confusable: { name: 'Easy to confuse', first: 'First', second: 'Second' },
+/** How each kind names its two sides, what the kind is called, and the order it's learned in. */
+export const KIND_INFO: Record<PairKind, { name: string; first: string; second: string; order: string }> = {
+  transitivity: { name: 'Jidoushi and tadoushi', first: 'Jidoushi', second: 'Tadoushi', order: 'Jidoushi first, then tadoushi.' },
+  direction: { name: 'Two directions', first: 'Giving', second: 'Getting', order: 'The giving side first, then the getting side.' },
+  confusable: { name: 'Easy to confuse', first: 'One word', second: 'The other word', order: 'Two words to keep apart, in the order you choose.' },
 };
 
 /** Longest set name, meaning, hint or hook. */

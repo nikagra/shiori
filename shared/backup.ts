@@ -217,7 +217,7 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   const keepCourse = ['UPDATE kanji_courses SET list_id = NULL;'];
   // The same for pairs: a backup from before them keeps the starting pairs.
   const hasPairs = backup.schema >= TABLE_SINCE.pairs || backup.tables.pairs.length > 0;
-  const clearPairs = ['DELETE FROM pair_sentences;', 'DELETE FROM pair_set_pairs;', 'DELETE FROM pairs;', 'DELETE FROM pair_sets;'];
+  const clearPairs = [...PAIR_TABLES].reverse().map((t) => `DELETE FROM ${t};`);
   if (replace) {
     for (const table of [...BACKUP_TABLES].reverse()) {
       if (PAIR_TABLES.includes(table)) {

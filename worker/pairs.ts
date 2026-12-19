@@ -226,37 +226,48 @@ const pairValues = (p: PairInput) => [
   p.hook,
 ];
 
-function sentenceStatements(db: D1Database, pairId: number, list: PairSentence[]) {
+/**
+ * SQL for the pair: its id, or (null) the pair just made in the same batch,
+ * the newest one, as a batch runs as one transaction.
+ */
+const pairIdSql = (pairId: number | null) => (pairId === null ? '(SELECT MAX(id) FROM pairs)' : '?');
+const pairIdArgs = (pairId: number | null) => (pairId === null ? [] : [pairId]);
+
+function sentenceStatements(db: D1Database, pairId: number | null, list: PairSentence[]) {
   return list.map((s, i) =>
-    db.prepare('INSERT INTO pair_sentences (pair_id, side, sentence, hint, answer, position) VALUES (?, ?, ?, ?, ?, ?)').bind(pairId, s.side, s.sentence, s.hint, s.answer, i + 1),
+    db
+      .prepare(`INSERT INTO pair_sentences (pair_id, side, sentence, hint, answer, position) VALUES (${pairIdSql(pairId)}, ?, ?, ?, ?, ?)`)
+      .bind(...pairIdArgs(pairId), s.side, s.sentence, s.hint, s.answer, i + 1),
   );
 }
 
 /** Puts the pair at the end of each of these sets it isn't in yet. */
-function joinSets(db: D1Database, pairId: number, sets: number[]) {
+function joinSets(db: D1Database, pairId: number | null, sets: number[]) {
   return sets.map((setId) =>
     db
       .prepare(
         `INSERT OR IGNORE INTO pair_set_pairs (set_id, pair_id, position)
-         VALUES (?, ?, (SELECT IFNULL(MAX(position), 0) + 1 FROM pair_set_pairs WHERE set_id = ?))`,
+         VALUES (?, ${pairIdSql(pairId)}, (SELECT IFNULL(MAX(position), 0) + 1 FROM pair_set_pairs WHERE set_id = ?))`,
       )
-      .bind(setId, pairId, setId),
+      .bind(setId, ...pairIdArgs(pairId), setId),
   );
 }
 
 export async function createPair(db: D1Database, body: unknown, now: Date): Promise<Pair> {
   const p = await pairInput(db, body);
   await refuseDuplicate(db, p, null);
-  const row = await db
-    .prepare(
-      `INSERT INTO pairs (kind, first_kanji, first_kana, first_seq, first_meaning, second_kanji, second_kana, second_seq, second_meaning, hook, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    )
-    .bind(...pairValues(p), iso(now), iso(now))
-    .first<{ id: number }>();
-  const id = row!.id;
-  await db.batch([...sentenceStatements(db, id, p.sentences), ...joinSets(db, id, p.sets)]);
-  return getPair(db, id);
+  // One batch: the pair, its sentences and its sets, or nothing.
+  const [made] = await db.batch<{ id: number }>([
+    db
+      .prepare(
+        `INSERT INTO pairs (kind, first_kanji, first_kana, first_seq, first_meaning, second_kanji, second_kana, second_seq, second_meaning, hook, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      )
+      .bind(...pairValues(p), iso(now), iso(now)),
+    ...sentenceStatements(db, null, p.sentences),
+    ...joinSets(db, null, p.sets),
+  ]);
+  return getPair(db, made.results[0].id);
 }
 
 /** Replaces a pair with what you send: its words, hook, sentences and sets. */

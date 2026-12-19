@@ -22,13 +22,17 @@ import {
   type PairWord,
 } from '../../shared/pairs';
 
-// A pair's editor (#/pairs/3, or #/pair-sets/1/new for a new pair in set 1):
+// A pair's editor (#/pairs/3?set=1 opened from set 1, or #/pair-sets/1/new for a new pair in set 1):
 // its two words in their order, found in the dictionary or typed, what kind of
 // pair it is, a hook, the test sentences for each side and the sets it is in.
 
 const EMPTY_WORD: PairWord = { kanji: null, kana: '', seq: null, meaning: '' };
 
-/** One side's word: found in the dictionary, then its spelling, kana and meaning as you want them. */
+/**
+ * One side's word: found in the dictionary, then its spelling, kana and
+ * meaning as you want them. Changing its spelling or kana makes it a word
+ * typed by hand, no longer that entry; its meaning can change freely.
+ */
 function WordField({ label, word, onChange }: { label: string; word: PairWord; onChange: (w: PairWord) => void }) {
   const search = useDictSearch();
   const [finding, setFinding] = useState(!word.kana);
@@ -69,11 +73,11 @@ function WordField({ label, word, onChange }: { label: string; word: PairWord; o
           </div>
           <label className="stack stack--tight">
             <span className="small">Kanji</span>
-            <input lang="ja" value={word.kanji ?? ''} maxLength={MAX_PAIR_WORD} onChange={(e) => onChange({ ...word, kanji: e.target.value || null })} />
+            <input lang="ja" value={word.kanji ?? ''} maxLength={MAX_PAIR_WORD} onChange={(e) => onChange({ ...word, kanji: e.target.value || null, seq: null })} />
           </label>
           <label className="stack stack--tight">
             <span className="small">Kana</span>
-            <input lang="ja" value={word.kana} maxLength={MAX_PAIR_WORD} onChange={(e) => onChange({ ...word, kana: e.target.value })} />
+            <input lang="ja" value={word.kana} maxLength={MAX_PAIR_WORD} onChange={(e) => onChange({ ...word, kana: e.target.value, seq: null })} />
           </label>
           <label className="stack stack--tight">
             <span className="small">Meaning</span>
@@ -125,7 +129,7 @@ function Sentences({ side, label, sentences, onChange }: { side: PairSide; label
   );
 }
 
-/** Changes a pair (`id`), or makes one in `setId`. */
+/** Changes a pair (`id`, opened from set `setId`), or makes one in `setId`. */
 export function PairEditor({ id, setId }: { id: number | null; setId: number | null }) {
   const [pair, setPair] = useState<PairInput | null>(
     id === null ? { kind: 'transitivity', first: EMPTY_WORD, second: EMPTY_WORD, hook: null, sentences: [], sets: setId ? [setId] : [] } : null,
@@ -169,9 +173,7 @@ export function PairEditor({ id, setId }: { id: number | null; setId: number | n
           ))}
         </select>
       </label>
-      <p className="muted small">
-        {info.first} first, then {info.second.toLowerCase()}: the pair is learned in this order.
-      </p>
+      <p className="muted small">{info.order} The pair is learned as one item, in this order.</p>
       {PAIR_SIDES.map((side) => (
         <WordField key={side} label={info[side]} word={pair[side]} onChange={(w) => setPair({ ...pair, [side]: w })} />
       ))}

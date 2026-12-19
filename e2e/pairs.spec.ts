@@ -15,7 +15,7 @@ test('the starting set as a notepad: each pair in its order, one side covered', 
   await tab(page, 'Pairs').click();
   await expect(page).toHaveURL(/#\/pairs$/);
   await expect(page.getByTestId('pair-set')).toHaveText(/My pairs\s*53 pairs/);
-  await shot(page, testInfo, '170-pair-sets');
+  await shot(page, testInfo, '180-pair-sets');
 
   await page.getByTestId('pair-set').click();
   await expect(page.getByRole('heading', { name: 'My pairs' })).toBeVisible();
@@ -27,7 +27,7 @@ test('the starting set as a notepad: each pair in its order, one side covered', 
   await expect(rows.first()).toContainText('to line upto line (things) up');
   await expect(page.getByText('Jidoushi first, then tadoushi.')).toBeVisible();
   await expectNoHorizontalScroll(page);
-  await shot(page, testInfo, '171-pair-set');
+  await shot(page, testInfo, '181-pair-set');
 
   // Hide the pairs and recall each from its meanings; a tap turns one over.
   await page.getByRole('button', { name: 'Hide pairs' }).click();
@@ -36,16 +36,22 @@ test('the starting set as a notepad: each pair in its order, one side covered', 
   await rows.nth(11).getByRole('button').click();
   await expect(rows.nth(11)).toContainText('開く・開ける');
   await expect(rows.first()).not.toContainText('並ぶ');
-  await shot(page, testInfo, '172-pair-set-hide-pairs');
+  await shot(page, testInfo, '182-pair-set-hide-pairs');
   await page.getByRole('button', { name: 'Hide meanings' }).click();
   await expect(rows.first()).toContainText('並ぶ・並べる');
   await expect(rows.first()).not.toContainText('to line up');
   // Show all again: a tap opens the pair's editor.
   await page.getByRole('button', { name: 'Show all' }).click();
   await rows.nth(11).getByRole('link').click();
-  await expect(page).toHaveURL(/#\/pairs\/12$/);
+  await expect(page).toHaveURL(/#\/pairs\/12\?set=1$/);
   await expect(page.getByRole('heading', { name: '開く・開ける' })).toBeVisible();
   await expect(page.getByLabel('Kind of pair')).toHaveValue('transitivity');
+  // Its words are from the dictionary; retyping one makes it a word typed by hand.
+  const first = page.getByRole('group', { name: 'Jidoushi' });
+  await expect(first.getByText('From the dictionary')).toBeVisible();
+  await first.getByLabel('Kanji').fill('空く');
+  await expect(first.getByText('Typed by hand')).toBeVisible();
+  await expect(first.getByRole('button', { name: 'Find it in the dictionary' })).toBeVisible();
 });
 
 test('a new set with a pair found in the dictionary and typed by hand, and its test sentences', async ({ page }, testInfo) => {
@@ -85,7 +91,7 @@ test('a new set with a pair found in the dictionary and typed by hand, and its t
   await page.getByLabel('Tadoushi sentence 1', { exact: true }).fill('本を棚に＿＿ください。');
   await page.getByLabel('Tadoushi answer 1', { exact: true }).fill('戻して');
   await expectNoHorizontalScroll(page);
-  await shot(page, testInfo, '173-pair-new');
+  await shot(page, testInfo, '183-pair-new');
   await page.getByRole('button', { name: 'Add pair' }).click();
 
   await expect(page.getByRole('heading', { name: 'L1・L2 自他動詞' })).toBeVisible();
@@ -114,6 +120,9 @@ test('a new set with a pair found in the dictionary and typed by hand, and its t
   await page.getByRole('group', { name: 'Sets' }).getByLabel('My pairs').check();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { name: 'L1・L2 自他動詞' })).toBeVisible();
+  // Opened again from this set, Back goes to this set, not to My pairs.
+  await page.getByTestId('pair-row').getByRole('link').click();
+  await expect(page.getByRole('link', { name: '‹ L1・L2 自他動詞' })).toBeVisible();
   await page.goto('/#/pairs');
   await expect(page.getByTestId('pair-set').first()).toHaveText(/My pairs\s*54 pairs/);
 });
@@ -121,7 +130,7 @@ test('a new set with a pair found in the dictionary and typed by hand, and its t
 test('a word’s dictionary entry shows the pair it is in', async ({ page }, testInfo) => {
   await page.goto('/#/dict/1600270');
   await expect(page.getByTestId('word-pairs')).toHaveText('Pair: 乗る・乗せる');
-  await shot(page, testInfo, '174-dict-entry-pair');
+  await shot(page, testInfo, '184-dict-entry-pair');
   await page.getByTestId('word-pairs').getByRole('link').click();
   await expect(page).toHaveURL(/#\/pairs\/5$/);
   await expect(page.getByRole('heading', { name: '乗る・乗せる' })).toBeVisible();

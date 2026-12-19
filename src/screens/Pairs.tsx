@@ -69,7 +69,7 @@ export function Pairs() {
 }
 
 /** One pair as a row of the notepad: the pair in its order, and its meanings. */
-function PairRow({ pair, cover, flipped, onTap }: { pair: Pair; cover: Cover | null; flipped: boolean; onTap: () => void }) {
+function PairRow({ pair, setId, cover, flipped, onTap }: { pair: Pair; setId: number; cover: Cover | null; flipped: boolean; onTap: () => void }) {
   const hidePair = cover === 'japanese' && !flipped;
   const hideMeaning = cover === 'meaning' && !flipped;
   const body = (
@@ -110,7 +110,7 @@ function PairRow({ pair, cover, flipped, onTap }: { pair: Pair; cover: Cover | n
           {body}
         </button>
       ) : (
-        <a className="pair-row__body" href={pairHref(pair.id)}>
+        <a className="pair-row__body" href={pairHref(pair.id, setId)}>
           {body}
         </a>
       )}
@@ -168,14 +168,10 @@ export function PairSet({ id }: { id: number }) {
             onCoverAll={() => setFlipped(new Set())}
             idleHint="Tap a pair to change it."
           />
-          {only && (
-            <p className="muted small">
-              {only.first} first, then {only.second.toLowerCase()}.
-            </p>
-          )}
+          {only && <p className="muted small">{only.order}</p>}
           <ol className="pair-list" aria-label="Pairs">
             {set.pairs.map((p) => (
-              <PairRow key={p.id} pair={p} cover={cover} flipped={flipped.has(p.id)} onTap={() => turnOver(p.id)} />
+              <PairRow key={p.id} pair={p} setId={set.id} cover={cover} flipped={flipped.has(p.id)} onTap={() => turnOver(p.id)} />
             ))}
           </ol>
         </>
