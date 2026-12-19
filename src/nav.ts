@@ -83,3 +83,12 @@ export const lessonHref = (id: number) => hashFor(`kanji-lessons/${id}`);
 
 /** A batch of a lesson to learn (1-based). */
 export const batchHref = (lessonId: number, number: number) => hashFor(`kanji-lessons/${lessonId}/batches/${number}`);
+
+/** A pair set's page: its pairs side by side, to study. */
+export const pairSetHref = (id: number) => hashFor(`pair-sets/${id}`);
+
+/** A pair's editor; `fromSet` is the set you opened it from, which Back and Save return to. */
+export const pairHref = (id: number, fromSet?: number) => hashFor(`pairs/${id}`, { set: fromSet });
+
+/** The editor for a new pair in this set. */
+export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);

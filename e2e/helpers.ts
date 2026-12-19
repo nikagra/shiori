@@ -75,8 +75,8 @@ export async function typeItOnce(page: Page, kana: string) {
   await once.getByRole('button', { name: 'Check' }).click();
 }
 
-/** A tab of the bottom bar: Today, Words or Kanji. */
-export const tab = (page: Page, name: 'Today' | 'Words' | 'Kanji') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+/** A tab of the bottom bar: Today, Words, Kanji or Pairs. */
+export const tab = (page: Page, name: 'Today' | 'Words' | 'Kanji' | 'Pairs') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
 /** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana), and 明 (L2) and 夜 (L10) introduced yesterday. */
 export async function introduced(request: APIRequestContext) {

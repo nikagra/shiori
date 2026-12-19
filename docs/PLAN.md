@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-18)
+## Status (2026-12-19)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -28,6 +28,8 @@ here (status notes and finished steps up to 17 Dec 2026), see
   words linked to lessons, batches of three to learn, FSRS review on four
   sides (writing, meaning, on, kun), test practice, and lesson and summary
   tests with readiness.
+- **Pairs**: sets of pairs learned as one item (jidoushi first), Mikita's
+  53 to start; learning and review come next.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -62,7 +64,7 @@ order (Mikita chose safety and tidying first):
    screen (Delete lesson no longer borrows the Again button); back links are
    all "‹ …" at the top left. See "Screens: shared shapes" in DESIGN.md.
 3. ~~**Navigation and Today.**~~ Done (18 Dec, after Mikita's OK on the
-   sketch): bottom bar Today · Words · Kanji (Pairs joins with step 5), the
+   sketch): bottom bar Today · Words · Kanji (Pairs joined with step 5), the
    dictionary and Settings as icons in the top bar. Today merges Home and
    Review: one "Start review" for words then kanji (`#/review?then=kanji`),
    Only words / Only kanji, Learn new per type (the page under way or the
@@ -79,12 +81,26 @@ order (Mikita chose safety and tidying first):
    there. Review cards' kanji and a hook's parts are links again. Later:
    dictionary links from the page grid, and the phone's Back closing the
    sheet (now it leaves the screen underneath).
-5. **Verb pairs (jidoushi/tadoushi)** (Mikita, 28 Oct and 17 Dec): a pair is
-   learned as one item, always in the order 自 → 他; pairs proposed from the
-   dictionary's vi/vt tags and grouped by ending pattern; pair pages and one
-   FSRS card per pair inside the daily review. Later, the same pairs for
-   related words you mix up, such as 貸す/借りる (Mikita, 17 Dec, from the
-   test: not now, but an important learning vector).
+5. **Pairs** (Mikita, 28 Oct, 17-19 Dec;
+   [plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz), agreed 19 Dec):
+   a pair is learned as one item, always in its order: jidoushi then
+   tadoushi (開く・開ける), the giving side first for two directions
+   (貸す・借りる), and confusable words (自転車・自動車) too. Three PRs:
+   - Phase 1, pairs and pair sets (this PR, 19 Dec): a Pairs tab with sets
+     you define (Mikita's 53 pairs come as "My pairs"), each set as a
+     notepad (the pair next to its meanings, hide one side, tap to turn
+     over), a pair's editor (its two words from the dictionary or typed,
+     its kind, hook, test sentences and sets), and a word's pairs on its
+     editor and its dictionary entry. A pair adds nothing to a list.
+     Migration `0014_pairs`: run `npm run db:migrate:local` after pulling.
+     Not yet: proposing a partner from the dictionary's vi/vt tags.
+   - Phase 2, learn and review: groups to learn with a check, two FSRS
+     cards per pair (pair → meaning, meaning → pair, typed in order), part
+     of the daily review with a pairs-only option, and a set's test
+     practice in the school test's shape (two columns, five rows, a
+     sentence with a blank and an English hint for the form).
+   - Phase 3: a set's tests with a date, and pair leeches if needed.
+     ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,
    wrong okurigana) and misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already

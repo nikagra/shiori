@@ -9,6 +9,7 @@ import * as db from './db';
 import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
+import * as pairs from './pairs';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
@@ -399,6 +400,28 @@ app.put('/words/:id/lists', async (c) => {
   const body = await c.req.json<{ listId?: unknown; member?: unknown }>();
   if (typeof body.member !== 'boolean') throw new db.AppError(400, 'member must be true or false');
   return c.json(await db.setWordList(c.env.DB, intParam(c.req.param('id'), 'id'), intParam(body.listId, 'listId'), body.member, new Date()));
+});
+
+// Pairs and pair sets (worker/pairs.ts).
+app.get('/pair-sets', async (c) => c.json(await pairs.listSets(c.env.DB)));
+app.post('/pair-sets', async (c) => c.json(await pairs.createSet(c.env.DB, await c.req.json(), new Date()), 201));
+app.get('/pair-sets/:id', async (c) => c.json(await pairs.getSet(c.env.DB, intParam(c.req.param('id'), 'id'))));
+app.put('/pair-sets/:id', async (c) => {
+  await pairs.renameSet(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date());
+  return c.json({ ok: true });
+});
+app.delete('/pair-sets/:id', async (c) => c.json(await pairs.deleteSet(c.env.DB, intParam(c.req.param('id'), 'id'))));
+app.post('/pairs', async (c) => c.json(await pairs.createPair(c.env.DB, await c.req.json(), new Date()), 201));
+// The pairs a word is in: ?seq= its dictionary entry, ?kana= and ?kanji= its spelling.
+app.get('/pairs/of-word', async (c) => {
+  const seq = c.req.query('seq');
+  return c.json(await pairs.pairsOfWord(c.env.DB, { seq: seq ? intParam(seq, 'seq') : null, kanji: c.req.query('kanji') || null, kana: c.req.query('kana') ?? '' }));
+});
+app.get('/pairs/:id', async (c) => c.json(await pairs.getPair(c.env.DB, intParam(c.req.param('id'), 'id'))));
+app.put('/pairs/:id', async (c) => c.json(await pairs.updatePair(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
+app.delete('/pairs/:id', async (c) => {
+  await pairs.deletePair(c.env.DB, intParam(c.req.param('id'), 'id'));
+  return c.json({ ok: true });
 });
 
 app.get('/study', async (c) => c.json(await db.getStudy(c.env.DB)));

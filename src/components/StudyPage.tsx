@@ -56,13 +56,16 @@ export function StudyPage({
   );
 }
 
-function SelfTest({
+/** Cover one side and turn items over: a page's cards, or a set's pairs (`labels` names the sides). */
+export function SelfTest({
   cover,
   onCover,
   allFlipped,
   onCoverAll,
   idleHint,
+  labels = { meaning: 'Hide meanings', japanese: 'Hide Japanese' },
 }: {
+  labels?: Record<Cover, string>;
   cover: Cover | null;
   onCover: (cover: Cover | null) => void;
   allFlipped: boolean;
@@ -72,8 +75,8 @@ function SelfTest({
 }) {
   const options: [Cover | null, string][] = [
     [null, 'Show all'],
-    ['meaning', 'Hide meanings'],
-    ['japanese', 'Hide Japanese'],
+    ['meaning', labels.meaning],
+    ['japanese', labels.japanese],
   ];
   return (
     <section className="stack stack--tight" aria-label="Test yourself">
@@ -88,7 +91,7 @@ function SelfTest({
         <p className="muted small" data-testid="self-test-hint">
           {cover ? (
             <>
-              Tap a card to turn it over. Not counted: go round as often as you like.{' '}
+              Tap one to turn it over. Not counted: go round as often as you like.{' '}
               {allFlipped && (
                 <button type="button" className="link-button" onClick={onCoverAll}>
                   Cover them all again

@@ -23,11 +23,18 @@ export const BACKUP_TABLES = [
   'kanji_review_log',
   'kanji_readings',
   'kanji_tests',
+  'pair_sets',
+  'pairs',
+  'pair_set_pairs',
+  'pair_sentences',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** The kanji course tables (0009): a database starts with one course in them. */
 const COURSE_TABLES: readonly BackupTable[] = ['kanji_courses', 'kanji_lessons', 'kanji_lesson_kanji', 'kanji_lesson_words'];
+
+/** The pair tables (0014): a database starts with Mikita's 53 pairs in them. */
+const PAIR_TABLES: readonly BackupTable[] = ['pair_sets', 'pairs', 'pair_set_pairs', 'pair_sentences'];
 
 /** The migration that added each table: a backup from before it has no rows for it. */
 export const TABLE_SINCE: Record<BackupTable, string> = {
@@ -50,10 +57,14 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   kanji_review_log: '0012_kanji_cards',
   kanji_readings: '0012_kanji_cards',
   kanji_tests: '0013_kanji_tests',
+  pair_sets: '0014_pairs',
+  pairs: '0014_pairs',
+  pair_set_pairs: '0014_pairs',
+  pair_sentences: '0014_pairs',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0013_kanji_tests';
+export const BACKUP_SCHEMA = '0014_pairs';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -204,9 +215,14 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   // them.
   const hasCourses = backup.schema >= TABLE_SINCE.kanji_courses || backup.tables.kanji_courses.length > 0;
   const keepCourse = ['UPDATE kanji_courses SET list_id = NULL;'];
+  // The same for pairs: a backup from before them keeps the starting pairs.
+  const hasPairs = backup.schema >= TABLE_SINCE.pairs || backup.tables.pairs.length > 0;
+  const clearPairs = [...PAIR_TABLES].reverse().map((t) => `DELETE FROM ${t};`);
   if (replace) {
     for (const table of [...BACKUP_TABLES].reverse()) {
-      if (hasCourses || !COURSE_TABLES.includes(table)) lines.push(`DELETE FROM ${table};`);
+      if (PAIR_TABLES.includes(table)) {
+        if (hasPairs) lines.push(`DELETE FROM ${table};`);
+      } else if (hasCourses || !COURSE_TABLES.includes(table)) lines.push(`DELETE FROM ${table};`);
       else if (table === 'kanji_lesson_words') lines.push(`DELETE FROM ${table};`);
     }
     if (!hasCourses) lines.splice(1, 0, ...keepCourse);
@@ -214,6 +230,7 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
     if (hasCourses) lines.push('DELETE FROM kanji_tests;', 'DELETE FROM kanji_lesson_words;', 'DELETE FROM kanji_lesson_kanji;', 'DELETE FROM kanji_lessons;', 'DELETE FROM kanji_courses;');
     else lines.push(...keepCourse);
     if (backup.schema >= TABLE_SINCE.lists) lines.push('DELETE FROM lists;');
+    if (hasPairs) lines.push(...clearPairs);
   }
   for (const table of BACKUP_TABLES) {
     for (const row of backup.tables[table]) {

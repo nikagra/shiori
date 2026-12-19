@@ -518,6 +518,43 @@ FSRS (kanji cards come after the test).
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
 
+### Pairs (`shared/pairs.ts`, `worker/pairs.ts`, Pairs, PairEditor, WordPairs)
+
+Mikita, 17-19 Dec 2026 ([plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz)):
+two words you keep apart are learned as one item, in a fixed order. There is
+no rule that says which verb of 開く/開ける is which, so learning them apart
+mixes them up even when both are known; the pair in order is what you
+remember, as he does on paper (the pair next to its meanings, one side
+covered).
+
+- **A pair** has a kind and two sides in order: `transitivity` (jidoushi,
+  then tadoushi), `direction` (the giving side first: 貸す・借りる) or
+  `confusable` (自転車・自動車). Each side holds its own word: spelling, kana,
+  dictionary entry (or none, typed by hand) and a short meaning. So making
+  a pair adds nothing to a list, and a pair needn't wait for its words to
+  be learned: it's a good way to learn a verb (Mikita, 19 Dec). The same two
+  words in the same order make a pair only once; the other way round is
+  another pair.
+- **Pair sets** are defined by you, as a class defines the pairs a test
+  covers. A pair can be in several sets; deleting a set deletes the pairs
+  that are in no other set. Mikita's own list of 53 pairs comes as "My pairs"
+  (migration `0014_pairs`, `shared/pairSeed.ts`; each side's entry looked up
+  in the pinned JMdict: 止める is two, とめる and やめる).
+- **A set's page** (`#/pair-sets/1`) is a notepad: each pair in its order
+  with its kana, its two meanings beside it, one under the other. "Hide
+  meanings" or "Hide pairs" covers a side (the page's `SelfTest`, with its
+  own labels), and a tap turns a pair over. With nothing hidden, a tap
+  opens the pair's editor (`#/pairs/12?set=1`, Back and Save return to that set; a new one is
+  `#/pair-sets/1/new`).
+- **Test sentences**: each side can hold sentences as a school test gives
+  them (the L1・L2 自他動詞 mini test: two columns, jidoushi left, five rows):
+  the sentence with ＿＿ where the verb goes, an English hint for the form
+  wanted ("decided") and the answer in that form (決めた). They're for test
+  practice (phase 2).
+- **A word's pairs** show on its editor and its dictionary entry
+  (`WordPairs`, `GET /api/pairs/of-word`), matched by dictionary entry, or by
+  spelling and kana when either side has none.
+
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
 - A new page takes 10, 12 or 15 words (`PAGE_SIZES`), all from one list
@@ -888,7 +925,7 @@ can join later without a third copy.
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
-  practice): the bottom bar is Today · Words · Kanji (Pairs to come), each
+  practice): the bottom bar is Today · Words · Kanji · Pairs, each
   tab the home of its kind: Words has pages, practice and lists; Kanji
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test
@@ -960,6 +997,11 @@ can join later without a third copy.
   `kanji_lesson_words` (migration `0009_kanji_courses`): a course's name
   and word list, its lessons in order, each lesson's kanji in order, and
   the words linked to it (Kanji courses above).
+- `pair_sets`, `pairs`, `pair_set_pairs` and `pair_sentences` (migration
+  `0014_pairs`): your sets in order, each pair's kind and two sides
+  (`first_*`, `second_*`: kanji, kana, dictionary entry, meaning) and hook,
+  which sets hold it and where, and its test sentences per side (Pairs
+  above).
 
 ## Development and testing
 

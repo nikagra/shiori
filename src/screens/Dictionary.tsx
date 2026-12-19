@@ -3,6 +3,7 @@ import { api, type MyEntryWord } from '../api';
 import { DictResults, DictSearchBox, otherForms, SenseList, useDictSearch } from '../components/DictSearch';
 import { AddToList } from '../components/AddToList';
 import { WordLists } from '../components/WordLists';
+import { WordPairs } from '../components/WordPairs';
 import { WordParts } from '../components/HookEditor';
 import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { BackLink, Notice, plural, SpeakButton, Written } from '../components/ui';
@@ -192,6 +193,7 @@ export function DictEntryPage({ seq, ctx }: { seq: number; ctx: DictContext }) {
             {kanji && usuallyKana(entry, kanji, kana) && 'usually written in kana'}
           </p>
         )}
+        <WordPairs word={{ seq, kanji: kanji ?? null, kana }} />
         {kanji && <WordParts word={{ kanji }} linkTo={(part) => entryHref(part, { ...ctx, from: [...(ctx.from ?? []), seq] })} />}
       </section>
 

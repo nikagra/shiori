@@ -1837,3 +1837,89 @@ body.sheet-open {
     display: none;
   }
 }
+
+/* A pair set as a notepad (Pairs.tsx): each pair in its order, its meanings beside it. */
+.pair-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pair-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding-right: 4px;
+}
+
+.pair-row__body {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.pair-row__pair {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pair-row__words {
+  font-family: var(--font-jp);
+  font-size: 1.2rem;
+}
+
+.pair-row__kana {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.pair-row__words span,
+.pair-row__kana span {
+  white-space: nowrap;
+}
+
+/* The two meanings one under the other, in the pair's order. */
+.pair-row__meaning {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.pair-row__dot {
+  color: var(--ink-soft);
+}
+
+.pair-row__covered {
+  color: var(--ink-soft);
+  letter-spacing: 0.2em;
+}
+
+.pair-sentence + .pair-sentence {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.pair-sentence .row input {
+  flex: 1;
+  min-width: 0;
+}

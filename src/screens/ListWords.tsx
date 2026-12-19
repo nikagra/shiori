@@ -7,6 +7,7 @@ import { useWordFilter, WordFilter } from '../components/WordFilter';
 import { DictResults, DictSearchBox, SenseList, useDictSearch, useDictStatus } from '../components/DictSearch';
 import { KanjiStrip } from '../components/KanjiStrip';
 import { WordKanjiLessons } from '../components/WordKanjiLessons';
+import { WordPairs } from '../components/WordPairs';
 import { WordLists } from '../components/WordLists';
 import { STATE_LABELS, WORD_STATES } from '../../shared/wordSearch';
 import { entryCoreMeaning, headPair, posLabel, sensesFor, type DictEntry } from '../../shared/dictionary';
@@ -211,6 +212,8 @@ function WordEditor({
       </p>
 
       <KanjiStrip text={w.kanji} reading={w} />
+
+      <WordPairs word={{ seq: w.dictSeq, kanji: w.kanji, kana: w.kana }} />
 
       <WordKanjiLessons wordId={w.id} kanji={w.kanji} onError={onError} />
 

@@ -10,6 +10,7 @@ import { nightlyStatus, saveNightly } from '../worker/backup';
 import * as repo from '../worker/db';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
 import { createTest, listTests } from '../worker/kanjiTests';
+import { createPair, createSet } from '../worker/pairs';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { createDictDb, createTestDb } from './d1';
 
@@ -76,6 +77,20 @@ async function studySomething() {
   await setKanjiReading(db, dict, '構', { reading: 'コウ', asked: true }, now);
   const [kamae] = (await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).items;
   await submitKanjiReview(db, { cardId: kamae.cards[0].cardId, rating: Rating.Good, answer: 'こう', correct: true, durationMs: 2100, due: kamae.cards[0].due }, now);
+  // A pair set of your own, and a pair in it with a test sentence, quotes and all.
+  const set = await createSet(db, { name: "L1・L2 自他動詞" }, now);
+  await createPair(
+    db,
+    {
+      kind: 'transitivity',
+      first: { kanji: '盛り上がる', kana: 'もりあがる', seq: null, meaning: "to get lively (it's fun)" },
+      second: { kanji: '盛り上げる', kana: 'もりあげる', seq: null, meaning: 'to liven up' },
+      hook: null,
+      sentences: [{ side: 'first', sentence: '日本語の授業が＿＿。', hint: 'was excited', answer: '盛り上がった' }],
+      sets: [set.id],
+    },
+    now,
+  );
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),
