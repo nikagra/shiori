@@ -92,7 +92,8 @@ export interface ListSummary {
   focusUntil: string | null;
   focused: boolean;
   archived: boolean;
-  counts: { toCheck: number; inbox: number; onPage: number; learned: number; ignored: number };
+  /** relearn: of the words waiting, leeches put back for a new page (they go first). */
+  counts: { toCheck: number; inbox: number; relearn: number; onPage: number; learned: number; ignored: number };
   pagesThisWeek: number;
   newToday: number;
   /** "New page" without a list picks this one. */

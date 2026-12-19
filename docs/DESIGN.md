@@ -120,7 +120,7 @@ Each list has its own pace:
 
 ### A list's words (`shared/wordSearch.ts`, ListWords, WordFilter)
 
-Each list opens to its words (`#/lists/<id>`), in the order they came in (a word put on a fresh page moves first).
+Each list opens to its words (`#/lists/<id>`), in the order they came in (a word put back to relearn on a page moves first).
 
 - **Search**: one box for kana, romaji, kanji or meaning. Katakana and
   hiragana match each other. Kana or kanji match the written form and the
@@ -701,7 +701,7 @@ touching misses, grades or the schedule.
   (`words.leech_at`). It leaves review, since another look isn't working;
   review says so, Home lists leeches by list, and each list has a "Leeches
   only" filter (`#/lists/<id>/leeches`). From the word's editor:
-  - **Put it on a fresh page** (`relearn`): the word waits again, first in
+  - **Relearn on your next page** (`relearn`): the word waits again, first in
     each of its lists, and leaves its old page. When the new page graduates its two
     cards start afresh (same card ids, so the review history stays).
   - **Show it a new way**: saving a changed spelling or meaning, or a new

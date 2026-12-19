@@ -183,6 +183,7 @@ function WordsRow({ stats, pages, lists }: { stats: Stats; pages: PageSummary[];
     return (
       <LearnRow kind="Words" href="#/words" testId="learn-words">
         {next ? `New page from ${next.name} · ${next.counts.inbox} waiting` : `New page · ${stats.inbox} waiting`}
+        {next && next.counts.relearn > 0 && `, ${plural(next.counts.relearn, 'leech', 'leeches')} to relearn first`}
       </LearnRow>
     );
   if (stats.toCheck > 0)

@@ -11,7 +11,7 @@ test.beforeEach(async ({ request }) => {
   words = (await graduatePage(request, 2)).words;
 });
 
-test('a leech leaves review, then gets a hook and a fresh page', async ({ page, request }, testInfo) => {
+test('a leech leaves review, then gets a hook and is relearned on a new page', async ({ page, request }, testInfo) => {
   // Three lapses already; the fourth comes from review.
   for (const w of words) expect((await request.post(`/api/test/lapses/${w.id}?n=3`)).ok()).toBeTruthy();
   expect((await request.post('/api/test/make-due')).ok()).toBeTruthy();
@@ -46,8 +46,8 @@ test('a leech leaves review, then gets a hook and a fresh page', async ({ page, 
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '91-list-leech');
 
-  await page.getByRole('button', { name: 'Put it on a fresh page' }).click();
-  await expect(page.getByText('waits for a fresh page, first in line')).toBeVisible();
+  await page.getByRole('button', { name: 'Relearn on your next page' }).click();
+  await expect(page.getByText('goes first on your next page from this list')).toBeVisible();
   // No leeches left, so the filter shows nothing.
   await expect(rows).toHaveCount(0);
   // A hook for the fresh start.
@@ -58,6 +58,7 @@ test('a leech leaves review, then gets a hook and a fresh page', async ({ page, 
   await expect(page.getByText(/^Saved/)).toBeVisible();
 
   await tab(page, 'Words').click();
+  await expect(page.getByTestId('relearn-first')).toHaveText('1 leech to relearn from Manga goes first on this page.');
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.locator('.page-cell[data-position="0"] .page-cell__word')).toHaveAttribute('data-written', leech.kanji ?? leech.kana);
   // The hook shows with the answer.

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type ListSummary, type PageSummary, type Stats } from '../api';
-import { Notice } from '../components/ui';
+import { Notice, plural } from '../components/ui';
 import { useOnSheetClosed } from '../components/DictSheet';
 import { navigate } from '../nav';
 import { useSettings } from '../settings';
@@ -117,6 +117,11 @@ export function Pages() {
                 ))}
               </select>
             </label>
+            {chosen && chosen.counts.relearn > 0 && (
+              <p data-testid="relearn-first">
+                {plural(chosen.counts.relearn, 'leech', 'leeches')} to relearn from {chosen.name} {chosen.counts.relearn === 1 ? 'goes' : 'go'} first on this page.
+              </p>
+            )}
             {from === 'auto' && !next && (
               <Notice>Every list with words waiting is paused. Pick one above, or unpause it in <a href="#/lists">Lists</a>.</Notice>
             )}
