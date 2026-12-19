@@ -119,7 +119,9 @@ export function Pages() {
             </label>
             {chosen && chosen.counts.relearn > 0 && (
               <p data-testid="relearn-first">
-                {plural(chosen.counts.relearn, 'leech', 'leeches')} to relearn from {chosen.name} {chosen.counts.relearn === 1 ? 'goes' : 'go'} first on this page.
+                {chosen.counts.relearn <= settings.pageSize
+                  ? `${plural(chosen.counts.relearn, 'leech', 'leeches')} to relearn from ${chosen.name} ${chosen.counts.relearn === 1 ? 'goes' : 'go'} first on this page.`
+                  : `${chosen.counts.relearn} leeches to relearn from ${chosen.name}: the first ${settings.pageSize} go on this page, the rest on the next.`}
               </p>
             )}
             {from === 'auto' && !next && (

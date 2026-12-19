@@ -171,11 +171,15 @@ function LearnRow({ kind, href, testId, children }: { kind: string; href: string
 /** A page under way, or else a new page from the list next in turn, or words to check or add first. */
 function WordsRow({ stats, pages, lists }: { stats: Stats; pages: PageSummary[]; lists: ListSummary[] }) {
   const page = pages.find((p) => p.stage !== 'graduated');
+  // Leeches put back to relearn wait for a new page: said either way, so they aren't forgotten behind a page under way.
+  const relearn = lists.reduce((n, l) => n + l.counts.relearn, 0);
+  const leeches = relearn > 0 && <span data-testid="learn-relearn">{`, ${plural(relearn, 'leech', 'leeches')} to relearn on a new page`}</span>;
   if (page)
     return (
       <LearnRow kind="Words" href={`#/pages/${page.id}`} testId="learn-words">
         Page {page.number}
         {page.listName && ` · ${page.listName}`} · {STAGE_LABEL[page.stage]}
+        {leeches}
       </LearnRow>
     );
   const next = lists.find((l) => l.next);
@@ -183,7 +187,7 @@ function WordsRow({ stats, pages, lists }: { stats: Stats; pages: PageSummary[];
     return (
       <LearnRow kind="Words" href="#/words" testId="learn-words">
         {next ? `New page from ${next.name} · ${next.counts.inbox} waiting` : `New page · ${stats.inbox} waiting`}
-        {next && next.counts.relearn > 0 && `, ${plural(next.counts.relearn, 'leech', 'leeches')} to relearn first`}
+        {leeches}
       </LearnRow>
     );
   if (stats.toCheck > 0)

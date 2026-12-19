@@ -57,6 +57,8 @@ test('a leech leaves review, then gets a hook and is relearned on a new page', a
   await editor.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/^Saved/)).toBeVisible();
 
+  await tab(page, 'Today').click();
+  await expect(page.getByTestId('learn-relearn')).toHaveText(', 1 leech to relearn on a new page');
   await tab(page, 'Words').click();
   await expect(page.getByTestId('relearn-first')).toHaveText('1 leech to relearn from Manga goes first on this page.');
   await page.getByRole('button', { name: 'Start a new page' }).click();

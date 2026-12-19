@@ -268,7 +268,7 @@ function toListWord(r: ListWordRow): ListWord {
   };
 }
 
-/** Every word of a list, in the order they joined it (a word put on a fresh page moves first). */
+/** Every word of a list, in the order they joined it (a word put back to relearn moves first). */
 export async function listWords(db: D1Database, listId: number): Promise<ListWord[]> {
   await getListRow(db, listId);
   const rows = await db
@@ -408,7 +408,7 @@ export async function bringBack(db: D1Database, id: number, now: Date): Promise<
  */
 export async function relearn(db: D1Database, id: number, now: Date): Promise<ListWord> {
   const word = await getListWord(db, id);
-  if (word.status !== 'graduated') throw new AppError(409, 'only a learned word can go on a fresh page');
+  if (word.status !== 'graduated') throw new AppError(409, 'only a learned word can be relearned on a new page');
   const results = await db.batch([
     db
       .prepare(
