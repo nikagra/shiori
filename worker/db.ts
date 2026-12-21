@@ -268,7 +268,7 @@ function toListWord(r: ListWordRow): ListWord {
   };
 }
 
-/** Every word of a list, in the order they joined it (a word put on a fresh page moves first). */
+/** Every word of a list, in the order they joined it (a word put back to relearn moves first). */
 export async function listWords(db: D1Database, listId: number): Promise<ListWord[]> {
   await getListRow(db, listId);
   const rows = await db
@@ -408,7 +408,7 @@ export async function bringBack(db: D1Database, id: number, now: Date): Promise<
  */
 export async function relearn(db: D1Database, id: number, now: Date): Promise<ListWord> {
   const word = await getListWord(db, id);
-  if (word.status !== 'graduated') throw new AppError(409, 'only a learned word can go on a fresh page');
+  if (word.status !== 'graduated') throw new AppError(409, 'only a learned word can be relearned on a new page');
   const results = await db.batch([
     db
       .prepare(
@@ -1472,7 +1472,8 @@ export interface ListSummary {
   focusUntil: string | null;
   focused: boolean;
   archived: boolean;
-  counts: { toCheck: number; inbox: number; onPage: number; learned: number; ignored: number };
+  /** relearn: of the words waiting, those put back for a new page (leeches): they go first. */
+  counts: { toCheck: number; inbox: number; relearn: number; onPage: number; learned: number; ignored: number };
   pagesThisWeek: number;
   /** New review cards this list gets today: already met plus still to come. */
   newToday: number;
@@ -1482,13 +1483,19 @@ export interface ListSummary {
 
 /** Every list with what pickList needs. */
 async function listInfo(db: D1Database, now: Date) {
-  const [lists, words, pages] = await db.batch<Record<string, unknown>>([
+  const [lists, words, pages, relearning] = await db.batch<Record<string, unknown>>([
     db.prepare('SELECT * FROM lists ORDER BY id'),
     db.prepare('SELECT m.list_id, w.status, COUNT(*) AS n FROM list_words m JOIN words w ON w.id = m.word_id GROUP BY m.list_id, w.status'),
     db
       .prepare('SELECT list_id, SUM(created_at >= ?) AS week, SUM(created_at >= ?) AS recent FROM pages GROUP BY list_id')
       .bind(iso(daysBefore(now, 7)), iso(daysBefore(now, RECENT_DAYS))),
+    // Waiting words with cards were learned once: put back for a new page.
+    db.prepare(
+      `SELECT m.list_id, COUNT(*) AS n FROM list_words m JOIN words w ON w.id = m.word_id
+       WHERE w.status = 'inbox' AND EXISTS (SELECT 1 FROM cards c WHERE c.word_id = w.id) GROUP BY m.list_id`,
+    ),
   ]);
+  const relearn = (id: number) => (relearning.results as { list_id: number; n: number }[]).find((r) => r.list_id === id)?.n ?? 0;
   const count = (id: number, status: WordStatus) =>
     (words.results as { list_id: number; status: WordStatus; n: number }[]).find((r) => r.list_id === id && r.status === status)?.n ?? 0;
   const paged = (id: number) => (pages.results as { list_id: number; week: number; recent: number }[]).find((r) => r.list_id === id);
@@ -1500,7 +1507,7 @@ async function listInfo(db: D1Database, now: Date) {
     pagesPerWeek: l.pages_per_week,
     pagesThisWeek: paged(l.id)?.week ?? 0,
     pagesRecent: paged(l.id)?.recent ?? 0,
-    counts: { toCheck: count(l.id, 'unverified'), inbox: count(l.id, 'inbox'), onPage: count(l.id, 'on_page'), learned: count(l.id, 'graduated'), ignored: count(l.id, 'ignored') },
+    counts: { toCheck: count(l.id, 'unverified'), inbox: count(l.id, 'inbox'), relearn: relearn(l.id), onPage: count(l.id, 'on_page'), learned: count(l.id, 'graduated'), ignored: count(l.id, 'ignored') },
   }));
 }
 

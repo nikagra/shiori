@@ -110,7 +110,7 @@ export function ListWords({ id, leeches: leechesFirst = false, focus = null }: {
           )}
           {leechesOnly && (
             <p className="muted small">
-              Leeches keep slipping in review, so they wait here for a new approach. Open one to put it on a fresh page, write a memory hook, or fix its
+              Leeches keep slipping in review, so they wait here for a new approach. Open one to relearn it on your next page, write a memory hook, or fix its
               meaning and let it back in.
             </p>
           )}
@@ -227,9 +227,9 @@ function WordEditor({
             type="button"
             className="button button--primary"
             disabled={busy}
-            onClick={() => run(() => api.relearn(w.id), () => `${name} waits for a fresh page, first in line.`)}
+            onClick={() => run(() => api.relearn(w.id), () => `${name} goes first on your next page from this list: start it in Words › New page.`)}
           >
-            Put it on a fresh page
+            Relearn on your next page
           </button>
           <p className="muted small">It goes first in line for this list's next page, and starts review afresh after it. Its history is kept.</p>
           <p className="muted small">

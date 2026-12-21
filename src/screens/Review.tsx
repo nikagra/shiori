@@ -39,7 +39,7 @@ export function Review({ thenKanji = false }: { thenKanji?: boolean }) {
       <p data-testid="leech-notice">
         <LeechLinks words={leeches} />{' '}
         {leeches.length === 1 ? 'keeps slipping, so it leaves' : 'keep slipping, so they leave'} review for now. Tap to give{' '}
-        {leeches.length === 1 ? 'it' : 'them'} a new approach: a fresh page, a memory hook or a clearer meaning.
+        {leeches.length === 1 ? 'it' : 'them'} a new approach: relearn on a new page, a memory hook or a clearer meaning.
       </p>
     </Notice>
   );

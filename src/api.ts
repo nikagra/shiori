@@ -92,7 +92,8 @@ export interface ListSummary {
   focusUntil: string | null;
   focused: boolean;
   archived: boolean;
-  counts: { toCheck: number; inbox: number; onPage: number; learned: number; ignored: number };
+  /** relearn: of the words waiting, leeches put back for a new page (they go first). */
+  counts: { toCheck: number; inbox: number; relearn: number; onPage: number; learned: number; ignored: number };
   pagesThisWeek: number;
   newToday: number;
   /** "New page" without a list picks this one. */
@@ -336,7 +337,7 @@ export const api = {
   setAside: (id: number) => call<ListWord>('POST', `/words/${id}/set-aside`),
   bringBack: (id: number) => call<ListWord>('POST', `/words/${id}/bring-back`),
   checkAgain: (id: number) => call<ListWord>('POST', `/words/${id}/check-again`),
-  /** Back to waiting, first in its list, for a fresh page. */
+  /** Relearn on your next page: back to waiting, first in its list. */
   relearn: (id: number) => call<ListWord>('POST', `/words/${id}/relearn`),
   /** A leech back into review as it is. */
   deleteWord: (id: number) => call<{ ok: true }>('DELETE', `/words/${id}`),
