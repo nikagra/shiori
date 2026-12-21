@@ -5,11 +5,14 @@ import {
   KANJI_NEW_PER_DAY,
   KANJI_PER_GO,
   pickToday,
-  vectorsOf,
+  sideKey,
+  sidesOf,
+  wordFor,
   type AskedReadings,
   type KanjiCardRow,
   type KanjiReviewInfo,
   type KanjiReviewQueue,
+  type KanjiSide,
   type KanjiVector,
 } from '../shared/kanjiReview';
 import { lessonWordsWith, toTestWord, type TestWord } from '../shared/kanjiTest';
@@ -97,7 +100,7 @@ const REVIEWED = 'EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kan
 async function cardsOf(study: D1Database, dayStart: Date): Promise<CardRow[]> {
   const rows = await study
     .prepare(
-      `SELECT id AS cardId, literal, vector, due, fsrs, ${REVIEWED} AS reviewed,
+      `SELECT id AS cardId, literal, vector, reading, due, fsrs, ${REVIEWED} AS reviewed,
          EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kanji_cards.id AND g.reviewed_at >= ?) AS reviewedToday
        FROM kanji_cards`,
     )
@@ -107,7 +110,7 @@ async function cardsOf(study: D1Database, dayStart: Date): Promise<CardRow[]> {
 }
 
 /** Cards made in one INSERT: D1 takes at most 100 bound values a query. */
-const CARDS_PER_INSERT = 14;
+const CARDS_PER_INSERT = 12;
 
 /**
  * Makes the cards these kanji lack, one per side. A batch's check (or "I
@@ -119,25 +122,27 @@ const CARDS_PER_INSERT = 14;
  */
 async function addMissingCards(
   study: D1Database,
-  kanji: readonly { literal: string; introducedAt: string; vectors: readonly KanjiVector[] }[],
-  have: readonly KanjiCardRow[],
+  kanji: readonly { literal: string; introducedAt: string; sides: readonly KanjiSide[] }[],
+  have: readonly CardRow[],
   dayStart: Date,
   dayEnd: Date,
   now: Date,
 ): Promise<boolean> {
-  const existing = new Set(have.map((c) => `${c.literal}:${c.vector}`));
-  const missing = kanji.flatMap((k) => k.vectors.filter((v) => !existing.has(`${k.literal}:${v}`)).map((vector) => ({ ...k, vector })));
+  const existing = new Map(have.map((c) => [`${c.literal}:${sideKey(c)}`, c]));
+  const missing = kanji.flatMap((k) => k.sides.filter((s) => !existing.has(`${k.literal}:${sideKey(s)}`)).map((side) => ({ ...k, side })));
   if (!missing.length) return false;
   const rows = missing.map((m) => {
-    const card = graduate(now, m.introducedAt >= iso(dayStart) ? dayEnd : now);
-    return [m.literal, m.vector, card.due, card.state, card.lapses, JSON.stringify(card), iso(now)];
+    // A reading's card goes on from its kind's card from before readings had their own (0015), so they don't all come due at once.
+    const old = m.side.reading ? existing.get(`${m.literal}:${m.side.vector}:`) : undefined;
+    const card = old ? (JSON.parse(old.fsrs) as StoredCard) : graduate(now, m.introducedAt >= iso(dayStart) ? dayEnd : now);
+    return [m.literal, m.side.vector, m.side.reading, card.due, card.state, card.lapses, JSON.stringify(card), iso(now)];
   });
   const inserts = [];
   for (let i = 0; i < rows.length; i += CARDS_PER_INSERT) {
     const chunk = rows.slice(i, i + CARDS_PER_INSERT);
     inserts.push(
       study
-        .prepare(`INSERT OR IGNORE INTO kanji_cards (literal, vector, due, state, lapses, fsrs, created_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+        .prepare(`INSERT OR IGNORE INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
         .bind(...chunk.flat()),
     );
   }
@@ -153,20 +158,20 @@ async function today(study: D1Database, dict: D1Database, dayStart: Date, dayEnd
   // In the order they were introduced (forReview has the dictionary's).
   const byLiteral = new Map(kanji.map((k) => [k.literal, k]));
   const ordered = list.flatMap((k) => byLiteral.get(k.literal) ?? []);
-  const sides = new Map(ordered.map((k) => [k.literal, vectorsOf(k.readings)]));
+  const sides = new Map(ordered.map((k) => [k.literal, sidesOf(k.readings)]));
   let cards = await cardsOf(study, dayStart);
-  if (await addMissingCards(study, ordered.map((k) => ({ literal: k.literal, introducedAt: at.get(k.literal)!, vectors: sides.get(k.literal)! })), cards, dayStart, dayEnd, now)) {
+  if (await addMissingCards(study, ordered.map((k) => ({ literal: k.literal, introducedAt: at.get(k.literal)!, sides: sides.get(k.literal)! })), cards, dayStart, dayEnd, now)) {
     cards = await cardsOf(study, dayStart);
   }
   // A kanji introduced today starts tomorrow, also when it had cards before (introduced again).
-  const asked = new Map([...sides].filter(([literal]) => at.get(literal)! < iso(dayStart)));
+  const asked = new Map([...sides].filter(([literal]) => at.get(literal)! < iso(dayStart)).map(([literal, s]) => [literal, s.map(sideKey)]));
   // New kanji started today: their first review was today.
   const started = await study
     .prepare('SELECT COUNT(*) AS n FROM (SELECT literal FROM kanji_review_log GROUP BY literal HAVING MIN(reviewed_at) >= ?)')
     .bind(iso(dayStart))
     .first<{ n: number }>();
   const picked = pickToday(cards, asked, { dayEnd, newToday: started?.n ?? 0, newPerDay });
-  return { picked, byLiteral, cards: new Map(cards.map((c) => [c.cardId, c])) };
+  return { picked, byLiteral, sides, cards: new Map(cards.map((c) => [c.cardId, c])) };
 }
 
 /** How many kanji are due today, for Home. */
@@ -177,7 +182,7 @@ export async function kanjiReviewCount(study: D1Database, dict: D1Database, dayS
 
 /** Today's kanji to review, KANJI_PER_GO at a time, with what their questions need. */
 export async function kanjiReviewQueue(study: D1Database, dict: D1Database, dayStart: Date, dayEnd: Date, now: Date, newPerDay = KANJI_NEW_PER_DAY): Promise<KanjiReviewQueue> {
-  const { picked, byLiteral, cards } = await today(study, dict, dayStart, dayEnd, now, newPerDay);
+  const { picked, byLiteral, sides, cards } = await today(study, dict, dayStart, dayEnd, now, newPerDay);
   const go = picked.slice(0, KANJI_PER_GO);
   const hooks = await kanjiHooks(study, go.map((k) => k.literal));
   return {
@@ -190,12 +195,20 @@ export async function kanjiReviewQueue(study: D1Database, dict: D1Database, dayS
         hook: hooks.get(literal) ?? null,
         readings: k.readings,
         words: k.words.slice(0, WORDS_PER_KANJI),
-        cards: due.map((c) => ({
-          cardId: c.cardId,
-          vector: c.vector,
-          due: c.due,
-          intervals: intervals(JSON.parse(cards.get(c.cardId)!.fsrs) as StoredCard, now),
-        })),
+        cards: due.map((c) => {
+          const fsrs = JSON.parse(cards.get(c.cardId)!.fsrs) as StoredCard;
+          const side = sides.get(literal)!.find((s) => sideKey(s) === sideKey(c))!;
+          return {
+            cardId: c.cardId,
+            vector: c.vector,
+            reading: c.reading,
+            readings: side.readings,
+            // A reading is asked in one of your words that reads the kanji so, the next one each review.
+            word: side.reading ? wordFor(side, k.words, (w) => usedReadings(k.entry, [w]), fsrs.reps) : null,
+            due: c.due,
+            intervals: intervals(fsrs, now),
+          };
+        }),
       };
     }),
   };
@@ -223,9 +236,9 @@ export interface KanjiReviewInput {
 /** Grades one side of a kanji, as a word's card is graded (shared/scheduler.ts). */
 export async function submitKanjiReview(study: D1Database, input: KanjiReviewInput, now: Date): Promise<{ due: string; rating: Grade }> {
   const row = await study
-    .prepare('SELECT id, literal, vector, due, fsrs FROM kanji_cards WHERE id = ?')
+    .prepare('SELECT id, literal, vector, reading, due, fsrs FROM kanji_cards WHERE id = ?')
     .bind(input.cardId)
-    .first<{ id: number; literal: string; vector: string; due: string; fsrs: string }>();
+    .first<{ id: number; literal: string; vector: string; reading: string; due: string; fsrs: string }>();
   if (!row) throw new AppError(404, 'kanji card not found');
   if (input.due && row.due !== input.due) return { due: row.due, rating: input.rating };
   const before = JSON.parse(row.fsrs) as StoredCard;
@@ -234,13 +247,14 @@ export async function submitKanjiReview(study: D1Database, input: KanjiReviewInp
   const [logged] = await study.batch([
     study
       .prepare(
-        `INSERT INTO kanji_review_log (card_id, literal, vector, rating, state_before, answer, correct, duration_ms, reviewed_at)
-         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM kanji_cards WHERE id = ? AND due = ?)`,
+        `INSERT INTO kanji_review_log (card_id, literal, vector, reading, rating, state_before, answer, correct, duration_ms, reviewed_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM kanji_cards WHERE id = ? AND due = ?)`,
       )
       .bind(
         row.id,
         row.literal,
         row.vector,
+        row.reading,
         input.rating,
         before.state,
         input.answer,
@@ -266,10 +280,13 @@ export async function kanjiReviewInfo(study: D1Database, dict: D1Database, liter
   const [[k], row, cards] = await Promise.all([
     forReview(study, dict, [literal]),
     study.prepare('SELECT introduced_at FROM kanji WHERE literal = ?').bind(literal).first<{ introduced_at: string | null }>(),
-    study.prepare(`SELECT vector, due, ${REVIEWED} AS reviewed FROM kanji_cards WHERE literal = ?`).bind(literal).all<{ vector: KanjiVector; due: string; reviewed: number }>(),
+    study
+      .prepare(`SELECT vector, reading, due, ${REVIEWED} AS reviewed FROM kanji_cards WHERE literal = ?`)
+      .bind(literal)
+      .all<{ vector: KanjiVector; reading: string; due: string; reviewed: number }>(),
   ]);
   if (!k) return null;
-  const sides = vectorsOf(k.readings);
+  const sides = sidesOf(k.readings);
   return {
     introduced: Boolean(row?.introduced_at),
     used: k.used,
@@ -277,9 +294,9 @@ export async function kanjiReviewInfo(study: D1Database, dict: D1Database, liter
     readings: k.readings,
     // The sides it has now, in asking order; one whose card review hasn't made yet is new.
     cards: row?.introduced_at
-      ? sides.map((vector) => {
-          const card = cards.results.find((c) => c.vector === vector);
-          return card ? { vector, due: card.due, reviewed: card.reviewed === 1 } : { vector, due: null, reviewed: false };
+      ? sides.map(({ vector, reading }) => {
+          const card = cards.results.find((c) => sideKey(c) === sideKey({ vector, reading }));
+          return card ? { vector, reading, due: card.due, reviewed: card.reviewed === 1 } : { vector, reading, due: null, reviewed: false };
         })
       : [],
   };

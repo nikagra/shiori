@@ -258,7 +258,7 @@ function KanjiInReview({ kanji, review, onChange }: { kanji: KanjiEntry; review:
       <h2>In review</h2>
       <p className="muted small">
         {review.introduced
-          ? review.cards.map((c) => `${VECTOR_LABELS[c.vector]}: ${!c.reviewed || !c.due ? 'new' : `next ${shortDate(new Date(c.due))}`}`).join(' · ')
+          ? review.cards.map((c) => `${VECTOR_LABELS[c.vector]}${c.reading ? ` ${c.reading}` : ''}: ${!c.reviewed || !c.due ? 'new' : `next ${shortDate(new Date(c.due))}`}`).join(' · ')
           : 'Not introduced yet: it starts review the day after its batch is learned.'}
       </p>
       <p className="small">Readings asked: the ones your lesson words use. Tick or untick one to decide yourself.</p>

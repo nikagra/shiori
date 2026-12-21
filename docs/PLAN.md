@@ -101,6 +101,13 @@ order (Mikita chose safety and tidying first):
      sentence with a blank and an English hint for the form).
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
+   - Kanji readings through words (21 Dec, Mikita: bare kun readings
+     were hard to hold, words anchor readings; the goal is reading words):
+     each reading a kanji needs is its own card, asked inside one of your
+     words that reads it so (明るい for あか, 説明 for メイ), a different
+     word each time where several fit. Migration
+     `0015_kanji_reading_cards`: run `npm run db:migrate:local` after
+     pulling; existing on/kun schedules carry over to each reading.
 6. **From the test**: "pick the right spelling" questions (confusable kanji,
    wrong okurigana) and misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already

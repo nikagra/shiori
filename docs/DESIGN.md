@@ -386,9 +386,13 @@ the kanji test used.
 Phase 3 of the kanji learning path (Mikita, 8 Dec; built 13 Dec). An
 introduced kanji is kept alive by FSRS along four separate sides, as
 Renshuu does: **writing** (stroke order included), **meaning**, **on**
-readings and **kun** readings. Each side is its own card (`kanji_cards`,
-one per kanji and side) with its own schedule, graded by the same
-scheduler as words (`review`, young cards capped the same way).
+readings and **kun** readings. Each side is its own card (`kanji_cards`)
+with its own schedule, graded by the same scheduler as words (`review`,
+young cards capped the same way). Writing and meaning are one card each;
+the readings are **one card per reading** (`sidesOf`): each on reading,
+and each kun stem (`kunBoxes`), since a bare reading is a random sound
+and a word is what anchors it (Mikita, 21 Dec: the goal is to recognise
+and read words).
 
 - **Readings asked** are the ones the kanji's lesson words use
   (`usedReadings`, the same words a batch introduction shows: the lesson's
@@ -408,8 +412,10 @@ scheduler as words (`review`, young cards capped the same way).
   know these") counts as the card's first review, as a page does for a
   word (`graduate`), so the first gaps grow 1, 2, 4, 8 days. A kanji
   introduced today (again, too) isn't asked until tomorrow. Linking a word
-  that uses another reading adds that side the same way. Cards go in 14 to
-  an INSERT (D1's 100 bound values).
+  that uses another reading adds that side the same way. Cards go in 12 to
+  an INSERT (D1's 100 bound values). A reading card made where the kanji
+  had one on (or kun) card for all its readings (before migration
+  `0015_kanji_reading_cards`) starts with that card's schedule.
 - **Today's kanji** (`pickToday`): the sides due before the day ends,
   grouped by kanji. Kanji already in review come first, the longest overdue
   first; then new kanji (no side reviewed yet) in the order they were introduced,
@@ -427,9 +433,15 @@ scheduler as words (`review`, young cards capped the same way).
   `WritingPrompt`, and the word's meaning; the kanji's meanings when it
   has no words), on the drawing pad, then Show answer plays the stroke
   order and you mark yourself on shape and order together. The others,
-  with the kanji shown: meaning (Show answer, self-marked), and on and kun
-  typed (the words listed with an answer leave out their kana while a
-  reading side is still to come), a box per reading asked, in any order (`checkReadings`:
+  with the kanji shown: meaning (Show answer, self-marked), and each
+  reading **read inside one of your words** that reads the kanji so
+  (`wordFor`: 明るい for あか, 説明 for メイ), the kanji underlined, a
+  different word each time where several fit (by the card's reviews); you
+  type the whole word's reading, and the answer shows the word, its kana,
+  meaning and the reading asked. The words listed with an answer leave out
+  their kana while a reading side is still to come. Only a reading no word
+  of yours uses (switched on by hand) is asked bare, a box per reading
+  (`checkReadings`:
   hiragana for on is fine; a kun box per stem, `kunBoxes`, since the
   okurigana is the word's ending, not a reading of its own: 細 asks ほそ
   and こま, not ほそ.い, ほそ.る, こま.か and こま.かい, Mikita, 18 Dec; a kun
@@ -991,7 +1003,9 @@ can join later without a third copy.
   `0010_kanji_introduced`, Kanji courses above).
 - `kanji_cards` (migration `0012_kanji_cards`): one per introduced kanji
   and side (`writing`, `meaning`, `on`, `kun`), FSRS state as `cards` has;
-  `kanji_review_log` logs each grade; `kanji_readings` holds readings
+  since `0015_kanji_reading_cards` a reading side is one card per reading
+  (`reading`: the on reading or kun stem; '' for writing and meaning);
+  `kanji_review_log` logs each grade (and its reading); `kanji_readings` holds readings
   switched on or off by hand (Kanji review above).
 - `kanji_tests` (migration `0013_kanji_tests`): a course's tests: name,
   date, and the lessons covered as a JSON array of lesson ids.

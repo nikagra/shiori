@@ -1721,6 +1721,29 @@ html.drawing * {
   gap: 2px;
 }
 
+/* A reading asked inside one of your words, the kanji marked (明 in 説明). */
+.kanji-review__word {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-jp);
+  font-size: 2.6rem;
+  line-height: 1.3;
+}
+
+.kanji-review__mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
+.kanji-review__word-answer {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
 /* A kanji's readings on its page, each asked in review or not. */
 .kanji-readings-asked {
   display: flex;
