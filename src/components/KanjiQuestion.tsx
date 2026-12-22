@@ -143,13 +143,13 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
     );
   }
 
-  // Look-alikes: one spelling is the word, the others swap a kanji for one drawn with the same parts.
+  // Look-alikes: one spelling is the word, the others what could be taken for it (kanjiTest.ts, wrongSpellings).
   const picked = result?.note;
   // The look-alike kanji in a wrong pick (the rest of the spelling is the word's).
   const pickedOnly = picked ? [...picked].filter((c) => !word.kanji.includes(c)) : [];
   return (
     <article className="card flash stack" data-testid="kanji-question" data-kind="lookalike">
-      <p className="muted small">Which is the right kanji?</p>
+      <p className="muted small">Which is the right spelling?</p>
       {kanaPrompt}
       <div className="kanji-choices" role="group" aria-label="Spellings">
         {question.choices.map((c) => (
