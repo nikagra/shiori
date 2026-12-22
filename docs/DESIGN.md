@@ -540,7 +540,7 @@ FSRS (kanji cards come after the test).
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
 
-### Pairs (`shared/pairs.ts`, `worker/pairs.ts`, Pairs, PairEditor, WordPairs)
+### Pairs (`shared/pairs.ts`, `shared/pairReview.ts`, `worker/pairs.ts`, `worker/pairReview.ts`, Pairs, PairEditor, PairGroup, PairReview, WordPairs)
 
 Mikita, 17-19 Dec 2026 ([plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz)):
 two words you keep apart are learned as one item, in a fixed order. There is
@@ -572,7 +572,29 @@ covered).
   them (the L1・L2 自他動詞 mini test: two columns, jidoushi left, five rows):
   the sentence with ＿＿ where the verb goes, an English hint for the form
   wanted ("decided") and the answer in that form (決めた). They're for test
-  practice (phase 2).
+  practice (phase 2b); while learning, a sentence a side shows filled in.
+- **Learning** (`shared/pairReview.ts`, PairGroup): a set's pairs that have
+  an order (not confusable ones) in groups, cut as a lesson's kanji are in
+  batches (3s, the last 2-4, in the set's order; `pairGroups`). A group
+  (`#/pair-sets/1/groups/2`) is the notepad again, with each pair's hook and
+  sentences, nothing linking away; then a check: each pair's meanings, under
+  its sides' names, and a box a side to type the pair in its order (kana,
+  romaji or the spelling; `checkPair`, `PairBoxes`). A miss shows the pair
+  and what you typed, you type it once while looking at it, and it comes
+  back two pairs on. When each pair has been right once, the group's pairs
+  are introduced (`pairs.introduced_at`; "I know these" does it without a
+  check). The set's page offers the next group, and Today's Learn new the
+  next group of the first set that has one.
+- **Review** (`worker/pairReview.ts`, PairReview, `#/pair-review`): each
+  introduced pair has two FSRS cards (`pair_cards`), made when review first
+  needs them and counted as reviewed by the check, so the first gaps are 1,
+  2, 4, 8 days as a word's: `meaning` (the pair shown, recall its meanings,
+  Show answer, grade) and `pair` (its meanings shown, type the pair in its
+  order). One side a pair a day (`oneSideToday`: the one asked today, else
+  the one due first, its meanings on a tie), as kanji keep writing apart; a
+  pair introduced today starts tomorrow; up to 5 new pairs a day
+  (`PAIR_NEW_PER_DAY`). A miss comes back in the session as practice, as in
+  word and kanji review (`useReviewSession`).
 - **A word's pairs** show on its editor and its dictionary entry
   (`WordPairs`, `GET /api/pairs/of-word`), matched by dictionary entry, or by
   spelling and kana when either side has none.
@@ -956,9 +978,11 @@ can join later without a third copy.
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test
   practice. The dictionary and Settings are icons at the top right.
-- **Today** (`#/`) is the day: one daily review of every kind (words first,
-  then on to the kanji: `#/review?then=kanji`), with Only words / Only
-  kanji; Learn new, a row per kind with the next thing to learn; then the
+- **Today** (`#/`) is the day: one daily review of every kind with some
+  due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
+  each review ends on the next kind still to come with some due:
+  `DailyNext` in `components/dailyReview.tsx`), with Only words / Only
+  kanji / Only pairs when more than one kind is due; Learn new, a row per kind with the next thing to learn; then the
   test coming up, leeches and a stopped backup.
 - **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
   page: "‹ Words"; a kanji's page: "‹ Back", a step back in history).
@@ -1031,7 +1055,9 @@ can join later without a third copy.
   `0014_pairs`): your sets in order, each pair's kind and two sides
   (`first_*`, `second_*`: kanji, kana, dictionary entry, meaning) and hook,
   which sets hold it and where, and its test sentences per side (Pairs
-  above).
+  above). `pairs.introduced_at`, `pair_cards` (one per pair and side,
+  `meaning` or `pair`) and `pair_review_log` (migration `0016_pair_cards`):
+  pair review (Pairs above).
 
 ## Development and testing
 

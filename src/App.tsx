@@ -21,16 +21,19 @@ import { KanjiLesson } from './screens/KanjiLesson';
 import { KanjiBatch } from './screens/KanjiBatch';
 import { KanjiReview } from './screens/KanjiReview';
 import { Pairs, PairSet } from './screens/Pairs';
+import { PairGroup } from './screens/PairGroup';
+import { PairReview } from './screens/PairReview';
+import { thenParam } from './components/dailyReview';
 import { PairEditor } from './screens/PairEditor';
 import { stopSpeaking } from './speech';
 
-// Hash routes: #/ (Today), #/review (#/review?then=kanji goes on to kanji after), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
+// Hash routes: #/ (Today), #/review (#/review?then=kanji,pairs goes on to kanji, then pairs after; #/kanji-review?then=pairs the same), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
-// #/pairs (the Pairs tab: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it),
+// #/pairs (the Pairs tab: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it; #/pair-sets/1/groups/2 its second group to learn), #/pair-review (today's pairs),
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
 /** The route, and `visit`, which counts address changes: a screen keyed on it starts afresh each time you go to it (the Dictionary tab clears the search). */
@@ -59,7 +62,7 @@ function useHashRoute() {
  * tab holds, so it shows as the one you are in.
  */
 const TABS = [
-  { href: '#/', label: 'Today', sections: ['', 'review', 'kanji-review', 'check'] },
+  { href: '#/', label: 'Today', sections: ['', 'review', 'kanji-review', 'pair-review', 'check'] },
   { href: '#/words', label: 'Words', sections: ['words', 'pages', 'practise', 'lists'] },
   { href: '#/kanji-courses', label: 'Kanji', sections: ['kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji'] },
   { href: '#/pairs', label: 'Pairs', sections: ['pairs', 'pair-sets'] },
@@ -141,7 +144,7 @@ export function App() {
   let screen;
   switch (section) {
     case 'review':
-      screen = <Review key={visit} thenKanji={params.get('then') === 'kanji'} />;
+      screen = <Review key={visit} then={thenParam(params.get('then'))} />;
       break;
     case 'words':
       screen = <Pages />;
@@ -165,8 +168,11 @@ export function App() {
     case 'kanji-test':
       screen = <KanjiTest key={visit} testId={idParam(params.get('test'))} />;
       break;
+    case 'pair-review':
+      screen = <PairReview key={visit} />;
+      break;
     case 'kanji-review':
-      screen = <KanjiReview key={visit} />;
+      screen = <KanjiReview key={visit} then={thenParam(params.get('then'))} />;
       break;
     case 'kanji-courses':
       screen = !idParam(id) ? (
@@ -190,7 +196,15 @@ export function App() {
       screen = idParam(id) ? <PairEditor key={visit} id={Number(id)} setId={idParam(params.get('set'))} /> : <Pairs key={visit} />;
       break;
     case 'pair-sets':
-      screen = !idParam(id) ? <Pairs key={visit} /> : sub === 'new' ? <PairEditor key={visit} id={null} setId={Number(id)} /> : <PairSet key={visit} id={Number(id)} />;
+      screen = !idParam(id) ? (
+        <Pairs key={visit} />
+      ) : sub === 'new' ? (
+        <PairEditor key={visit} id={null} setId={Number(id)} />
+      ) : sub === 'groups' && idParam(parts[3]) ? (
+        <PairGroup key={visit} setId={Number(id)} number={Number(parts[3])} />
+      ) : (
+        <PairSet key={visit} id={Number(id)} />
+      );
       break;
     case 'lists':
       screen = id ? (

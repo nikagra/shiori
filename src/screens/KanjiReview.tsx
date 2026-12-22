@@ -5,6 +5,7 @@ import { DrawingPad } from '../components/DrawingPad';
 import { AGAIN } from '../components/Grades';
 import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
 import { KanjiFacts } from '../components/KanjiFacts';
+import { DailyNext, type ReviewKind } from '../components/dailyReview';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
 import { KanaInput, Notice, plural, SpeakButton } from '../components/ui';
@@ -24,7 +25,8 @@ import { kunReading } from '../../shared/kanjiEntry';
 /** A kanji in this session; `retry`: its sides missed earlier, asked again as practice. */
 type SessionKanji = KanjiReviewItem & { retry?: number };
 
-export function KanjiReview() {
+/** then: part of Today's daily review (#/kanji-review?then=pairs), so those due come next. */
+export function KanjiReview({ then = [] }: { then?: ReviewKind[] }) {
   const { items, item, position, total, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
 
   if (error) return <Notice kind="error">{error}</Notice>;
@@ -38,15 +40,20 @@ export function KanjiReview() {
           <p data-testid="kanji-review-done">{graded > 0 ? `Done: ${plural(graded, 'kanji', 'kanji')} reviewed.` : 'No kanji to review right now.'}</p>
         </Notice>
         {left > 0 ? (
-          <button className="button button--primary" onClick={load}>
-            Continue with the next {Math.min(KANJI_PER_GO, left)}
-          </button>
+          <>
+            <button className="button button--primary" onClick={load}>
+              Continue with the next {Math.min(KANJI_PER_GO, left)}
+            </button>
+            <a className="button" href="#/">
+              Back to Today
+            </a>
+          </>
         ) : (
-          <p className="muted small">Kanji start review the day after their batch is introduced, or after “I know these” on a lesson.</p>
+          <>
+            <p className="muted small">Kanji start review the day after their batch is introduced, or after “I know these” on a lesson.</p>
+            <DailyNext then={then} />
+          </>
         )}
-        <a className="button" href="#/">
-          Back to Today
-        </a>
       </div>
     );
   }

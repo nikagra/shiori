@@ -29,7 +29,8 @@ here (status notes and finished steps up to 17 Dec 2026), see
   writing, meaning and each reading (a reading asked inside one of your
   words), test practice, and lesson and summary tests with readiness.
 - **Pairs**: sets of pairs learned as one item (jidoushi first), Mikita's
-  53 to start; learning and review come next.
+  53 to start, learned a group at a time and reviewed both ways as part of
+  the daily review; test practice in the school test's shape comes next.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -86,7 +87,7 @@ order (Mikita chose safety and tidying first):
    a pair is learned as one item, always in its order: jidoushi then
    tadoushi (開く・開ける), the giving side first for two directions
    (貸す・借りる), and confusable words (自転車・自動車) too. Three PRs:
-   - Phase 1, pairs and pair sets (this PR, 19 Dec): a Pairs tab with sets
+   - Phase 1, pairs and pair sets (PR 52, 19 Dec): a Pairs tab with sets
      you define (Mikita's 53 pairs come as "My pairs"), each set as a
      notepad (the pair next to its meanings, hide one side, tap to turn
      over), a pair's editor (its two words from the dictionary or typed,
@@ -94,11 +95,18 @@ order (Mikita chose safety and tidying first):
      editor and its dictionary entry. A pair adds nothing to a list.
      Migration `0014_pairs`: run `npm run db:migrate:local` after pulling.
      Not yet: proposing a partner from the dictionary's vi/vt tags.
-   - Phase 2, learn and review: groups to learn with a check, two FSRS
-     cards per pair (pair → meaning, meaning → pair, typed in order), part
-     of the daily review with a pairs-only option, and a set's test
-     practice in the school test's shape (two columns, five rows, a
-     sentence with a blank and an English hint for the form).
+   - Phase 2a, learn and review (this PR, 22 Dec): a set's pairs in groups
+     of three (`#/pair-sets/1/groups/1`: the group as a notepad with hooks
+     and sentences, then a check that has you type each pair in its order
+     from its meanings, a miss typed once and back later; or "I know
+     these"), two FSRS cards per pair (pair → meanings, meanings → pair
+     typed in order, one a day), `#/pair-review`, the last part of Today's
+     daily review (`#/review?then=kanji,pairs`), with Only pairs there and
+     a Review card on the Pairs tab. Confusable pairs get no cards. Migration
+     `0016_pair_cards`: run `npm run db:migrate:local` after pulling.
+   - Phase 2b: a set's test practice in the school test's shape (two
+     columns, five rows, a sentence with a blank and an English hint for
+     the form).
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,

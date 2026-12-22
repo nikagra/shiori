@@ -10,6 +10,7 @@ import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
+import { makePairsDue, pairReviewCount, pairReviewQueue, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
@@ -417,6 +418,35 @@ app.get('/pairs/of-word', async (c) => {
   const seq = c.req.query('seq');
   return c.json(await pairs.pairsOfWord(c.env.DB, { seq: seq ? intParam(seq, 'seq') : null, kanji: c.req.query('kanji') || null, kana: c.req.query('kana') ?? '' }));
 });
+// Pair review (worker/pairReview.ts): marking pairs introduced (a group's check, or "I know these"), today's pairs, how many, and grading one.
+app.put('/pairs/introduced', async (c) => {
+  const body = await c.req.json<{ pairs?: unknown; introduced?: unknown } | null>();
+  await setPairsIntroduced(c.env.DB, body?.pairs, body?.introduced, new Date());
+  return c.json({ ok: true });
+});
+app.get('/pair-review', async (c) =>
+  c.json(await pairReviewQueue(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), dateParam(c.req.query('dayEnd'), 'dayEnd'), new Date())),
+);
+app.get('/pair-review/count', async (c) =>
+  c.json(await pairReviewCount(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), dateParam(c.req.query('dayEnd'), 'dayEnd'), new Date())),
+);
+app.post('/pair-review/:cardId', async (c) => {
+  const body = await c.req.json<{ rating?: unknown; answer?: unknown; correct?: unknown; durationMs?: unknown; due?: unknown }>();
+  return c.json(
+    await submitPairReview(
+      c.env.DB,
+      {
+        cardId: intParam(c.req.param('cardId'), 'cardId'),
+        rating: gradeParam(body.rating),
+        answer: typeof body.answer === 'string' ? body.answer.slice(0, 200) : null,
+        correct: typeof body.correct === 'boolean' ? body.correct : null,
+        durationMs: typeof body.durationMs === 'number' ? Math.round(body.durationMs) : null,
+        due: typeof body.due === 'string' ? body.due : null,
+      },
+      new Date(),
+    ),
+  );
+});
 app.get('/pairs/:id', async (c) => c.json(await pairs.getPair(c.env.DB, intParam(c.req.param('id'), 'id'))));
 app.put('/pairs/:id', async (c) => c.json(await pairs.updatePair(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
 app.delete('/pairs/:id', async (c) => {
@@ -467,6 +497,12 @@ app.post('/test/make-due', async (c) => {
 app.post('/test/kanji-due', async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { vectors?: string[] };
   await makeKanjiDue(c.env.DB, new Date(), body.vectors);
+  return c.json({ ok: true });
+});
+// Body { sides? }: only those sides due now, the others in a week.
+app.post('/test/pairs-due', async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { sides?: string[] };
+  await makePairsDue(c.env.DB, new Date(), body.sides);
   return c.json({ ok: true });
 });
 app.post('/test/lapses/:wordId', async (c) => {

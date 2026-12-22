@@ -5,8 +5,10 @@ import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
 import { useOnSheetClosed } from '../components/DictSheet';
-import { useKanjiReviewCount } from '../components/kanjiReviewCount';
-import { batchHref, hashFor } from '../nav';
+import { reviewCountText, reviewHref, useKanjiReviewCount, usePairReviewCount, type ReviewKind } from '../components/dailyReview';
+import { batchHref, pairGroupHref } from '../nav';
+import { nextGroup, pairGroups } from '../../shared/pairReview';
+import { pairText, type PairSetDetail } from '../../shared/pairs';
 import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
 import { STAGE_LABEL } from './Pages';
 
@@ -24,8 +26,11 @@ export function Home() {
   const [error, setError] = useState<string | null>(null);
   /** When the last nightly copy was saved, if newer runs have failed. Full details are in Settings › Backup. */
   const [backupStale, setBackupStale] = useState<string | null>(null);
-  /** Kanji due today, once a kanji is introduced; null leaves kanji out. */
+  /** Kanji and pairs due today, once one is introduced; null leaves them out. */
   const kanji = useKanjiReviewCount();
+  const pairs = usePairReviewCount();
+  /** The first pair set with a group to learn, for "Learn new". */
+  const [pairSet, setPairSet] = useState<PairSetDetail | null>(null);
 
   const load = () => {
     api.stats().then(setStats, (e: Error) => setError(e.message));
@@ -33,6 +38,16 @@ export function Home() {
     api.pages().then(setPages, () => undefined);
     api.lists().then(setLists, () => undefined);
     api.kanjiCourses().then(setCourses, () => undefined);
+    api.pairSets().then(
+      async (sets) => {
+        for (const s of sets) {
+          const detail = await api.pairSet(s.id);
+          if (nextGroup(detail.pairs)) return setPairSet(detail);
+        }
+        setPairSet(null);
+      },
+      () => undefined,
+    );
   };
   // Words added from the dictionary sheet count once it closes.
   useOnSheetClosed(load);
@@ -64,13 +79,14 @@ export function Home() {
         </Notice>
       )}
 
-      <DailyReview words={stats.reviewsDue} kanji={kanji === undefined ? undefined : (kanji?.due ?? null)} />
+      <DailyReview words={stats.reviewsDue} kanji={kanji} pairs={pairs} />
 
       <section className="card stack stack--tight" aria-label="Learn new">
         <h2>Learn new</h2>
         <ul className="plain-list stack stack--tight">
           {pages && <WordsRow stats={stats} pages={pages} lists={lists} />}
           <KanjiRow courses={courses} />
+          {pairSet && <PairsRow set={pairSet} />}
         </ul>
       </section>
 
@@ -103,47 +119,59 @@ export function Home() {
       )}
 
       <p className="muted small">
-        {plural(stats.learned - leeches, 'word')} in spaced review{kanji ? `, ${plural(kanji.introduced, 'kanji', 'kanji')} introduced` : ''}.
+        {plural(stats.learned - leeches, 'word')} in spaced review{kanji ? `, ${plural(kanji.introduced, 'kanji', 'kanji')} introduced` : ''}
+        {pairs ? `, ${plural(pairs.introduced, 'pair')} learned` : ''}.
       </p>
     </div>
   );
 }
 
+type Count = { due: number; introduced: number } | null | undefined;
+
 /**
- * One button for the day's review: words first, then straight on to kanji
- * (#/review?then=kanji). Each kind can still be reviewed on its own.
+ * One button for the day's review: words, then straight on to kanji, then
+ * pairs, each that has some due (#/review?then=kanji,pairs). Each kind can
+ * still be reviewed on its own.
  */
-function DailyReview({ words, kanji }: { words: number; kanji: number | null | undefined }) {
-  const due = words + (kanji ?? 0);
-  const start = words > 0 ? hashFor('review', { then: kanji ? 'kanji' : null }) : '#/kanji-review';
+function DailyReview({ words, kanji, pairs }: { words: number; kanji: Count; pairs: Count }) {
+  const counts: [ReviewKind, number | null][] = [
+    ['words', words],
+    ['kanji', kanji === undefined ? 0 : (kanji?.due ?? null)],
+    ['pairs', pairs === undefined ? 0 : (pairs?.due ?? null)],
+  ];
+  const shown = counts.filter((c): c is [ReviewKind, number] => c[1] !== null);
+  const due = shown.filter(([, n]) => n > 0).map(([kind]) => kind);
+  const total = shown.reduce((n, [, d]) => n + d, 0);
   return (
     <section className="card stack stack--tight" aria-label="Daily review" data-testid="daily-review">
       <h2>Daily review</h2>
-      {/* Waits for the kanji count, so an early tap doesn't skip the kanji. */}
-      {kanji === undefined ? (
+      {/* Waits for the counts, so an early tap doesn't skip a kind. */}
+      {kanji === undefined || pairs === undefined ? (
         <p className="muted small">Loading…</p>
       ) : (
         <>
           <p className="muted small">
-            <span data-testid="due-words">{plural(words, 'word')}</span>
-            {kanji !== null && (
-              <>
-                {' · '}
-                <span data-testid="due-kanji">{plural(kanji, 'kanji', 'kanji')}</span>
-              </>
-            )}
+            {shown.map(([kind, n], i) => (
+              <span key={kind}>
+                {i > 0 && ' · '}
+                <span data-testid={`due-${kind}`}>{reviewCountText(kind, n)}</span>
+              </span>
+            ))}
           </p>
-          {due > 0 ? (
-            <a className="button button--primary button--wide" href={start} data-testid="start-review">
-              Start review: {due}
+          {total > 0 ? (
+            <a className="button button--primary button--wide" href={reviewHref(due[0], due.slice(1))} data-testid="start-review">
+              Start review: {total}
             </a>
           ) : (
             <p data-testid="review-none">All reviewed. New ones come due tomorrow.</p>
           )}
-          {words > 0 && kanji !== null && kanji > 0 && (
+          {due.length > 1 && (
             <p className="row small">
-              <a href="#/review">Only words</a>
-              <a href="#/kanji-review">Only kanji</a>
+              {due.map((kind) => (
+                <a key={kind} href={reviewHref(kind)}>
+                  Only {kind}
+                </a>
+              ))}
             </p>
           )}
         </>
@@ -215,4 +243,14 @@ function KanjiRow({ courses }: { courses: CourseSummary[] }) {
     );
   }
   return null;
+}
+
+/** The next group to learn of the first pair set that has one. */
+function PairsRow({ set }: { set: PairSetDetail }) {
+  const n = nextGroup(set.pairs)!;
+  return (
+    <LearnRow kind="Pairs" href={pairGroupHref(set.id, n)} testId="learn-pairs">
+      {set.name} · group {n} (<span lang="ja">{pairGroups(set.pairs)[n - 1].map(pairText).join('、')}</span>)
+    </LearnRow>
+  );
 }
