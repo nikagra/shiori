@@ -4,7 +4,7 @@ import { lookalikeFinder, toTestWord, type KanjiTestData } from '../shared/kanji
 import * as db from './db';
 import { listCourses } from './kanjiCourses';
 import { listTests } from './kanjiTests';
-import { kanjiEntries } from './dict';
+import { kanjiEntries, wrongOkurigana } from './dict';
 
 // What the kanji test screen needs in one go: the course's lessons with their
 // kanji (meanings, readings, look-alikes, now or later), your words that ask
@@ -29,6 +29,8 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
   const laterSet = new Set(later);
   const lookalikes = lookalikeFinder(pool);
   const neighbours = neighbourFinder(spellings);
+  const asked = words.map(toTestWord);
+  const misspellings = await wrongOkurigana(dict, asked);
   const lessons = (course?.lessons ?? []).map((l) => ({
     lesson: l.id,
     label: l.label,
@@ -50,7 +52,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
     settings,
     courses: courses.map((c) => ({ id: c.id, name: c.name })),
     lessons,
-    words: words.map(toTestWord).map((w) => ({ ...w, neighbours: neighbours(w) })),
+    words: asked.map((w, i) => ({ ...w, neighbours: neighbours(w), misspellings: misspellings[i] })),
     stats,
     tests,
   };

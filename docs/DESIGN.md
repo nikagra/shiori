@@ -504,6 +504,9 @@ FSRS (kanji cards come after the test).
   **Look-alikes** question (the word among up to three wrong spellings, of
   the kinds the 17 Dec test caught, one of each in turn: another word of
   yours as long and sharing a kanji (自動車 for 自転車, `neighbourFinder`);
+  the word with its okurigana cut wrong (明かるい, 明い;
+  `okuriganaVariants`), unless the dictionary accepts that spelling (終る;
+  not one it keeps only for searching, `wrongOkurigana`);
   the word with one of its test kanji swapped for one that reads as the
   word reads it (会う → 合う, `readingSwaps`; only where the reading splits
   at that kanji), one with the same meaning (場 → 所), and, where those

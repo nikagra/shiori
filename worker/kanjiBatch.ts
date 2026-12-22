@@ -4,7 +4,7 @@ import { neighbourFinder } from '../shared/confusables';
 import { lessonWordsWith, lookalikeFinder, toTestWord } from '../shared/kanjiTest';
 import * as db from './db';
 import { getLesson, listCourses } from './kanjiCourses';
-import { kanjiEntries } from './dict';
+import { kanjiEntries, wrongOkurigana } from './dict';
 
 // One batch of a lesson to learn (phase 2 of the kanji learning path,
 // Mikita, 8 Dec): its kanji with their entries, hooks and the readings the
@@ -30,6 +30,7 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
   const neighbours = neighbourFinder(spellings);
   // The lesson's linked words, and the list's words linked to no lesson of the course; each written with a kanji of the batch.
   const words = lessonWordsWith(listWords.map(toTestWord), lessonId, batch);
+  const misspellings = await wrongOkurigana(dict, words);
   return {
     lesson: { id: lessonId, courseId: lesson.courseId, courseName: lesson.courseName, label: lesson.label, title: lesson.title, listId: lesson.listId },
     number,
@@ -48,6 +49,6 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
         used: entry ? usedReadings(entry, words) : [],
       };
     }),
-    words: words.map((w) => ({ ...w, neighbours: neighbours(w) })),
+    words: words.map((w, i) => ({ ...w, neighbours: neighbours(w), misspellings: misspellings[i] })),
   };
 }
