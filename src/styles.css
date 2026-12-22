@@ -1953,7 +1953,7 @@ body.sheet-open {
   min-width: 0;
 }
 
-/* A pair row while learning its group: its hook and sentences under it, the row's full width. */
+/* A pair row can hold its hook and sentences under it (while learning its group), the row's full width. */
 .pair-row {
   flex-wrap: wrap;
 }

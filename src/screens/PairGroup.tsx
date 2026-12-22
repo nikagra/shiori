@@ -4,24 +4,22 @@ import { PairBoxes, PairMeanings, PairShown } from '../components/PairAnswer';
 import { BackLink, Notice, plural, Progress } from '../components/ui';
 import { pairGroupHref, pairSetHref } from '../nav';
 import { checkPair, pairGroups, type PairTyped } from '../../shared/pairReview';
-import { retryAt } from '../../shared/pageSession';
+import { shuffle } from '../../shared/pageSession';
 import type { Pair, PairSetDetail } from '../../shared/pairs';
 import { PairNotepad } from './Pairs';
 
 // One group of a set's pairs to learn (#/pair-sets/1/groups/2; pairs, phase
 // 2): the group as a notepad, as a kanji batch's introduction (cover one side
 // and go round), then a check that has you type each pair in its order from
-// its meanings. A miss is typed once while you look at it and comes back a
-// few pairs on, as on a page. When each pair has been right once, the group
+// its meanings. A miss is typed once while you look at it and comes back two
+// pairs on (or at the end of the check), as on a page. When each pair has been right once, the group
 // is introduced: its pairs start review the next day.
 
 type Step = { at: 'learn' } | { at: 'check'; queue: Pair[]; index: number; done: number } | { at: 'done' };
 
-const shuffled = <T,>(list: readonly T[]) =>
-  list
-    .map((x) => ({ x, r: Math.random() }))
-    .sort((a, b) => a.r - b.r)
-    .map(({ x }) => x);
+/** Other pairs before a missed one comes back (a page's gap is 5, but a group has at most 4 pairs); at the end of the check if fewer are left. */
+const CHECK_GAP = 2;
+const backAt = (index: number, length: number) => Math.min(index + 1 + CHECK_GAP, length);
 
 export function PairGroup({ setId, number }: { setId: number; number: number }) {
   const [set, setSet] = useState<PairSetDetail | null>(null);
@@ -107,9 +105,10 @@ export function PairGroup({ setId, number }: { setId: number; number: number }) 
         <CheckPair
           key={`${pair.id}:${step.index}`}
           pair={pair}
-          comesBackAfter={retryAt(step.index, step.queue.length) - step.index - 1}
+          comesBackAfter={backAt(step.index, step.queue.length) - step.index - 1}
           onNext={(right) => {
-            const queue = right ? step.queue : [...step.queue.slice(0, retryAt(step.index, step.queue.length)), pair, ...step.queue.slice(retryAt(step.index, step.queue.length))];
+            const at = backAt(step.index, step.queue.length);
+            const queue = right ? step.queue : [...step.queue.slice(0, at), pair, ...step.queue.slice(at)];
             const done = step.done + (right ? 1 : 0);
             if (step.index + 1 >= queue.length) finish();
             else setStep({ at: 'check', queue, index: step.index + 1, done });
@@ -126,7 +125,7 @@ export function PairGroup({ setId, number }: { setId: number; number: number }) 
       {place}
       <p className="muted small">Read each pair aloud in its order with its meanings. Then cover one side and go round until you have them; the check asks each pair from its meanings.</p>
       <PairNotepad pairs={group} setId={null} details />
-      <button type="button" className="button button--primary button--wide" onClick={() => setStep({ at: 'check', queue: shuffled(group), index: 0, done: 0 })}>
+      <button type="button" className="button button--primary button--wide" onClick={() => setStep({ at: 'check', queue: shuffle([...group], Math.random), index: 0, done: 0 })}>
         Check the group
       </button>
       <button type="button" className="link-button" onClick={finish} data-testid="know-these">

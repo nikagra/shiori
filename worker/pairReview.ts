@@ -1,4 +1,5 @@
 import {
+  LEARNED_KINDS,
   PAIR_CARD_SIDES,
   PAIR_NEW_PER_DAY,
   PAIRS_PER_GO,
@@ -35,8 +36,9 @@ async function introduced(db: D1Database): Promise<{ id: number; introducedAt: s
       `SELECT p.id, p.introduced_at AS introducedAt,
          (SELECT printf('%06d %06d', s.position, sp.position) FROM pair_set_pairs sp JOIN pair_sets s ON s.id = sp.set_id
           WHERE sp.pair_id = p.id ORDER BY 1 LIMIT 1) AS place
-       FROM pairs p WHERE p.introduced_at IS NOT NULL AND p.kind != 'confusable' ORDER BY p.introduced_at, place, p.id`,
+       FROM pairs p WHERE p.introduced_at IS NOT NULL AND p.kind IN (SELECT value FROM json_each(?)) ORDER BY p.introduced_at, place, p.id`,
     )
+    .bind(JSON.stringify(LEARNED_KINDS))
     .all<{ id: number; introducedAt: string }>();
   return rows.results.map(({ id, introducedAt }) => ({ id, introducedAt }));
 }
@@ -64,14 +66,16 @@ const CARDS_PER_INSERT = 12;
 /**
  * Makes the cards these pairs lack, one per side. The group's check counts
  * as each card's first review, as finishing a page does for a word's
- * (graduate), so the first gaps grow 1, 2, 4, 8 days. Due now, or at the end
+ * (graduate), so its gaps grow 1, 2, 4, 8 days (the side asked second
+ * starts a day or so later: one side a day). Due now, or at the end
  * of the study day for a pair introduced during it.
  */
 async function addMissingCards(db: D1Database, pairs: readonly { id: number; introducedAt: string }[], have: readonly CardRow[], dayStart: Date, dayEnd: Date, now: Date) {
   const existing = new Set(have.map((c) => `${c.pairId}:${c.side}`));
   const rows = pairs.flatMap((p) =>
     PAIR_CARD_SIDES.filter((side) => !existing.has(`${p.id}:${side}`)).map((side) => {
-      const card = graduate(now, p.introducedAt >= iso(dayStart) ? dayEnd : now);
+      // Its first review is the check, when it was introduced, though the card is made later.
+      const card = graduate(new Date(p.introducedAt), p.introducedAt >= iso(dayStart) ? dayEnd : now);
       return [p.id, side, card.due, card.state, card.lapses, JSON.stringify(card), iso(now)];
     }),
   );

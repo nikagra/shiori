@@ -231,6 +231,8 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
       else if (table === 'kanji_lesson_words') lines.push(`DELETE FROM ${table};`);
     }
     if (!hasCourses) lines.splice(1, 0, ...keepCourse);
+    // The starting pairs stay, but their review went with the cards: learned again from the start.
+    if (!hasPairs) lines.push('UPDATE pairs SET introduced_at = NULL;');
   } else {
     if (hasCourses) lines.push('DELETE FROM kanji_tests;', 'DELETE FROM kanji_lesson_words;', 'DELETE FROM kanji_lesson_kanji;', 'DELETE FROM kanji_lessons;', 'DELETE FROM kanji_courses;');
     else lines.push(...keepCourse);

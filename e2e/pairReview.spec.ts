@@ -80,11 +80,11 @@ test('a group of pairs: learn them as a notepad, then type each pair in its orde
   await expect(page.getByRole('heading', { name: 'Group 1 learned' })).toBeVisible();
   await expect(page.getByTestId('group-done')).toContainText('These pairs start review tomorrow');
 
-  // The set now offers the next group; the first is in review.
+  // The set now offers the next group; the first is learned.
   await page.getByRole('link', { name: 'Back to My pairs' }).click();
   await expect(page.getByTestId('learn-group')).toHaveText('Learn group 2 of 18');
   await page.getByText('All 18 groups').click();
-  await expect(page.getByRole('list', { name: 'Groups' }).getByRole('listitem').first()).toContainText('· in review');
+  await expect(page.getByRole('list', { name: 'Groups' }).getByRole('listitem').first()).toContainText('· learned');
   // Today offers the next group too; nothing is due before tomorrow.
   await tab(page, 'Today').click();
   await expect(page.getByTestId('learn-pairs')).toContainText('My pairs · group 2');

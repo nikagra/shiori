@@ -1,11 +1,10 @@
 import { useRef, useState } from 'react';
 import { api } from '../api';
 import { AGAIN } from '../components/Grades';
-import { PairBoxes, PairMeanings, PairShown } from '../components/PairAnswer';
+import { PairBoxes, PairMeanings, PairShown, PairUse } from '../components/PairAnswer';
 import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, useReviewSession, useSaveGrade } from '../components/ReviewSession';
 import { Notice, plural } from '../components/ui';
 import { checkPair, PAIR_SIDE_LABELS, PAIRS_PER_GO, type PairReviewItem, type PairTyped } from '../../shared/pairReview';
-import { BLANK, PAIR_SIDES, sentencesOf } from '../../shared/pairs';
 
 // Pair review (#/pair-review; shared/pairReview.ts): today's pairs, one side
 // each, as Mikita's notepad asks them both ways. The pair shown in its
@@ -84,7 +83,6 @@ function PairCard({ item, showIntervals, onError, onNext }: { item: SessionPair;
   };
   useReviewKeys({ answered, passed, retry, revealable: !typedSide, onReveal: reveal, onDontKnow: dontKnow, onGrade: grade });
 
-  const sentences = PAIR_SIDES.flatMap((s) => sentencesOf(pair, s).slice(0, 1));
   return (
     <>
       <article className="card flash stack" data-testid="pair-review-card" data-side={side}>
@@ -115,12 +113,7 @@ function PairCard({ item, showIntervals, onError, onNext }: { item: SessionPair;
               <PairMeanings pair={pair} />
             )}
             {pair.hook && <p className="muted small">{pair.hook}</p>}
-            {sentences.map((s) => (
-              <p key={s.side} lang="ja" className="pair-use small">
-                {s.sentence.replace(BLANK, s.answer)}
-                {s.hint && <span className="muted"> ({s.hint})</span>}
-              </p>
-            ))}
+            <PairUse pair={pair} className="small" />
           </div>
         )}
       </article>

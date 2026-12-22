@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { bind, unbind } from 'wanakana';
-import { KIND_INFO, PAIR_SIDES, written, type Pair, type PairSide } from '../../shared/pairs';
+import { BLANK, KIND_INFO, PAIR_SIDES, sentencesOf, written, type Pair, type PairSide } from '../../shared/pairs';
 import type { PairTyped } from '../../shared/pairReview';
 import { SpeakButton } from './ui';
 
@@ -88,7 +88,7 @@ export function PairShown({ pair, typed }: { pair: Pick<Pair, 'first' | 'second'
             {written(pair[side])}
           </span>
         ))}
-        <SpeakButton text={`${pair.first.kana}、${pair.second.kana}`} label="Play the pair" />
+        <PlayPair pair={pair} />
       </p>
       {/* The kana under it, as on the notepad: furigana over 並ぶ would read as if over the kanji alone. */}
       <p className="pair-shown__kana" lang="ja">
@@ -108,5 +108,28 @@ export function PairShown({ pair, typed }: { pair: Pick<Pair, 'first' | 'second'
         </p>
       )}
     </div>
+  );
+}
+
+/** Plays the pair in its order. */
+export function PlayPair({ pair }: { pair: Pick<Pair, 'first' | 'second'> }) {
+  return <SpeakButton text={`${pair.first.kana}、${pair.second.kana}`} label="Play the pair" />;
+}
+
+/** The pair in use: its first sentence a side, the verb filled in, with the hint for the form. */
+export function PairUse({ pair, className }: { pair: Pick<Pair, 'sentences'>; className?: string }) {
+  return (
+    <>
+      {PAIR_SIDES.flatMap((side) =>
+        sentencesOf(pair, side)
+          .slice(0, 1)
+          .map((s) => (
+            <p key={side} lang="ja" className={className}>
+              {s.sentence.replace(BLANK, s.answer)}
+              {s.hint && <span className="muted"> ({s.hint})</span>}
+            </p>
+          )),
+      )}
+    </>
   );
 }

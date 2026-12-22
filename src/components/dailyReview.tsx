@@ -26,7 +26,8 @@ export const reviewHref = (kind: ReviewKind, then: readonly ReviewKind[] = []) =
 /** The kinds still to come, from a review's ?then=. */
 export const thenParam = (value: string | null): ReviewKind[] => LATER.filter((k) => (value ?? '').split(',').includes(k));
 
-type Count = { due: number; introduced: number } | null | undefined;
+/** A kind's count: undefined while loading, null when left out. */
+export type Count = { due: number; introduced: number } | null | undefined;
 
 /**
  * How many are due today: undefined while loading, null when it can't load

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { BackLink, DangerButton, DangerZone, Notice, plural, SpeakButton } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { SelfTest } from '../components/StudyPage';
+import { PlayPair, PairUse } from '../components/PairAnswer';
 import { usePairReviewCount } from '../components/dailyReview';
 import type { Cover } from '../components/PageGrid';
 import { newPairHref, pairGroupHref, pairHref, pairSetHref } from '../nav';
 import { nextGroup, pairGroups } from '../../shared/pairReview';
-import { BLANK, KIND_INFO, MAX_PAIR_TEXT, PAIR_SIDES, pairText, sentencesOf, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
+import { KIND_INFO, MAX_PAIR_TEXT, pairText, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
 
 // Pairs (#/pairs, the Pairs tab; Mikita, 17-19 Dec 2026): pairs of words
 // learned as one unit, in sets you define (a class's pairs for a test). The
@@ -37,7 +38,7 @@ export function Pairs() {
               Review {plural(review.due, 'pair')}
             </a>
           ) : (
-            <p className="small" data-testid="pairs-reviewed">No pairs due. {plural(review.introduced, 'pair')} in review.</p>
+            <p className="small" data-testid="pairs-reviewed">No pairs due. {plural(review.introduced, 'pair')} learned.</p>
           )}
         </section>
       )}
@@ -134,20 +135,11 @@ function PairRow({ pair, setId, details, cover, flipped, onTap }: { pair: Pair; 
           {body}
         </a>
       )}
-      {!hidePair && <SpeakButton text={`${pair.first.kana}、${pair.second.kana}`} label="Play the pair" />}
+      {!hidePair && <PlayPair pair={pair} />}
       {more && (
         <div className="pair-row__more small">
           {pair.hook && <p className="muted">{pair.hook}</p>}
-          {PAIR_SIDES.flatMap((side) =>
-            sentencesOf(pair, side)
-              .slice(0, 1)
-              .map((s) => (
-                <p key={side} lang="ja" className="pair-use">
-                  {s.sentence.replace(BLANK, s.answer)}
-                  {s.hint && <span className="muted"> ({s.hint})</span>}
-                </p>
-              )),
-          )}
+          <PairUse pair={pair} />
         </div>
       )}
     </li>
@@ -270,7 +262,7 @@ function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; 
           Learn group {next} of {groups.length}
         </a>
       ) : (
-        <p data-testid="groups-done">Every pair here is learned and in review.</p>
+        <p data-testid="groups-done">Every pair to learn here is learned.</p>
       )}
       <details>
         <summary className="small">All {plural(groups.length, 'group')}</summary>
@@ -280,7 +272,7 @@ function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; 
               <a href={pairGroupHref(setId, i + 1)}>
                 Group {i + 1}: <span lang="ja">{g.map(pairText).join('、')}</span>
               </a>
-              {g.every((p) => p.introduced) ? <span className="muted"> · in review</span> : g.some((p) => p.introduced) && <span className="muted"> · partly learned</span>}
+              {g.every((p) => p.introduced) ? <span className="muted"> · learned</span> : g.some((p) => p.introduced) && <span className="muted"> · partly learned</span>}
             </li>
           ))}
         </ol>

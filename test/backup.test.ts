@@ -169,6 +169,19 @@ describe('backup file', () => {
     expect(() => parseBackup(JSON.stringify(backup))).toThrow('missing table settings');
   });
 
+  it('loaded over learned pairs, a backup from before pairs keeps the starting pairs, to learn again', async () => {
+    await studySomething();
+    const backup = await repo.exportAll(db, now);
+    const old = structuredClone(backup);
+    old.schema = '0013_kanji_tests';
+    for (const t of BACKUP_TABLES) if (TABLE_SINCE[t] > old.schema) delete (old.tables as Partial<Backup['tables']>)[t];
+    for (const row of old.tables.kanji_cards) delete row.carried_from;
+    for (const row of [...old.tables.kanji_cards, ...old.tables.kanji_review_log]) delete row.reading;
+    await db.exec(backupToSql(parseBackup(JSON.stringify(old)), { replace: true }));
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM pairs WHERE introduced_at IS NOT NULL').first<{ n: number }>())!.n).toBe(0);
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM pair_cards').first<{ n: number }>())!.n).toBe(0);
+  });
+
   it('puts words and pages from a backup made before lists on their lists', async () => {
     await studySomething();
     await repo.importWords(db, words.slice(-3), MANGA + 2, now);

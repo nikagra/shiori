@@ -581,14 +581,15 @@ covered).
   its sides' names, and a box a side to type the pair in its order (kana,
   romaji or the spelling; `checkPair`, `PairBoxes`). A miss shows the pair
   and what you typed, you type it once while looking at it, and it comes
-  back two pairs on. When each pair has been right once, the group's pairs
+  back two pairs on (at the end of the check, if fewer are left). When each pair has been right once, the group's pairs
   are introduced (`pairs.introduced_at`; "I know these" does it without a
   check). The set's page offers the next group, and Today's Learn new the
   next group of the first set that has one.
 - **Review** (`worker/pairReview.ts`, PairReview, `#/pair-review`): each
   introduced pair has two FSRS cards (`pair_cards`), made when review first
-  needs them and counted as reviewed by the check, so the first gaps are 1,
-  2, 4, 8 days as a word's: `meaning` (the pair shown, recall its meanings,
+  needs them and counted as reviewed by the check (dated when it was
+  finished), so the gaps grow 1, 2, 4, 8 days as a word's (the side asked
+  second starts a day or so later): `meaning` (the pair shown, recall its meanings,
   Show answer, grade) and `pair` (its meanings shown, type the pair in its
   order). One side a pair a day (`oneSideToday`: the one asked today, else
   the one due first, its meanings on a tie), as kanji keep writing apart; a

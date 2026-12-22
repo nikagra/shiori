@@ -86,7 +86,7 @@ order (Mikita chose safety and tidying first):
    [plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz), agreed 19 Dec):
    a pair is learned as one item, always in its order: jidoushi then
    tadoushi (開く・開ける), the giving side first for two directions
-   (貸す・借りる), and confusable words (自転車・自動車) too. Three PRs:
+   (貸す・借りる), and confusable words (自転車・自動車), kept apart but not learned in order. Phases:
    - Phase 1, pairs and pair sets (PR 52, 19 Dec): a Pairs tab with sets
      you define (Mikita's 53 pairs come as "My pairs"), each set as a
      notepad (the pair next to its meanings, hide one side, tap to turn

@@ -5,7 +5,7 @@ import { nightlyIsStale } from '../../shared/backup';
 import { lookUpInBackground } from '../components/DictSearch';
 import { KanjiTestCard } from '../components/KanjiTestCard';
 import { useOnSheetClosed } from '../components/DictSheet';
-import { reviewCountText, reviewHref, useKanjiReviewCount, usePairReviewCount, type ReviewKind } from '../components/dailyReview';
+import { reviewCountText, reviewHref, useKanjiReviewCount, usePairReviewCount, type Count, type ReviewKind } from '../components/dailyReview';
 import { batchHref, pairGroupHref } from '../nav';
 import { nextGroup, pairGroups } from '../../shared/pairReview';
 import { pairText, type PairSetDetail } from '../../shared/pairs';
@@ -38,13 +38,11 @@ export function Home() {
     api.pages().then(setPages, () => undefined);
     api.lists().then(setLists, () => undefined);
     api.kanjiCourses().then(setCourses, () => undefined);
+    // The first set with a group to learn; a set that can't load is passed over.
     api.pairSets().then(
       async (sets) => {
-        for (const s of sets) {
-          const detail = await api.pairSet(s.id);
-          if (nextGroup(detail.pairs)) return setPairSet(detail);
-        }
-        setPairSet(null);
+        const details = await Promise.all(sets.map((s) => api.pairSet(s.id).catch(() => null)));
+        setPairSet(details.find((d) => d && nextGroup(d.pairs)) ?? null);
       },
       () => undefined,
     );
@@ -125,8 +123,6 @@ export function Home() {
     </div>
   );
 }
-
-type Count = { due: number; introduced: number } | null | undefined;
 
 /**
  * One button for the day's review: words, then straight on to kanji, then

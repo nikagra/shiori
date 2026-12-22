@@ -115,6 +115,14 @@ describe('pair review', () => {
     await expect(setPairsIntroduced(db, [], true, now)).rejects.toThrow('pairs must list');
   });
 
+  it('dates a card’s first review to the check, though it is made later', async () => {
+    const checked = new Date(now.getTime() - 3 * DAY);
+    await setPairsIntroduced(db, [1], true, checked);
+    await pairReviewQueue(db, dayStart, dayEnd, now);
+    const rows = await db.prepare('SELECT fsrs FROM pair_cards').all<{ fsrs: string }>();
+    expect(rows.results.map((r) => JSON.parse(r.fsrs).last_review)).toEqual([checked.toISOString(), checked.toISOString()]);
+  });
+
   it('deletes a pair’s cards and reviews with it', async () => {
     await setPairsIntroduced(db, [1], true, new Date(now.getTime() - DAY));
     const [item] = (await pairReviewQueue(db, dayStart, dayEnd, now)).items;
