@@ -824,6 +824,11 @@ touching misses, grades or the schedule.
 - Furigana settings are stored on the server, so the phone and the laptop
   agree. Audio and page size stay per device, in localStorage. All of them
   are on the Settings screen, which says which kind each one is.
+- Free text you write, such as a pair's test sentences, has no dictionary
+  reading, so you give one in brackets after the kanji it reads:
+  授業[じゅぎょう]が＿＿。 (full-width ［］ too). The brackets read the run of
+  kanji right before them, so 行き先 is 行[い]き先[さき]. The same rule
+  decides whether it shows (`rubyText`, RubyText); the brackets never show.
 
 ## Buttons and what they do
 

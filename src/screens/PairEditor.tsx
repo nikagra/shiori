@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { BackLink, DangerButton, DangerZone, Notice } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Notice, RubyText } from '../components/ui';
+import { hasReadings } from '../../shared/furigana';
 import { DictResults, DictSearchBox, useDictSearch } from '../components/DictSearch';
 import { pairSetHref } from '../nav';
 import { headPair } from '../../shared/dictionary';
@@ -111,6 +112,14 @@ function Sentences({ side, label, sentences, onChange }: { side: PairSide; label
             maxLength={MAX_SENTENCE}
             onChange={(e) => set(i, { sentence: e.target.value })}
           />
+          {hasReadings(s.sentence) && (
+            <p className="small" data-testid="pair-sentence-preview">
+              Preview:{' '}
+              <span lang="ja">
+                <RubyText text={s.sentence} />
+              </span>
+            </p>
+          )}
           <div className="row">
             <input aria-label={`${label} hint ${n + 1}`} placeholder="Hint, e.g. was opened" value={s.hint ?? ''} maxLength={MAX_PAIR_TEXT} onChange={(e) => set(i, { hint: e.target.value || null })} />
             <input lang="ja" aria-label={`${label} answer ${n + 1}`} placeholder="Answer, e.g. 開いた" value={s.answer} maxLength={MAX_PAIR_WORD} onChange={(e) => set(i, { answer: e.target.value })} />
@@ -187,6 +196,9 @@ export function PairEditor({ id, setId }: { id: number | null; setId: number | n
         <p className="muted small">
           As a test gives them: {BLANK} where the verb goes, a hint for the form wanted, and the answer in that form (日本に行く日を{BLANK} · decided ·
           決めた).
+        </p>
+        <p className="muted small">
+          For furigana, put the reading in brackets after the kanji: 授業[じゅぎょう]. It shows only over kanji you don't know yet (Settings › Furigana).
         </p>
         {PAIR_SIDES.map((side) => (
           <Sentences key={side} side={side} label={info[side]} sentences={pair.sentences} onChange={(s) => setPair({ ...pair, sentences: s })} />

@@ -124,3 +124,32 @@ export function hiddenKanji(written: string, reading: string, known: Set<string>
       .join(''),
   );
 }
+
+/**
+ * Readings written into free text, like a test sentence: the reading in
+ * brackets after the kanji it reads, 授業[じゅぎょう]が＿＿。 Full-width
+ * brackets work too, as a Japanese keyboard types them. The brackets read
+ * the run of kanji right before them, so a word with kana in the middle
+ * takes one per run: 行[い]き先[さき].
+ */
+const WRITTEN_READING = /([\p{Script=Han}々〆ヶ]+)[[［]([^\]］[［]+)[\]］]/gu;
+
+/** Free text split into segments, with furigana over runs that hold an unknown kanji. */
+export function rubyText(text: string, known: Set<string>): Segment[] {
+  const out: Segment[] = [];
+  let at = 0;
+  for (const m of text.matchAll(WRITTEN_READING)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    const [, kanji, reading] = m;
+    out.push([...kanji].some((ch) => isKanji(ch) && !known.has(ch)) ? { text: kanji, ruby: reading.trim() } : { text: kanji });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
+/** Free text without its written readings: 授業[じゅぎょう]が → 授業が. */
+export const withoutReadings = (text: string) => text.replace(WRITTEN_READING, '$1');
+
+/** Whether free text has a written reading. */
+export const hasReadings = (text: string) => withoutReadings(text) !== text;

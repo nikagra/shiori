@@ -111,6 +111,10 @@ order (Mikita chose safety and tidying first):
      "right verb, wrong form"; each side's last answer kept, so missed pairs
      come first next time; no review grades. Migration `0017_pair_practice`:
      run `npm run db:migrate:local` after pulling.
+   - Furigana in test sentences (22 Dec): a reading in brackets after its
+     kanji (授業[じゅぎょう]) shows as furigana over kanji you don't know
+     yet, on the test sheet, in review and on the notepad; the pair editor
+     shows a preview. No migration.
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,

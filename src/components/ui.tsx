@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
 import { shortPos, writtenForm, type Word } from '../api';
 import { checkReading } from '../../shared/kana';
-import { furigana as furiganaSegments, hiddenKanji, isKanjiCharacter } from '../../shared/furigana';
+import { furigana as furiganaSegments, hiddenKanji, isKanjiCharacter, rubyText, type Segment } from '../../shared/furigana';
 import { useFurigana } from '../furigana';
 import { speak } from '../speech';
 import { sheetIsOpen } from './DictSheet';
@@ -102,9 +102,22 @@ export function Written({
   const { known } = useFurigana();
   if (word.kanji === null) return <>{word.kana}</>;
   const text = (t: string) => (kanjiLinks ? <KanjiLinks text={t} /> : t);
+  return <Segments segments={furiganaSegments(word.kanji, word.kana, all ? NO_KANJI : known, word.furigana)} text={text} />;
+}
+
+/**
+ * Free text such as a test sentence, with furigana from readings written in
+ * brackets (授業[じゅぎょう]) over kanji you don't know yet.
+ */
+export function RubyText({ text }: { text: string }) {
+  const { known } = useFurigana();
+  return <Segments segments={rubyText(text, known)} />;
+}
+
+function Segments({ segments, text = (t) => t }: { segments: Segment[]; text?: (t: string) => ReactNode }) {
   return (
     <>
-      {furiganaSegments(word.kanji, word.kana, all ? NO_KANJI : known, word.furigana).map((s, i) =>
+      {segments.map((s, i) =>
         s.ruby ? (
           <ruby key={i}>
             {text(s.text)}
