@@ -412,10 +412,13 @@ and read words).
   know these") counts as the card's first review, as a page does for a
   word (`graduate`), so the first gaps grow 1, 2, 4, 8 days. A kanji
   introduced today (again, too) isn't asked until tomorrow. Linking a word
-  that uses another reading adds that side the same way. Cards go in 12 to
+  that uses another reading adds that side the same way. Cards go in 11 to
   an INSERT (D1's 100 bound values). A reading card made where the kanji
   had one on (or kun) card for all its readings (before migration
-  `0015_kanji_reading_cards`) starts with that card's schedule.
+  `0015_kanji_reading_cards`) starts with that card's schedule, and its
+  history counts as theirs (`carried_from`), so they stay in review with
+  their dates; only the first reading cards of a kind do, and a reading
+  added later starts as any new card.
 - **Today's kanji** (`pickToday`): the sides due before the day ends,
   grouped by kanji. Kanji already in review come first, the longest overdue
   first; then new kanji (no side reviewed yet) in the order they were introduced,
@@ -1003,8 +1006,10 @@ can join later without a third copy.
   `0010_kanji_introduced`, Kanji courses above).
 - `kanji_cards` (migration `0012_kanji_cards`): one per introduced kanji
   and side (`writing`, `meaning`, `on`, `kun`), FSRS state as `cards` has;
-  since `0015_kanji_reading_cards` a reading side is one card per reading
-  (`reading`: the on reading or kun stem; '' for writing and meaning);
+  since `0015_kanji_reading_cards` a reading side is one card per
+  reading (`reading`: the on reading or kun stem; '' for writing and
+  meaning, and for the old on and kun cards, kept unasked), `carried_from`
+  naming the old card a reading card went on from;
   `kanji_review_log` logs each grade (and its reading); `kanji_readings` holds readings
   switched on or off by hand (Kanji review above).
 - `kanji_tests` (migration `0013_kanji_tests`): a course's tests: name,

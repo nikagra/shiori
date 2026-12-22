@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-19)
+## Status (2026-12-22)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -25,9 +25,9 @@ here (status notes and finished steps up to 17 Dec 2026), see
   `shiori-dict` database, a dictionary (the search icon at the top) with entries, compounds in parts,
   inflected forms and kanji pages (by reading too).
 - **Kanji**: courses with lessons built in the app (Sakura N4, 20 lessons),
-  words linked to lessons, batches of three to learn, FSRS review on four
-  sides (writing, meaning, on, kun), test practice, and lesson and summary
-  tests with readiness.
+  words linked to lessons, batches of three to learn, FSRS review of
+  writing, meaning and each reading (a reading asked inside one of your
+  words), test practice, and lesson and summary tests with readiness.
 - **Pairs**: sets of pairs learned as one item (jidoushi first), Mikita's
   53 to start; learning and review come next.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
@@ -101,17 +101,20 @@ order (Mikita chose safety and tidying first):
      sentence with a blank and an English hint for the form).
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
-   - Kanji readings through words (21 Dec, Mikita: bare kun readings
-     were hard to hold, words anchor readings; the goal is reading words):
-     each reading a kanji needs is its own card, asked inside one of your
-     words that reads it so (明るい for あか, 説明 for メイ), a different
-     word each time where several fit. Migration
-     `0015_kanji_reading_cards`: run `npm run db:migrate:local` after
-     pulling; existing on/kun schedules carry over to each reading.
 6. **From the test**: "pick the right spelling" questions (confusable kanji,
    wrong okurigana) and misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already
    is, alongside any step.
+
+### Kanji readings through words (21 Dec)
+
+Mikita: bare kun readings were hard to hold, and words anchor readings; the
+goal is to recognise and read words. Each reading a kanji needs is now its
+own card, asked inside one of your words that reads it so (明るい for あか,
+説明 for メイ), a different word each time where several fit. Migration
+`0015_kanji_reading_cards`: **run `npm run db:migrate:local` after
+pulling**. Existing on/kun schedules carry over to each reading; a reading
+added later starts fresh.
 
 ### Still open from v0.2
 

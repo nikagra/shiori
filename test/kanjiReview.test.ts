@@ -6,6 +6,8 @@ import * as repo from '../worker/db';
 import * as courses from '../worker/kanjiCourses';
 import { lookUpWords } from '../worker/dict';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createDictDb, createTestDb } from './d1';
 
 const DAY = 86_400_000;
@@ -157,7 +159,7 @@ describe('kanji review', () => {
     await lookUpWords(db, dict);
     const [sakura] = await courses.listCourses(db);
     await courses.updateCourse(db, sakura.id, { listId: vocab.id }, now);
-    return { db, dict };
+    return { db, dict, vocab };
   }
 
   it('makes cards for introduced kanji, the readings from their lesson words, from the day after', async () => {
@@ -316,11 +318,90 @@ describe('kanji review', () => {
     ]);
   });
 
+  it('counts the old card’s history for the readings carried on from it, and starts a reading added later fresh', async () => {
+    const { db, dict, vocab } = await setUp();
+    await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - 20 * DAY));
+    // An old kun card (reading ''), graded once and due in ten days.
+    const later = new Date(now.getTime() + 10 * DAY).toISOString();
+    const old = { ...graduate(now, now), due: later, reps: 4 };
+    const { meta } = await db
+      .prepare("INSERT INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at) VALUES ('夜', 'kun', '', ?, ?, 0, ?, ?)")
+      .bind(later, old.state, JSON.stringify(old), now.toISOString())
+      .run();
+    await db
+      .prepare("INSERT INTO kanji_review_log (card_id, literal, vector, rating, state_before, reviewed_at) VALUES (?, '夜', 'kun', 3, 2, ?)")
+      .bind(meta.last_row_id, new Date(now.getTime() - 5 * DAY).toISOString())
+      .run();
+    await kanjiReviewQueue(db, dict, dayStart, dayEnd, now);
+    // The kanji page shows when each comes back, not "new".
+    const info = (await kanjiReviewInfo(db, dict, '夜'))!;
+    expect(info.cards.filter((c) => c.vector === 'kun').map((c) => [c.reading, c.reviewed, c.due])).toEqual([
+      ['よ', true, later],
+      ['よる', true, later],
+    ]);
+
+    // Months later a word brings a reading of its own (夜 read ヤ in 今夜): its card starts as any new card does.
+    await repo.importWords(db, parseRenshuuExport('今夜/こんや - tonight').words, vocab.id, now);
+    await lookUpWords(db, dict);
+    await setKanjiReading(db, dict, '夜', { reading: 'ヤ', asked: true }, now);
+    await kanjiReviewQueue(db, dict, dayStart, dayEnd, now);
+    const ya = await db.prepare("SELECT due, carried_from, fsrs FROM kanji_cards WHERE literal = '夜' AND vector = 'on' AND reading = 'ヤ'").first<{ due: string; carried_from: number | null; fsrs: string }>();
+    expect(ya).toMatchObject({ due: now.toISOString(), carried_from: null });
+    expect((JSON.parse(ya!.fsrs) as { reps: number }).reps).toBe(1);
+    // A kun reading added later starts fresh too, though the old kun card is still there.
+    await setKanjiReading(db, dict, '夜', { reading: 'よ', asked: false }, now);
+    await db.prepare("DELETE FROM kanji_cards WHERE literal = '夜' AND reading = 'よ'").run();
+    await setKanjiReading(db, dict, '夜', { reading: 'よ', asked: null }, now);
+    await kanjiReviewQueue(db, dict, dayStart, dayEnd, now);
+    expect(await db.prepare("SELECT due, carried_from FROM kanji_cards WHERE literal = '夜' AND reading = 'よ'").first()).toEqual({ due: now.toISOString(), carried_from: null });
+  });
+
+  it('asks a reading in the next of your words each time it is graded', async () => {
+    const { db, dict, vocab } = await setUp();
+    await repo.importWords(db, parseRenshuuExport('夜中/よなか - midnight').words, vocab.id, now);
+    await lookUpWords(db, dict);
+    await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - DAY));
+    // Day after day, every side asked graded Good, until よ has been read three times.
+    const shown: string[] = [];
+    for (let day = 0; shown.length < 3 && day < 365; day++) {
+      const start = new Date(dayStart.getTime() + day * DAY);
+      const at = new Date(now.getTime() + day * DAY);
+      for (const item of (await kanjiReviewQueue(db, dict, start, new Date(start.getTime() + DAY), at)).items) {
+        for (const c of item.cards) {
+          if (c.reading === 'よ') shown.push(c.word!.kanji);
+          await submitKanjiReview(db, { cardId: c.cardId, rating: Rating.Good, answer: null, correct: null, durationMs: 1000, due: c.due }, at);
+        }
+      }
+    }
+    expect(shown).toHaveLength(3);
+    expect(new Set(shown.slice(0, 2)).size).toBe(2);
+    expect(shown[2]).toBe(shown[0]);
+  });
+
   it('leaves out a kanji taken back out of the introduced ones', async () => {
     const { db, dict } = await setUp();
     await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - DAY));
     expect((await kanjiReviewCount(db, dict, dayStart, dayEnd, now)).due).toBe(1);
     await repo.setKanjiIntroduced(db, ['夜'], false, now);
     expect(await kanjiReviewCount(db, dict, dayStart, dayEnd, now)).toEqual({ due: 0, introduced: 0 });
+  });
+});
+
+describe('migration 0015 over existing kanji cards', () => {
+  it('keeps each card, its id and its history, the on and kun cards with reading \'\'', async () => {
+    const db = createTestDb('0015');
+    const now = '2026-12-20T10:00:00Z';
+    await db
+      .prepare("INSERT INTO kanji_cards (id, literal, vector, due, state, lapses, fsrs, created_at) VALUES (7, '明', 'kun', ?, 2, 1, '{}', ?), (8, '明', 'meaning', ?, 2, 0, '{}', ?)")
+      .bind(now, now, now, now)
+      .run();
+    await db.prepare("INSERT INTO kanji_review_log (card_id, literal, vector, rating, state_before, reviewed_at) VALUES (7, '明', 'kun', 3, 2, ?)").bind(now).run();
+    // D1 runs a migration as one transaction, which defer_foreign_keys needs to rebuild the table.
+    await db.exec(`BEGIN; ${readFileSync(join(import.meta.dirname, '..', 'migrations', '0015_kanji_reading_cards.sql'), 'utf8')}; COMMIT;`);
+    expect((await db.prepare('SELECT id, vector, reading, lapses, carried_from FROM kanji_cards ORDER BY id').all()).results).toEqual([
+      { id: 7, vector: 'kun', reading: '', lapses: 1, carried_from: null },
+      { id: 8, vector: 'meaning', reading: '', lapses: 0, carried_from: null },
+    ]);
+    expect((await db.prepare('SELECT card_id, reading FROM kanji_review_log').all()).results).toEqual([{ card_id: 7, reading: '' }]);
   });
 });

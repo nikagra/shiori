@@ -324,7 +324,7 @@ function Side({
           showIntervals={showIntervals}
           sending={sending}
           saveError={saveError}
-          what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}`}
+          what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}${card.reading ? ` ${card.reading}` : ''}`}
           onGrade={grade}
           onTypo={reading && typed && !passed && !gaveUp ? () => setTyped({ ...typed, typo: true }) : undefined}
         />

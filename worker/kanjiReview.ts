@@ -94,14 +94,16 @@ interface CardRow extends KanjiCardRow {
   fsrs: string;
 }
 
-const REVIEWED = 'EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kanji_cards.id)';
+// A card carried on from an old on/kun card (0015) has that card's history too.
+const LOGGED = 'SELECT 1 FROM kanji_review_log g WHERE g.card_id IN (kanji_cards.id, kanji_cards.carried_from)';
+const REVIEWED = `EXISTS (${LOGGED})`;
 
 /** Every kanji card, whether it was ever graded and whether this study day. */
 async function cardsOf(study: D1Database, dayStart: Date): Promise<CardRow[]> {
   const rows = await study
     .prepare(
       `SELECT id AS cardId, literal, vector, reading, due, fsrs, ${REVIEWED} AS reviewed,
-         EXISTS (SELECT 1 FROM kanji_review_log g WHERE g.card_id = kanji_cards.id AND g.reviewed_at >= ?) AS reviewedToday
+         EXISTS (${LOGGED} AND g.reviewed_at >= ?) AS reviewedToday
        FROM kanji_cards`,
     )
     .bind(iso(dayStart))
@@ -110,7 +112,7 @@ async function cardsOf(study: D1Database, dayStart: Date): Promise<CardRow[]> {
 }
 
 /** Cards made in one INSERT: D1 takes at most 100 bound values a query. */
-const CARDS_PER_INSERT = 12;
+const CARDS_PER_INSERT = 11;
 
 /**
  * Makes the cards these kanji lack, one per side. A batch's check (or "I
@@ -129,20 +131,22 @@ async function addMissingCards(
   now: Date,
 ): Promise<boolean> {
   const existing = new Map(have.map((c) => [`${c.literal}:${sideKey(c)}`, c]));
+  // Kinds that already have a card per reading: a reading added to them later starts fresh.
+  const split = new Set(have.filter((c) => c.reading).map((c) => `${c.literal}:${c.vector}`));
   const missing = kanji.flatMap((k) => k.sides.filter((s) => !existing.has(`${k.literal}:${sideKey(s)}`)).map((side) => ({ ...k, side })));
   if (!missing.length) return false;
   const rows = missing.map((m) => {
-    // A reading's card goes on from its kind's card from before readings had their own (0015), so they don't all come due at once.
-    const old = m.side.reading ? existing.get(`${m.literal}:${m.side.vector}:`) : undefined;
+    // The first reading cards of a kind go on from its card from before readings had their own (0015), so they don't all come due at once.
+    const old = m.side.reading && !split.has(`${m.literal}:${m.side.vector}`) ? existing.get(`${m.literal}:${m.side.vector}:`) : undefined;
     const card = old ? (JSON.parse(old.fsrs) as StoredCard) : graduate(now, m.introducedAt >= iso(dayStart) ? dayEnd : now);
-    return [m.literal, m.side.vector, m.side.reading, card.due, card.state, card.lapses, JSON.stringify(card), iso(now)];
+    return [m.literal, m.side.vector, m.side.reading, card.due, card.state, card.lapses, JSON.stringify(card), iso(now), old?.cardId ?? null];
   });
   const inserts = [];
   for (let i = 0; i < rows.length; i += CARDS_PER_INSERT) {
     const chunk = rows.slice(i, i + CARDS_PER_INSERT);
     inserts.push(
       study
-        .prepare(`INSERT OR IGNORE INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
+        .prepare(`INSERT OR IGNORE INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at, carried_from) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ')}`)
         .bind(...chunk.flat()),
     );
   }
