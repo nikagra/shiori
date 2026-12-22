@@ -677,7 +677,10 @@ touching misses, grades or the schedule.
   a learned page show a "Review first" nudge (never a block), and the end
   of a review with misses, and Practise, offer **Practise today's misses**
   (`#/practise/missed`: words graded Again in review since the study day
-  began, still in review, on their learned pages).
+  began, still in review, on their learned pages). Practise also offers the
+  words **missed over the last 30 days** (`#/practise/lately`,
+  `missedLately`: Again in review, or more wrong than right in kanji test
+  practice; the most missed first, 30 at most).
 - **Memory hooks where a word is hard**: tap a word on a page (with nothing
   covered) to write its hook, and a missed review card offers "Write a
   memory hook" while you type it once (a hook not saved yet is saved when

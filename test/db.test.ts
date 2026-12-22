@@ -335,6 +335,13 @@ describe("today's misses", () => {
     await grade(b, Rating.Again, nextDay(today, 0.2));
     await grade(b, Rating.Again, nextDay(today, 0.25));
     await grade(a, Rating.Good, nextDay(today, 0.3));
+    // Over the last month: the most missed first, with words kanji test practice got more wrong than right.
+    const month = nextDay(today, 0.5);
+    expect((await repo.missedLately(db, month)).map((m) => m.wordId)).toEqual([b, c, d].sort((x, y) => Number(y === b) - Number(x === b) || x - y));
+    await repo.recordKanjiAnswer(db, `writing:${a}`, false, month);
+    await repo.recordKanjiAnswer(db, `meaning:${a}`, false, month);
+    expect((await repo.missedLately(db, month)).map((m) => m.wordId)).toContain(a);
+    expect(await repo.missedLately(db, nextDay(today, 40))).toEqual([]);
     // In page order, not the order they were missed in.
     expect(await repo.missedToday(db, today)).toEqual([
       { wordId: b, pageId: page.id },

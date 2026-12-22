@@ -157,6 +157,8 @@ app.post('/pages/:id/complete', async (c) => {
 
 app.get('/practise/missed', async (c) => c.json(await db.missedToday(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'))));
 
+app.get('/practise/lately', async (c) => c.json(await db.missedLately(c.env.DB, new Date())));
+
 app.get('/review', async (c) => {
   const start = dateParam(c.req.query('dayStart'), 'dayStart');
   const end = dateParam(c.req.query('dayEnd'), 'dayEnd');
