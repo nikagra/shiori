@@ -86,7 +86,7 @@ function PracticePicker() {
       {lately > missed && (
         <section className="card stack stack--tight" aria-label="Missed this month">
           <p data-testid="missed-lately">
-            {plural(lately, 'word')} missed in the last 30 days, in review or kanji test practice, the most missed first.
+            {plural(lately, 'word')} you missed in review in the last 30 days, or still get wrong more than right in kanji test practice.
           </p>
           <a className="button button--wide" href="#/practise/lately">
             Practise {lately === 1 ? 'it' : 'them'}

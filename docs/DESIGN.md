@@ -678,9 +678,10 @@ touching misses, grades or the schedule.
   of a review with misses, and Practise, offer **Practise today's misses**
   (`#/practise/missed`: words graded Again in review since the study day
   began, still in review, on their learned pages). Practise also offers the
-  words **missed over the last 30 days** (`#/practise/lately`,
-  `missedLately`: Again in review, or more wrong than right in kanji test
-  practice; the most missed first, 30 at most).
+  words **missed this month** (`#/practise/lately`, `missedLately`: Again
+  in review in the last 30 days, or more wrong than right in kanji test
+  practice and answered there in that time; the 30 most missed at most,
+  shuffled).
 - **Memory hooks where a word is hard**: tap a word on a page (with nothing
   covered) to write its hook, and a missed review card offers "Write a
   memory hook" while you type it once (a hook not saved yet is saved when

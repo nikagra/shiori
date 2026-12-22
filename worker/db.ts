@@ -1439,10 +1439,11 @@ export const MISSED_DAYS = 30;
 export const MISSED_MOST = 30;
 
 /**
- * Words missed over the last MISSED_DAYS, the most missed first: answered
- * Again in review, or more often wrong than right in kanji test practice
- * (its word questions, last answered in that time). Only words review
- * still asks, on their learned pages, at most MISSED_MOST.
+ * Words missed lately: answered Again in review over the last MISSED_DAYS,
+ * or still more often wrong than right in kanji test practice (its word
+ * questions, last answered in that time; it keeps totals, not when each
+ * miss was, so such a question counts once). Only words review still asks,
+ * on their learned pages: at most MISSED_MOST, the most missed.
  */
 export async function missedLately(db: D1Database, now: Date): Promise<MissedWord[]> {
   const rows = await db
@@ -1451,7 +1452,7 @@ export async function missedLately(db: D1Database, now: Date): Promise<MissedWor
          SELECT word_id AS id, COUNT(*) AS n FROM review_log
          WHERE kind = 'review' AND rating = ?1 AND reviewed_at >= ?2 GROUP BY word_id
          UNION ALL
-         SELECT CAST(substr(question, instr(question, ':') + 1) AS INTEGER), misses - rights FROM kanji_practice
+         SELECT CAST(substr(question, instr(question, ':') + 1) AS INTEGER), 1 FROM kanji_practice
          WHERE question NOT LIKE 'meaning:%' AND misses > rights AND updated_at >= ?2
        )
        SELECT w.id AS wordId, pw.page_id AS pageId
