@@ -706,7 +706,8 @@ touching misses, grades or the schedule.
     cards start afresh (same card ids, so the review history stays). Its spot
     on the old page stays as an empty cell in the grid, as does a deleted
     word's, so the other words keep the place you learned them in (Mikita,
-    22 Dec).
+    22 Dec). Pages don't store their size, so a spot after the last word left
+    isn't drawn; no word moves either way.
   - **Show it a new way**: saving a changed spelling or meaning, or a new
     memory hook, lets it back into review (`updateWord`). Saving it
     unchanged doesn't: another look the same way is what isn't working.

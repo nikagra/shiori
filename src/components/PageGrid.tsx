@@ -4,7 +4,7 @@ import { SpeakButton, Written } from './ui';
 // The page: a fixed 3-column grid that looks the same on phone and laptop,
 // so a word keeps its place in your memory. A word that left a learned page
 // (relearned as a leech, or deleted) leaves its spot empty, so the words after
-// it don't move up a cell.
+// it don't move up a cell. Spots after the last word left aren't drawn.
 
 export type CellMode = 'full' | 'written' | 'blank';
 
