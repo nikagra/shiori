@@ -1,6 +1,6 @@
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { neighbourWords } from '../shared/confusables';
-import { alikeKanji, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
+import { neighbourFinder } from '../shared/confusables';
+import { lookalikeFinder, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
 import * as db from './db';
 import { listCourses } from './kanjiCourses';
 import { listTests } from './kanjiTests';
@@ -27,6 +27,8 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
   ]);
   const entries = new Map(pool.map((k) => [k.literal, k]));
   const laterSet = new Set(later);
+  const lookalikes = lookalikeFinder(pool);
+  const neighbours = neighbourFinder(spellings);
   const lessons = (course?.lessons ?? []).map((l) => ({
     lesson: l.id,
     label: l.label,
@@ -38,7 +40,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
         lesson: l.id,
         meanings: entry?.meanings.slice(0, 4) ?? [],
         readings: entry ? [...entry.on, ...entry.kun] : [],
-        ...alikeKanji(entry, pool),
+        ...lookalikes(entry),
         later: laterSet.has(literal),
         introduced: introduced.has(literal),
       };
@@ -48,7 +50,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
     settings,
     courses: courses.map((c) => ({ id: c.id, name: c.name })),
     lessons,
-    words: words.map((w) => ({ ...toTestWord(w), neighbours: neighbourWords(toTestWord(w), spellings) })),
+    words: words.map(toTestWord).map((w) => ({ ...w, neighbours: neighbours(w) })),
     stats,
     tests,
   };

@@ -1,7 +1,7 @@
 import { batches, usedReadings, type BatchData } from '../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { neighbourWords } from '../shared/confusables';
-import { alikeKanji, lessonWordsWith, toTestWord } from '../shared/kanjiTest';
+import { neighbourFinder } from '../shared/confusables';
+import { lessonWordsWith, lookalikeFinder, toTestWord } from '../shared/kanjiTest';
 import * as db from './db';
 import { getLesson, listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
@@ -26,6 +26,8 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
     db.kanjiSpellings(study),
   ]);
   const byLiteral = new Map(entries.map((e) => [e.literal, e]));
+  const lookalikes = lookalikeFinder(entries);
+  const neighbours = neighbourFinder(spellings);
   // The lesson's linked words, and the list's words linked to no lesson of the course; each written with a kanji of the batch.
   const words = lessonWordsWith(listWords.map(toTestWord), lessonId, batch);
   return {
@@ -39,13 +41,13 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
         lesson: lessonId,
         meanings: entry?.meanings.slice(0, 4) ?? [],
         readings: entry ? [...entry.on, ...entry.kun] : [],
-        ...alikeKanji(entry, entries),
+        ...lookalikes(entry),
         entry,
         hook: hooks[i],
         introduced: introduced.has(literal),
         used: entry ? usedReadings(entry, words) : [],
       };
     }),
-    words: words.map((w) => ({ ...w, neighbours: neighbourWords(w, spellings) })),
+    words: words.map((w) => ({ ...w, neighbours: neighbours(w) })),
   };
 }
