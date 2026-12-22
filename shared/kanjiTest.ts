@@ -205,8 +205,9 @@ const WRONG_CHOICES = 3;
  * Up to three wrong spellings of a word, asked about its kanji `target`, one
  * of each kind in turn: another word of yours, its okurigana cut wrong, a
  * kanji swapped for one that reads the same, one that means the same, and,
- * where those leave room, one drawn alike. A kanji that both reads and means the same is left out:
- * it's likely another way to write the word (降りる, 下りる).
+ * where those leave room, one drawn alike. A kanji that both reads and
+ * means the same is left out: it's likely another way to write the word
+ * (降りる, 下りる).
  */
 function wrongSpellings(word: TestWord, target: TestKanji, random: Random): string[] {
   // A kanji the word already has gives itself away (場所: 所所).

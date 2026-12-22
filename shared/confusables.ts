@@ -121,13 +121,14 @@ export function readingSwaps(
  */
 export function okuriganaVariants(word: { kanji: string; kana: string; furigana: Ruby[] | null }): string[] {
   const parts = readingParts(word.kanji, word.kana, word.furigana);
-  const at = parts.findIndex((p, i) => {
+  return parts.flatMap((p, i) => {
     const after = parts[i + 1];
-    return p.reading !== undefined && [...p.text].length === 1 && after !== undefined && after.reading === undefined && /^[ぁ-ん]+$/.test(after.text);
+    if (p.reading === undefined || [...p.text].length !== 1 || after === undefined || after.reading !== undefined) return [];
+    // A closing な or する isn't okurigana (好きな, 愛する): 好な would give itself away.
+    const okurigana = i + 2 === parts.length ? after.text.replace(/(な|する)$/, '') : after.text;
+    if (!/^[ぁ-ん]+$/.test(okurigana)) return [];
+    const read = toHiragana(p.reading);
+    const cut = [...(read.length > 1 ? [read.slice(-1) + after.text] : []), ...(okurigana.length > 1 ? [after.text.slice(1)] : [])];
+    return cut.map((c) => parts.map((q, j) => (j === i + 1 ? c : q.text)).join(''));
   });
-  if (at < 0) return [];
-  const read = toHiragana(parts[at].reading!);
-  const okurigana = parts[at + 1].text;
-  const cut = [...(read.length > 1 ? [read.slice(-1) + okurigana] : []), ...(okurigana.length > 1 ? [okurigana.slice(1)] : [])];
-  return cut.map((c) => parts.map((p, i) => (i === at + 1 ? c : p.text)).join(''));
 }

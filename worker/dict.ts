@@ -19,6 +19,7 @@ import {
 import { saveDictInfo, wordsToLookUp } from './db';
 import { okuriganaVariants } from '../shared/confusables';
 import type { Ruby } from '../shared/furigana';
+import { pairs } from '../shared/dictEntry';
 import { partCandidates, partInfo, splitParts, type WordPart } from '../shared/wordParts';
 import type { KanjiEntry } from '../shared/kanjiEntry';
 
@@ -134,25 +135,29 @@ export async function matchWords(dict: D1Database, words: WordToMatch[]): Promis
   return out;
 }
 
-/** Spellings checked per query: the reading and the variants of a few words each. */
+/** JMdict tags of a form that doesn't make a spelling right. */
+const WRONG_SPELLING = ['sK', 'iK', 'io'];
+
+/** Variant spellings checked per query. */
 const SPELLINGS_PER_QUERY = 40;
 
 /**
  * For each word, its spellings with the okurigana cut wrong: the variants no
  * entry with its reading accepts. A form JMdict keeps only so a search finds
- * it (sK) or calls irregular (iK) isn't accepted: 明い stays wrong, 終る not.
+ * it (sK), or calls irregular (iK: the kanji, io: the okurigana), isn't
+ * accepted: 明い and 集る stay wrong, 終る not. None until the dictionary is
+ * all there: a spelling it can't check yet may well be right.
  */
 export async function wrongOkurigana(dict: D1Database, words: readonly { kanji: string; kana: string; furigana: Ruby[] | null }[]): Promise<string[][]> {
+  if (!(await dictStatus(dict)).complete) return words.map(() => []);
   const variants = words.map(okuriganaVariants);
   const texts = [...new Set(variants.flat())];
   const accepted = new Set<string>();
   const key = (written: string, kana: string) => `${written}|${toHiragana(kana, { passRomaji: true })}`;
   for (let i = 0; i < texts.length; i += SPELLINGS_PER_QUERY) {
     for (const entry of await entriesFor(dict, formsMatch(texts.slice(i, i + SPELLINGS_PER_QUERY)), 500)) {
-      for (const form of entry.kanji) {
-        if (form.tags?.some((t) => t === 'sK' || t === 'iK')) continue;
-        for (const kana of entry.kana) accepted.add(key(form.text, kana.text));
-      }
+      const spelled = { ...entry, kanji: entry.kanji.filter((f) => !f.tags?.some((t) => WRONG_SPELLING.includes(t))) };
+      for (const [written, kana] of pairs(spelled, true)) if (written) accepted.add(key(written, kana));
     }
   }
   return words.map((w, i) => variants[i].filter((v) => !accepted.has(key(v, w.kana))));

@@ -506,7 +506,8 @@ FSRS (kanji cards come after the test).
   yours as long and sharing a kanji (自動車 for 自転車, `neighbourFinder`);
   the word with its okurigana cut wrong (明かるい, 明い;
   `okuriganaVariants`), unless the dictionary accepts that spelling (終る;
-  not one it keeps only for searching, `wrongOkurigana`);
+  not one it marks search-only or irregular; none until the dictionary is
+  loaded, `wrongOkurigana`);
   the word with one of its test kanji swapped for one that reads as the
   word reads it (会う → 合う, `readingSwaps`; only where the reading splits
   at that kanji), one with the same meaning (場 → 所), and, where those

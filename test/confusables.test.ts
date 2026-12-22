@@ -77,6 +77,9 @@ describe('okurigana cut wrong', () => {
     expect(okuriganaVariants(word('明るい', 'あかるい'))).toEqual(['明かるい', '明い']);
     expect(okuriganaVariants(word('住む', 'すむ'))).toEqual([]);
     expect(okuriganaVariants(word('会社', 'かいしゃ'))).toEqual([]);
+    // Every boundary, and no な or する taken for okurigana.
+    expect(okuriganaVariants({ ...word('申し込む', 'もうしこむ'), furigana: [['申', 'もう'], ['し'], ['込', 'こ'], ['む']] })).toEqual(['申うし込む']);
+    expect(okuriganaVariants(word('好きな', 'すきな'))).toEqual([]);
   });
 
   it('leaves out the spellings the dictionary accepts, not the ones it keeps only for searching', async () => {
@@ -88,6 +91,10 @@ describe('okurigana cut wrong', () => {
     };
     await add(900001, [{ text: '終わる' }, { text: '終る' }], 'おわる');
     await add(900002, [{ text: '短い' }, { text: '短かい', tags: ['sK'] }], 'みじかい');
+    await add(900003, [{ text: '集まる' }, { text: '集る', tags: ['io'] }], 'あつまる');
+    expect(await wrongOkurigana(dict, [word('集まる', 'あつまる')])).toEqual([['集つまる', '集る']]);
+    // Nothing until the dictionary is all there.
+    expect(await wrongOkurigana(createDictDb(1000, 0), [word('集まる', 'あつまる')])).toEqual([[]]);
     expect(await wrongOkurigana(dict, [word('終わる', 'おわる'), word('短い', 'みじかい'), word('会社', 'かいしゃ')])).toEqual([[], ['短かい'], []]);
   });
 
