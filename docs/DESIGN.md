@@ -540,7 +540,7 @@ FSRS (kanji cards come after the test).
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
 
-### Pairs (`shared/pairs.ts`, `shared/pairReview.ts`, `worker/pairs.ts`, `worker/pairReview.ts`, Pairs, PairEditor, PairGroup, PairReview, WordPairs)
+### Pairs (`shared/pairs.ts`, `shared/pairReview.ts`, `worker/pairs.ts`, `worker/pairReview.ts`, Pairs, PairEditor, PairGroup, PairReview, PairTest, WordPairs)
 
 Mikita, 17-19 Dec 2026 ([plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz)):
 two words you keep apart are learned as one item, in a fixed order. There is
@@ -572,7 +572,19 @@ covered).
   them (the L1・L2 自他動詞 mini test: two columns, jidoushi left, five rows):
   the sentence with ＿＿ where the verb goes, an English hint for the form
   wanted ("decided") and the answer in that form (決めた). They're for test
-  practice (phase 2b); while learning, a sentence a side shows filled in.
+  practice; while learning, a sentence a side shows filled in.
+- **Test practice** (`shared/pairTest.ts`, PairTest, `#/pair-sets/1/test`,
+  from the set's page): the school sheet (Mikita's L1・L2 自他動詞 mini
+  test): up to five pairs of the set that have an order and a sentence a
+  side, those missed last time first, a row each, jidoushi left and
+  tadoushi right; each cell one of the side's sentences at random, a box
+  where ＿＿ is and the hint under it. Enter goes to the next box; Check
+  marks them all at once. The form asked counts in kana, romaji or as
+  written (its kana from the word's: 決めた is きめた, as 決める is きめる;
+  `answerKana`); the verb's dictionary form is shown as "right verb, wrong
+  form", not counted. Each side's last answer is kept (`pair_practice`,
+  migration `0017_pair_practice`), so a missed pair comes first in the next
+  sheet; it sends no review grades, as kanji test practice doesn't.
 - **Learning** (`shared/pairReview.ts`, PairGroup): a set's pairs that have
   an order (not confusable ones) in groups, cut as a lesson's kanji are in
   batches (3s, the last 2-4, in the set's order; `pairGroups`). A group
@@ -1058,7 +1070,8 @@ can join later without a third copy.
   which sets hold it and where, and its test sentences per side (Pairs
   above). `pairs.introduced_at`, `pair_cards` (one per pair and side,
   `meaning` or `pair`) and `pair_review_log` (migration `0016_pair_cards`):
-  pair review (Pairs above).
+  pair review; `pair_practice` (migration `0017_pair_practice`): each
+  side's last test practice answer (Pairs above).
 
 ## Development and testing
 

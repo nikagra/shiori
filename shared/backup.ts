@@ -29,6 +29,7 @@ export const BACKUP_TABLES = [
   'pair_sentences',
   'pair_cards',
   'pair_review_log',
+  'pair_practice',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
@@ -65,10 +66,11 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   pair_sentences: '0014_pairs',
   pair_cards: '0016_pair_cards',
   pair_review_log: '0016_pair_cards',
+  pair_practice: '0017_pair_practice',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0016_pair_cards';
+export const BACKUP_SCHEMA = '0017_pair_practice';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -222,7 +224,7 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   // The same for pairs: a backup from before them keeps the starting pairs.
   const hasPairs = backup.schema >= TABLE_SINCE.pairs || backup.tables.pairs.length > 0;
   // Pair cards go before their pairs: a database could have some from before.
-  const clearPairs = ['pair_review_log', 'pair_cards', ...[...PAIR_TABLES].reverse()].map((t) => `DELETE FROM ${t};`);
+  const clearPairs = ['pair_practice', 'pair_review_log', 'pair_cards', ...[...PAIR_TABLES].reverse()].map((t) => `DELETE FROM ${t};`);
   if (replace) {
     for (const table of [...BACKUP_TABLES].reverse()) {
       if (PAIR_TABLES.includes(table)) {

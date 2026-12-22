@@ -10,7 +10,7 @@ import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
-import { makePairsDue, pairReviewCount, pairReviewQueue, setPairsIntroduced, submitPairReview } from './pairReview';
+import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
 import { dictStatus, entryBySeq, kanjiByReading, kanjiEntries, lookUpWords, searchDict, wordParts, wordsStartingWith } from './dict';
@@ -422,6 +422,12 @@ app.get('/pairs/of-word', async (c) => {
 app.put('/pairs/introduced', async (c) => {
   const body = await c.req.json<{ pairs?: unknown; introduced?: unknown } | null>();
   await setPairsIntroduced(c.env.DB, body?.pairs, body?.introduced, new Date());
+  return c.json({ ok: true });
+});
+// Pair test practice: the pairs missed last time, and keeping each side's answer.
+app.get('/pair-practice', async (c) => c.json({ missed: await missedInPractice(c.env.DB) }));
+app.post('/pair-practice', async (c) => {
+  await recordPractice(c.env.DB, await c.req.json(), new Date());
   return c.json({ ok: true });
 });
 app.get('/pair-review', async (c) =>
