@@ -417,8 +417,10 @@ and read words).
   had one on (or kun) card for all its readings (before migration
   `0015_kanji_reading_cards`) starts with that card's schedule, and its
   history counts as theirs (`carried_from`), so they stay in review with
-  their dates; only the first reading cards of a kind do, and a reading
-  added later starts as any new card.
+  their dates. Only the first run after the migration carries cards on (it
+  makes every introduced kanji's reading cards at once); a reading that
+  comes later starts as any new card, even where an old card of its kind
+  sat unasked.
 - **Today's kanji** (`pickToday`): the sides due before the day ends,
   grouped by kanji. Kanji already in review come first, the longest overdue
   first; then new kanji (no side reviewed yet) in the order they were introduced,
@@ -440,9 +442,11 @@ and read words).
   reading **read inside one of your words** that reads the kanji so
   (`wordFor`: 明るい for あか, 説明 for メイ), the kanji underlined, a
   different word each time where several fit (by the card's reviews). A
-  word you learned on a page (in review, not a leech) comes first; the
-  others only while none of those reads it so (Mikita, 22 Dec: pages are
-  where words are learned, and a reading shouldn't wait on them). You
+  word you know (in review, not a leech: learned on a page or known in the
+  check) comes first, from any lesson or list; the kanji's lesson words
+  you don't know yet only while none of those reads it so (Mikita, 22 Dec:
+  pages are where words are learned, and a reading shouldn't wait on
+  them). Which readings are asked still follows the lesson words. You
   type the whole word's reading, and the answer shows the word, its kana,
   meaning and the reading asked. The words listed with an answer leave out
   their kana while a reading side is still to come. Only a reading no word

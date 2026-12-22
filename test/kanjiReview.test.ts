@@ -325,9 +325,13 @@ describe('kanji review', () => {
   it('counts the old card’s history for the readings carried on from it, and starts a reading added later fresh', async () => {
     const { db, dict, vocab } = await setUp();
     await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - 20 * DAY));
-    // An old kun card (reading ''), graded once and due in ten days.
+    // An old kun card (reading ''), graded and due in ten days; and an old on card, unasked since 夜 lost its on reading.
     const later = new Date(now.getTime() + 10 * DAY).toISOString();
     const old = { ...graduate(now, now), due: later, reps: 4 };
+    await db
+      .prepare("INSERT INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at) VALUES ('夜', 'on', '', ?, ?, 0, ?, ?)")
+      .bind(later, old.state, JSON.stringify(old), now.toISOString())
+      .run();
     const { meta } = await db
       .prepare("INSERT INTO kanji_cards (literal, vector, reading, due, state, lapses, fsrs, created_at) VALUES ('夜', 'kun', '', ?, ?, 0, ?, ?)")
       .bind(later, old.state, JSON.stringify(old), now.toISOString())
@@ -344,7 +348,7 @@ describe('kanji review', () => {
       ['よる', true, later],
     ]);
 
-    // Months later a word brings a reading of its own (夜 read ヤ in 今夜): its card starts as any new card does.
+    // Months later a word brings a reading of its own (夜 read ヤ in 今夜): its card starts as any new card does, not from the old on card.
     await repo.importWords(db, parseRenshuuExport('今夜/こんや - tonight').words, vocab.id, now);
     await lookUpWords(db, dict);
     await setKanjiReading(db, dict, '夜', { reading: 'ヤ', asked: true }, now);
@@ -358,6 +362,27 @@ describe('kanji review', () => {
     await setKanjiReading(db, dict, '夜', { reading: 'よ', asked: null }, now);
     await kanjiReviewQueue(db, dict, dayStart, dayEnd, now);
     expect(await db.prepare("SELECT due, carried_from FROM kanji_cards WHERE literal = '夜' AND reading = 'よ'").first()).toEqual({ due: now.toISOString(), carried_from: null });
+  });
+
+  it('asks a reading in a word you learned first, one from another list too, the others only while none fits', async () => {
+    const { db, dict, vocab } = await setUp();
+    await repo.importWords(db, parseRenshuuExport('夜中/よなか - midnight').words, vocab.id, now);
+    const other = await repo.createList(db, 'Reading words', now);
+    await repo.importWords(db, parseRenshuuExport('夜空/よぞら - night sky').words, other.id, now);
+    await lookUpWords(db, dict);
+    await repo.setKanjiIntroduced(db, ['夜'], true, new Date(now.getTime() - DAY));
+    const wordsFor = async (reading: string) => {
+      const [yoru] = (await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).items;
+      return yoru.cards.find((c) => c.reading === reading)?.word?.kanji ?? null;
+    };
+    // None learned yet: a lesson word (夜空 isn't one, and isn't in review).
+    expect(['夜明け', '夜中']).toContain(await wordsFor('よ'));
+    // 夜空, from another list, learned: it reads 夜 as よ, so よ is asked in it.
+    const id = async (kanji: string) => (await db.prepare('SELECT id FROM words WHERE kanji = ?').bind(kanji).first<{ id: number }>())!.id;
+    await repo.triageAnswer(db, await id('夜空'), 'known', now);
+    expect(await wordsFor('よ')).toBe('夜空');
+    // よる has no learned word: still asked, in 夜.
+    expect(await wordsFor('よる')).toBe('夜');
   });
 
   it('asks a reading in the next of your words each time it is graded', async () => {

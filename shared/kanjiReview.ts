@@ -92,9 +92,10 @@ export function sidesOf(readings: AskedReadings): KanjiSide[] {
  * so (`readsAs` tells which readings a word uses), a different one each
  * `turn` (the card's reviews so far) where there are several; null when
  * none does (a reading switched on by hand), and the reading is asked bare.
- * Words you learned on a page come first: the others only while none of
- * the learned ones reads it so (Mikita, 22 Dec: pages are where words are
- * learned, but a reading shouldn't wait on them).
+ * Words you know (`learned`: in review, not a leech; learned on a page or
+ * known in the check) come first, the others only while none of those
+ * reads it so (Mikita, 22 Dec: pages are where words are learned, but a
+ * reading shouldn't wait on them).
  */
 export function wordFor<W>(side: KanjiSide, words: readonly W[], readsAs: (w: W) => readonly string[], turn: number, learned: (w: W) => boolean = () => true): W | null {
   const reads = words.filter((w) => readsAs(w).some((r) => side.readings.includes(r)));

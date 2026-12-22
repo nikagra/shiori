@@ -17,7 +17,7 @@ import {
 } from '../shared/kanjiReview';
 import { lessonWordsWith, toTestWord, type TestWord } from '../shared/kanjiTest';
 import { graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
-import { AppError, iso, kanjiParam, kanjiTestWords } from './db';
+import { AppError, iso, kanjiParam, kanjiTestWords, toWord, type WordRow } from './db';
 import { listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
 
@@ -38,6 +38,8 @@ interface KanjiForReview {
   byHand: Map<string, boolean>;
   readings: AskedReadings;
   words: TestWord[];
+  /** The words a reading may be asked in: its lesson words, then your other words in review with it (in another lesson or list). */
+  prompts: TestWord[];
 }
 
 /**
@@ -48,11 +50,13 @@ interface KanjiForReview {
 async function forReview(study: D1Database, dict: D1Database, literals: readonly string[]): Promise<KanjiForReview[]> {
   if (!literals.length) return [];
   const wanted = new Set(literals);
-  const [entries, courses, byHandRows] = await Promise.all([
+  const [entries, courses, byHandRows, inReviewRows] = await Promise.all([
     kanjiEntries(dict, [...wanted]),
     listCourses(study),
     study.prepare('SELECT literal, reading, asked FROM kanji_readings').all<{ literal: string; reading: string; asked: number }>(),
+    study.prepare("SELECT * FROM words WHERE status = 'graduated' AND leech_at IS NULL AND kanji IS NOT NULL AND kanji != '' ORDER BY source_order").all<WordRow>(),
   ]);
+  const inReview = inReviewRows.results.map((r) => toTestWord(toWord(r)));
   const words = new Map<string, Map<number, TestWord>>();
   for (const course of courses) {
     const lessons = course.lessons.filter((l) => [...l.kanji].some((k) => wanted.has(k)));
@@ -72,7 +76,9 @@ async function forReview(study: D1Database, dict: D1Database, literals: readonly
     theirs.sort((a, b) => Number(!a.lessons?.length) - Number(!b.lessons?.length));
     const used = usedReadings(entry, theirs);
     const byHand = new Map(byHandRows.results.filter((r) => r.literal === entry.literal).map((r) => [r.reading, r.asked === 1]));
-    return { literal: entry.literal, entry, used, byHand, readings: askedReadings(entry, used, byHand), words: theirs };
+    const mine = new Set(theirs.map((w) => w.id));
+    const prompts = [...theirs, ...inReview.filter((w) => !mine.has(w.id) && w.kanji.includes(entry.literal))];
+    return { literal: entry.literal, entry, used, byHand, readings: askedReadings(entry, used, byHand), words: theirs, prompts };
   });
 }
 
@@ -131,13 +137,14 @@ async function addMissingCards(
   now: Date,
 ): Promise<boolean> {
   const existing = new Map(have.map((c) => [`${c.literal}:${sideKey(c)}`, c]));
-  // Kinds that already have a card per reading: a reading added to them later starts fresh.
-  const split = new Set(have.filter((c) => c.reading).map((c) => `${c.literal}:${c.vector}`));
+  // The old on/kun cards are carried on from only on the first run after 0015, which makes every
+  // introduced kanji's reading cards at once; a reading that comes later starts fresh, as any new card.
+  const firstSplit = !have.some((c) => c.reading);
   const missing = kanji.flatMap((k) => k.sides.filter((s) => !existing.has(`${k.literal}:${sideKey(s)}`)).map((side) => ({ ...k, side })));
   if (!missing.length) return false;
   const rows = missing.map((m) => {
     // The first reading cards of a kind go on from its card from before readings had their own (0015), so they don't all come due at once.
-    const old = m.side.reading && !split.has(`${m.literal}:${m.side.vector}`) ? existing.get(`${m.literal}:${m.side.vector}:`) : undefined;
+    const old = m.side.reading && firstSplit ? existing.get(`${m.literal}:${sideKey({ vector: m.side.vector, reading: '' })}`) : undefined;
     const card = old ? (JSON.parse(old.fsrs) as StoredCard) : graduate(now, m.introducedAt >= iso(dayStart) ? dayEnd : now);
     return [m.literal, m.side.vector, m.side.reading, card.due, card.state, card.lapses, JSON.stringify(card), iso(now), old?.cardId ?? null];
   });
@@ -208,7 +215,7 @@ export async function kanjiReviewQueue(study: D1Database, dict: D1Database, dayS
             reading: c.reading,
             readings: side.readings,
             // A reading is asked in one of your words that reads the kanji so, the next one each review.
-            word: side.reading ? wordFor(side, k.words, (w) => usedReadings(k.entry, [w]), fsrs.reps, (w) => w.learned === true) : null,
+            word: side.reading ? wordFor(side, k.prompts, (w) => usedReadings(k.entry, [w]), fsrs.reps, (w) => w.learned === true) : null,
             due: c.due,
             intervals: intervals(fsrs, now),
           };
