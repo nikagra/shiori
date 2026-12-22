@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { BackLink, DangerButton, DangerZone, Notice, plural, SpeakButton } from '../components/ui';
+import { BackLink, DangerButton, DangerZone, Notice, plural } from '../components/ui';
 import { SelfTest } from '../components/StudyPage';
+import { PlayPair, PairUse } from '../components/PairAnswer';
+import { usePairReviewCount } from '../components/dailyReview';
 import type { Cover } from '../components/PageGrid';
-import { newPairHref, pairHref, pairSetHref } from '../nav';
-import { KIND_INFO, MAX_PAIR_TEXT, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
+import { newPairHref, pairGroupHref, pairHref, pairSetHref } from '../nav';
+import { nextGroup, pairGroups } from '../../shared/pairReview';
+import { KIND_INFO, MAX_PAIR_TEXT, pairText, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
 
 // Pairs (#/pairs, the Pairs tab; Mikita, 17-19 Dec 2026): pairs of words
 // learned as one unit, in sets you define (a class's pairs for a test). The
@@ -15,6 +18,7 @@ export function Pairs() {
   const [sets, setSets] = useState<PairSetSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const review = usePairReviewCount();
   const load = () => api.pairSets().then(setSets, (e: Error) => setError(e.message));
   useEffect(() => {
     load();
@@ -27,6 +31,17 @@ export function Pairs() {
         Each pair is learned as one item, in its order: jidoushi first, then tadoushi (開く・開ける). There is no rule for which verb is which, so the pair
         is what you remember.
       </p>
+      {review && (
+        <section className="card stack stack--tight" aria-label="Pair review">
+          {review.due > 0 ? (
+            <a className="button button--primary button--wide" href="#/pair-review" data-testid="review-pairs">
+              Review {plural(review.due, 'pair')}
+            </a>
+          ) : (
+            <p className="small" data-testid="pairs-reviewed">No pairs due. {plural(review.introduced, 'pair')} learned.</p>
+          )}
+        </section>
+      )}
       {error && <Notice kind="error">{error}</Notice>}
       {!sets
         ? !error && <p className="muted">Loading…</p>
@@ -68,8 +83,12 @@ export function Pairs() {
   );
 }
 
-/** One pair as a row of the notepad: the pair in its order, and its meanings. */
-function PairRow({ pair, setId, cover, flipped, onTap }: { pair: Pair; setId: number; cover: Cover | null; flipped: boolean; onTap: () => void }) {
+/**
+ * One pair as a row of the notepad: the pair in its order, and its meanings.
+ * `setId`: the row links to the pair's editor (null while learning a group,
+ * where nothing links away). `details`: its hook and a sentence a side under it.
+ */
+function PairRow({ pair, setId, details, cover, flipped, onTap }: { pair: Pair; setId: number | null; details: boolean; cover: Cover | null; flipped: boolean; onTap: () => void }) {
   const hidePair = cover === 'japanese' && !flipped;
   const hideMeaning = cover === 'meaning' && !flipped;
   const body = (
@@ -103,10 +122,12 @@ function PairRow({ pair, setId, cover, flipped, onTap }: { pair: Pair; setId: nu
       </span>
     </>
   );
+  // The sentences give the pair away, so they're covered with it.
+  const more = details && !hidePair && (pair.hook || pair.sentences.length > 0);
   return (
     <li className="pair-row" data-testid="pair-row">
-      {cover ? (
-        <button type="button" className="pair-row__body" aria-pressed={flipped} onClick={onTap}>
+      {cover || setId === null ? (
+        <button type="button" className="pair-row__body" aria-pressed={cover ? flipped : undefined} disabled={!cover} onClick={onTap}>
           {body}
         </button>
       ) : (
@@ -114,21 +135,59 @@ function PairRow({ pair, setId, cover, flipped, onTap }: { pair: Pair; setId: nu
           {body}
         </a>
       )}
-      {!hidePair && <SpeakButton text={`${pair.first.kana}、${pair.second.kana}`} label="Play the pair" />}
+      {!hidePair && <PlayPair pair={pair} />}
+      {more && (
+        <div className="pair-row__more small">
+          {pair.hook && <p className="muted">{pair.hook}</p>}
+          <PairUse pair={pair} />
+        </div>
+      )}
     </li>
   );
 }
 
 /**
- * A set's page (#/pair-sets/1): its pairs as a notepad, each in its order
- * next to its meanings (Mikita, 17 Dec: how he learns them on paper). Cover
- * one side and go through them; tap a row to turn it over.
+ * Pairs as a notepad, each in its order next to its meanings (Mikita, 17
+ * Dec: how he learns them on paper). Cover one side and go through them; tap
+ * a row to turn it over. `setId`: rows link to their editor (null: they don't).
  */
+export function PairNotepad({ pairs, setId, details = false }: { pairs: Pair[]; setId: number | null; details?: boolean }) {
+  const [cover, setCover] = useState<Cover | null>(null);
+  const [flipped, setFlipped] = useState<Set<number>>(new Set());
+  const turnOver = (pairId: number) => {
+    const next = new Set(flipped);
+    if (!next.delete(pairId)) next.add(pairId);
+    setFlipped(next);
+  };
+  const kinds = new Set(pairs.map((p) => p.kind));
+  const only = kinds.size === 1 ? KIND_INFO[[...kinds][0]] : null;
+  return (
+    <>
+      <SelfTest
+        cover={cover}
+        onCover={(c) => {
+          setCover(c);
+          setFlipped(new Set());
+        }}
+        labels={{ meaning: 'Hide meanings', japanese: 'Hide pairs' }}
+        allFlipped={pairs.every((p) => flipped.has(p.id))}
+        onCoverAll={() => setFlipped(new Set())}
+        idleHint={setId === null ? null : 'Tap a pair to change it.'}
+      />
+      {only && <p className="muted small">{only.order}</p>}
+      <ol className="pair-list" aria-label="Pairs">
+        {pairs.map((p) => (
+          <PairRow key={p.id} pair={p} setId={setId} details={details} cover={cover} flipped={flipped.has(p.id)} onTap={() => turnOver(p.id)} />
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/** A set's page (#/pair-sets/1): its groups to learn, then its pairs as a notepad. */
 export function PairSet({ id }: { id: number }) {
   const [set, setSet] = useState<PairSetDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cover, setCover] = useState<Cover | null>(null);
-  const [flipped, setFlipped] = useState<Set<number>>(new Set());
   const [name, setName] = useState('');
   useEffect(() => {
     api.pairSet(id).then(
@@ -143,41 +202,14 @@ export function PairSet({ id }: { id: number }) {
   const back = <BackLink href="#/pairs">Pairs</BackLink>;
   if (!set) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 
-  const turnOver = (pairId: number) => {
-    const next = new Set(flipped);
-    if (!next.delete(pairId)) next.add(pairId);
-    setFlipped(next);
-  };
-  const kinds = new Set(set.pairs.map((p) => p.kind));
-  const only = kinds.size === 1 ? KIND_INFO[[...kinds][0]] : null;
+  const groups = pairGroups(set.pairs);
   return (
     <div className="stack">
       {back}
       <h1>{set.name}</h1>
       {error && <Notice kind="error">{error}</Notice>}
-      {set.pairs.length > 0 ? (
-        <>
-          <SelfTest
-            cover={cover}
-            onCover={(c) => {
-              setCover(c);
-              setFlipped(new Set());
-            }}
-            labels={{ meaning: 'Hide meanings', japanese: 'Hide pairs' }}
-            allFlipped={set.pairs.every((p) => flipped.has(p.id))}
-            onCoverAll={() => setFlipped(new Set())}
-            idleHint="Tap a pair to change it."
-          />
-          {only && <p className="muted small">{only.order}</p>}
-          <ol className="pair-list" aria-label="Pairs">
-            {set.pairs.map((p) => (
-              <PairRow key={p.id} pair={p} setId={set.id} cover={cover} flipped={flipped.has(p.id)} onTap={() => turnOver(p.id)} />
-            ))}
-          </ol>
-        </>
-      ) : (
-        <p className="muted">No pairs yet.</p>
-      )}
+      {groups.length > 0 && <PairGroups setId={set.id} groups={groups} next={nextGroup(set.pairs)} />}
+      {set.pairs.length > 0 ? <PairNotepad pairs={set.pairs} setId={set.id} /> : <p className="muted">No pairs yet.</p>}
       <a className="button button--primary button--wide" href={newPairHref(set.id)}>
         Add a pair
       </a>
@@ -218,5 +250,33 @@ export function PairSet({ id }: { id: number }) {
         </DangerZone>
       </details>
     </div>
+  );
+}
+
+/** A set's groups to learn: the next one as a button, and all of them folded, with how far each is. */
+function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; next: number | null }) {
+  return (
+    <section className="card stack stack--tight" aria-label="Learn">
+      {next ? (
+        <a className="button button--primary button--wide" href={pairGroupHref(setId, next)} data-testid="learn-group">
+          Learn group {next} of {groups.length}
+        </a>
+      ) : (
+        <p data-testid="groups-done">Every pair to learn here is learned.</p>
+      )}
+      <details>
+        <summary className="small">All {plural(groups.length, 'group')}</summary>
+        <ol className="plain-list small stack stack--tight" aria-label="Groups">
+          {groups.map((g, i) => (
+            <li key={i}>
+              <a href={pairGroupHref(setId, i + 1)}>
+                Group {i + 1}: <span lang="ja">{g.map(pairText).join('、')}</span>
+              </a>
+              {g.every((p) => p.introduced) ? <span className="muted"> · learned</span> : g.some((p) => p.introduced) && <span className="muted"> · partly learned</span>}
+            </li>
+          ))}
+        </ol>
+      </details>
+    </section>
   );
 }

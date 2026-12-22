@@ -1952,3 +1952,83 @@ body.sheet-open {
   flex: 1;
   min-width: 0;
 }
+
+/* A pair row can hold its hook and sentences under it (while learning its group), the row's full width. */
+.pair-row {
+  flex-wrap: wrap;
+}
+
+.pair-row__body:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.pair-row__more {
+  flex: 1 0 100%;
+  padding: 0 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pair-row__more p {
+  margin: 0;
+}
+
+/* A pair typed in its order (PairAnswer.tsx): a box a side, side by side. */
+.pair-boxes {
+  width: 100%;
+}
+
+.pair-boxes__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.pair-boxes__box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pair-boxes__box input {
+  min-width: 0;
+  font-size: 1.2rem;
+  font-family: inherit;
+}
+
+/* A pair's meanings, a side each in its order. */
+.pair-meanings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  text-align: left;
+}
+
+.pair-meanings dd {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.pair-shown__pair {
+  font-family: var(--font-jp);
+  font-size: 1.6rem;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 2px;
+}
+
+.pair-shown__side {
+  white-space: nowrap;
+}
+
+.pair-shown__kana {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-soft);
+}

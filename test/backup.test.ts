@@ -12,6 +12,7 @@ import { createCourse, createLesson, linkWords, updateLesson } from '../worker/k
 import { createTest, listTests } from '../worker/kanjiTests';
 import { createPair, createSet } from '../worker/pairs';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
+import { pairReviewQueue, setPairsIntroduced, submitPairReview } from '../worker/pairReview';
 import { createDictDb, createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');
@@ -91,6 +92,10 @@ async function studySomething() {
     },
     now,
   );
+  // A pair in review, one side graded.
+  await setPairsIntroduced(db, [1], true, days(now, -1));
+  const [pair] = (await pairReviewQueue(db, dayStart, dayEnd, now)).items;
+  await submitPairReview(db, { cardId: pair.cardId, rating: Rating.Good, answer: null, correct: null, durationMs: 1800, due: pair.due }, now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),
@@ -162,6 +167,19 @@ describe('backup file', () => {
     // A current backup without a table is broken, not old.
     delete (backup.tables as Partial<Backup['tables']>).settings;
     expect(() => parseBackup(JSON.stringify(backup))).toThrow('missing table settings');
+  });
+
+  it('loaded over learned pairs, a backup from before pairs keeps the starting pairs, to learn again', async () => {
+    await studySomething();
+    const backup = await repo.exportAll(db, now);
+    const old = structuredClone(backup);
+    old.schema = '0013_kanji_tests';
+    for (const t of BACKUP_TABLES) if (TABLE_SINCE[t] > old.schema) delete (old.tables as Partial<Backup['tables']>)[t];
+    for (const row of old.tables.kanji_cards) delete row.carried_from;
+    for (const row of [...old.tables.kanji_cards, ...old.tables.kanji_review_log]) delete row.reading;
+    await db.exec(backupToSql(parseBackup(JSON.stringify(old)), { replace: true }));
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM pairs WHERE introduced_at IS NOT NULL').first<{ n: number }>())!.n).toBe(0);
+    expect((await db.prepare('SELECT COUNT(*) AS n FROM pair_cards').first<{ n: number }>())!.n).toBe(0);
   });
 
   it('puts words and pages from a backup made before lists on their lists', async () => {

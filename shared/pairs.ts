@@ -59,10 +59,12 @@ export interface Pair {
   sentences: PairSentence[];
   /** The sets it is in, by id. */
   sets: number[];
+  /** Learned in its group (or marked known): in review from the next day (shared/pairReview.ts). */
+  introduced: boolean;
 }
 
 /** A pair as you send it to make or change one. */
-export type PairInput = Omit<Pair, 'id'>;
+export type PairInput = Omit<Pair, 'id' | 'introduced'>;
 
 export interface PairSetSummary {
   id: number;

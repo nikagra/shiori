@@ -90,5 +90,8 @@ export const pairSetHref = (id: number) => hashFor(`pair-sets/${id}`);
 /** A pair's editor; `fromSet` is the set you opened it from, which Back and Save return to. */
 export const pairHref = (id: number, fromSet?: number) => hashFor(`pairs/${id}`, { set: fromSet });
 
+/** A group of a set's pairs to learn (1-based), as a lesson's kanji batch. */
+export const pairGroupHref = (setId: number, n: number) => hashFor(`pair-sets/${setId}/groups/${n}`);
+
 /** The editor for a new pair in this set. */
 export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);

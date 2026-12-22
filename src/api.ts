@@ -9,6 +9,7 @@ import type { KanjiEntry } from '../shared/kanjiEntry';
 import type { KanjiTestData, KanjiTestPlan, KanjiTestSettings } from '../shared/kanjiTest';
 import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
+import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -384,6 +385,12 @@ export const api = {
   /** `due`: the card's due date as it was shown, so a retried answer that already got through isn't counted twice. */
   submitReview: (cardId: number, body: { rating: number; hintUsed: boolean; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number; leech: boolean }>('POST', `/review/${cardId}`, body),
+  /** After a group's check, or "I know these". */
+  setPairsIntroduced: (pairs: number[], introduced: boolean) => call<{ ok: true }>('PUT', '/pairs/introduced', { pairs, introduced }),
+  pairReview: () => call<PairReviewQueue>('GET', `/pair-review?${dayQuery()}`),
+  pairReviewCount: () => call<PairReviewCount>('GET', `/pair-review/count?${dayQuery()}`),
+  submitPairReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
+    call<{ due: string; rating: number }>('POST', `/pair-review/${cardId}`, body),
   pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
   pairSet: (id: number) => call<PairSetDetail>('GET', `/pair-sets/${id}`),
   createPairSet: (name: string) => call<{ id: number }>('POST', '/pair-sets', { name }),

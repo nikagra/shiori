@@ -36,6 +36,7 @@ interface PairRow {
   second_seq: number | null;
   second_meaning: string;
   hook: string | null;
+  introduced_at: string | null;
 }
 
 interface SentenceRow {
@@ -49,7 +50,7 @@ interface SentenceRow {
 const side = (r: PairRow, s: PairSide): PairWord => ({ kanji: r[`${s}_kanji`], kana: r[`${s}_kana`], seq: r[`${s}_seq`], meaning: r[`${s}_meaning`] });
 
 /** The pairs with these ids, in that order, each with its sentences and sets. */
-async function pairsById(db: D1Database, ids: number[]): Promise<Pair[]> {
+export async function pairsById(db: D1Database, ids: number[]): Promise<Pair[]> {
   if (!ids.length) return [];
   const list = JSON.stringify(ids);
   const [rows, sentences, sets] = await db.batch<Record<string, unknown>>([
@@ -72,6 +73,7 @@ async function pairsById(db: D1Database, ids: number[]): Promise<Pair[]> {
           .filter((s) => s.pair_id === id)
           .map(({ side, sentence, hint, answer }) => ({ side, sentence, hint, answer })),
         sets: (sets.results as { pair_id: number; set_id: number }[]).filter((s) => s.pair_id === id).map((s) => s.set_id),
+        introduced: r.introduced_at !== null,
       },
     ];
   });
@@ -138,7 +140,7 @@ export async function renameSet(db: D1Database, id: number, body: unknown, now: 
   }
 }
 
-/** Deletes a set; its pairs that are in no other set go with it. */
+/** Deletes a set; its pairs that are in no other set go with it, their review included. */
 export async function deleteSet(db: D1Database, id: number): Promise<{ pairsDeleted: number }> {
   await setExists(db, id);
   const { results } = await db
@@ -148,13 +150,16 @@ export async function deleteSet(db: D1Database, id: number): Promise<{ pairsDele
   const only = JSON.stringify(results.map((r) => r.pair_id));
   // A pair still in another set is never deleted, even if it joined one since.
   const unshared = 'IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT pair_id FROM pair_set_pairs WHERE set_id != ?)';
+  const theirs = (table: string) => db.prepare(`DELETE FROM ${table} WHERE pair_id IN (SELECT id FROM pairs WHERE id ${unshared})`).bind(only, id);
   const out = await db.batch([
-    db.prepare(`DELETE FROM pair_sentences WHERE pair_id IN (SELECT id FROM pairs WHERE id ${unshared})`).bind(only, id),
+    theirs('pair_review_log'),
+    theirs('pair_cards'),
+    theirs('pair_sentences'),
     db.prepare('DELETE FROM pair_set_pairs WHERE set_id = ?').bind(id),
     db.prepare(`DELETE FROM pairs WHERE id ${unshared}`).bind(only, id),
     db.prepare('DELETE FROM pair_sets WHERE id = ?').bind(id),
   ]);
-  return { pairsDeleted: out[2].meta.changes };
+  return { pairsDeleted: out[4].meta.changes };
 }
 
 // ---------------------------------------------------------------- pairs
@@ -290,9 +295,12 @@ export async function updatePair(db: D1Database, id: number, body: unknown, now:
   return getPair(db, id);
 }
 
+/** Deletes a pair, its review included. */
 export async function deletePair(db: D1Database, id: number): Promise<void> {
   await getPair(db, id);
   await db.batch([
+    db.prepare('DELETE FROM pair_review_log WHERE pair_id = ?').bind(id),
+    db.prepare('DELETE FROM pair_cards WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pair_sentences WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pair_set_pairs WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pairs WHERE id = ?').bind(id),
