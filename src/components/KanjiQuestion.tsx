@@ -149,7 +149,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   const pickedOnly = picked ? [...picked].filter((c) => !word.kanji.includes(c)) : [];
   return (
     <article className="card flash stack" data-testid="kanji-question" data-kind="lookalike">
-      <p className="muted small">Which is the right kanji?</p>
+      <p className="muted small">Which is the right spelling?</p>
       {kanaPrompt}
       <div className="kanji-choices" role="group" aria-label="Spellings">
         {question.choices.map((c) => (

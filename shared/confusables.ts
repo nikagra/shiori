@@ -112,3 +112,23 @@ export function readingSwaps(
     isOn(mine) === isOn(theirs) && stemOf(mine) === stemOf(theirs) && (okuriganaOf(mine) === okuriganaOf(theirs) || okuriganaOf(theirs) === '');
   return others.filter((o) => o.readings.some((r) => used.some((u) => matches(u, r)))).map((o) => o.literal);
 }
+
+/**
+ * The word with its okurigana cut in the wrong place (Mikita's test, 17 Dec:
+ * 住たい): a kana of the kanji's reading written out after it (明かるい), or
+ * the first kana of the okurigana left to the kanji (明い). Some of these are
+ * accepted spellings (行なう), which only the dictionary knows.
+ */
+export function okuriganaVariants(word: { kanji: string; kana: string; furigana: Ruby[] | null }): string[] {
+  const parts = readingParts(word.kanji, word.kana, word.furigana);
+  return parts.flatMap((p, i) => {
+    const after = parts[i + 1];
+    if (p.reading === undefined || [...p.text].length !== 1 || after === undefined || after.reading !== undefined) return [];
+    // A closing な or する isn't okurigana (好きな, 愛する): 好な would give itself away.
+    const okurigana = i + 2 === parts.length ? after.text.replace(/(な|する)$/, '') : after.text;
+    if (!/^[ぁ-ん]+$/.test(okurigana)) return [];
+    const read = toHiragana(p.reading);
+    const cut = [...(read.length > 1 ? [read.slice(-1) + after.text] : []), ...(okurigana.length > 1 ? [after.text.slice(1)] : [])];
+    return cut.map((c) => parts.map((q, j) => (j === i + 1 ? c : q.text)).join(''));
+  });
+}

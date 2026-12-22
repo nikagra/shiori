@@ -66,19 +66,19 @@ test('the lessons, kanji for later, and reading practice that names the detail y
 
   // Lessons 2 and 10: 明るい and 夜 are asked, with every kanji's meaning.
   await pickLessons(page, [2, 10]);
-  await expect(page.getByTestId('kanji-test-summary')).toHaveText('25 questions on 20 kanji, from 2 words.');
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('26 questions on 20 kanji, from 2 words.');
 
   // A test of them counts down, here and on Today.
   await addTest(page, 'L2 and L10 quiz', 13);
   const quiz = page.getByTestId('kanji-test');
   await expect(quiz).toContainText('Lesson test: L2, L10');
   await expect(quiz).toContainText('Test in 13 days');
-  await expect(quiz.getByTestId('kanji-test-readiness')).toHaveText('0 of 20 kanji introduced · 0 of 2 words learned · 0 of 25 questions right');
+  await expect(quiz.getByTestId('kanji-test-readiness')).toHaveText('0 of 20 kanji introduced · 0 of 2 words learned · 0 of 26 questions right');
   await expect(quiz.getByRole('button', { name: 'Preparing' })).toBeDisabled();
   // 夜 for later: no questions about it, nor about 夜 the word.
   await page.getByRole('button', { name: /^夜: night, evening, now$/ }).click();
   await expect(page.getByRole('button', { name: /^夜: night, evening, later$/ })).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByTestId('kanji-test-summary')).toHaveText('21 questions on 19 kanji, from 1 word.');
+  await expect(page.getByTestId('kanji-test-summary')).toHaveText('22 questions on 19 kanji, from 1 word.');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '120-kanji-test');
 
@@ -148,7 +148,7 @@ test('lesson and summary tests: Prepare picks their lessons, Today counts down t
   await expect(tests.nth(0).getByRole('button', { name: 'Preparing' })).toBeVisible();
   await expect(tests.nth(1)).toContainText('Summary test: L1–L20');
   await expect(tests.nth(1)).toContainText('Test in 30 days');
-  await expect(page.getByTestId('kanji-lesson').nth(1).getByTestId('lesson-readiness')).toHaveText('0 of 10 kanji introduced · 0 of 1 word learned · 0 of 12 questions right');
+  await expect(page.getByTestId('kanji-lesson').nth(1).getByTestId('lesson-readiness')).toHaveText('0 of 10 kanji introduced · 0 of 1 word learned · 0 of 13 questions right');
 
   // Prepare picks the summary's lessons; picking another lesson stops preparing for it.
   await tests.nth(1).getByRole('button', { name: 'Prepare' }).click();

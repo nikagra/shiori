@@ -111,8 +111,8 @@ order (Mikita chose safety and tidying first):
      ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: ~~confusable choices~~ done (22 Dec): Look-alikes
    also offers kanji that read or mean the same and other words of yours
-   sharing a kanji, not only shapes. Still to do: wrong-okurigana choices
-   and misses kept over time for every kind of practice.
+   sharing a kanji, not only shapes; and the word with its okurigana cut
+   wrong. Still to do: misses kept over time for every kind of practice.
 7. **Worker code by area**: `worker/db.ts` split as the kanji code already
    is, alongside any step.
 
