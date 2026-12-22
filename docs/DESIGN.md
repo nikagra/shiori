@@ -703,7 +703,10 @@ touching misses, grades or the schedule.
   only" filter (`#/lists/<id>/leeches`). From the word's editor:
   - **Relearn on your next page** (`relearn`): the word waits again, first in
     each of its lists, and leaves its old page. When the new page graduates its two
-    cards start afresh (same card ids, so the review history stays).
+    cards start afresh (same card ids, so the review history stays). Its spot
+    on the old page stays as an empty cell in the grid, as does a deleted
+    word's, so the other words keep the place you learned them in (Mikita,
+    22 Dec).
   - **Show it a new way**: saving a changed spelling or meaning, or a new
     memory hook, lets it back into review (`updateWord`). Saving it
     unchanged doesn't: another look the same way is what isn't working.
