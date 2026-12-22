@@ -1,6 +1,7 @@
 import { batches, usedReadings, type BatchData } from '../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { lessonWordsWith, similarKanji, toTestWord } from '../shared/kanjiTest';
+import { neighbourFinder } from '../shared/confusables';
+import { lessonWordsWith, lookalikeFinder, toTestWord } from '../shared/kanjiTest';
 import * as db from './db';
 import { getLesson, listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
@@ -17,13 +18,16 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
   const course = (await listCourses(study)).find((c) => c.id === lesson.courseId)!;
   // Look-alikes are picked among the course's kanji and the N5 and N4 kanji: ones you have met.
   const pool = [...new Set([...course.lessons.flatMap((l) => [...l.kanji]), ...N5_KANJI, ...N4_KANJI])];
-  const [entries, hooks, introduced, listWords] = await Promise.all([
+  const [entries, hooks, introduced, listWords, spellings] = await Promise.all([
     kanjiEntries(dict, pool),
     Promise.all(batch.map((k) => db.kanjiHook(study, k))),
     db.introducedKanji(study, batch),
     db.kanjiTestWords(study, lesson.listId, lesson.courseId),
+    db.kanjiSpellings(study),
   ]);
   const byLiteral = new Map(entries.map((e) => [e.literal, e]));
+  const lookalikes = lookalikeFinder(entries);
+  const neighbours = neighbourFinder(spellings);
   // The lesson's linked words, and the list's words linked to no lesson of the course; each written with a kanji of the batch.
   const words = lessonWordsWith(listWords.map(toTestWord), lessonId, batch);
   return {
@@ -37,13 +41,13 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
         lesson: lessonId,
         meanings: entry?.meanings.slice(0, 4) ?? [],
         readings: entry ? [...entry.on, ...entry.kun] : [],
-        similar: entry ? similarKanji(entry, entries) : [],
+        ...lookalikes(entry),
         entry,
         hook: hooks[i],
         introduced: introduced.has(literal),
         used: entry ? usedReadings(entry, words) : [],
       };
     }),
-    words,
+    words: words.map((w) => ({ ...w, neighbours: neighbours(w) })),
   };
 }

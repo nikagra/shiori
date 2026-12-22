@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { alikeFinder, neighbourFinder, readingSwaps } from '../shared/confusables';
+import { testQuestions, type TestKanji, type TestWord } from '../shared/kanjiTest';
+
+const kanji = (literal: string, on: string[], kun: string[], meanings: string[] = []) => ({ literal, on, kun, meanings });
+const pool = [
+  kanji('会', ['カイ'], ['あ.う'], ['meeting', 'meet']),
+  kanji('合', ['ゴウ'], ['あ.う', 'あ.わせる'], ['fit']),
+  kanji('開', ['カイ'], ['あ.く', 'ひら.く'], ['open']),
+  kanji('場', ['ジョウ'], ['ば'], ['location', 'place']),
+  kanji('所', ['ショ'], ['ところ'], ['place']),
+  kanji('書', ['ショ'], ['か.く'], ['write']),
+  kanji('火', ['カ'], ['ひ'], ['fire']),
+  kanji('欠', ['ケツ'], ['か.く'], ['lack']),
+];
+const word = (kanji: string, kana: string, coreMeaning = 'x'): TestWord => ({ id: 1, kanji, kana, coreMeaning, furigana: null });
+const finder = alikeFinder(pool);
+const swaps = (w: TestWord, literal: string) => {
+  const k = pool.find((p) => p.literal === literal)!;
+  return readingSwaps(w, { literal, readings: [...k.on, ...k.kun] }, finder(k).sameReading);
+};
+
+describe('wrong choices a test could offer', () => {
+  it('swap in a kanji that reads as this word reads it', () => {
+    // 会う: 合 reads あ.う; 開 reads あ.く, which this word does not.
+    expect(swaps(word('会う', 'あう'), '会')).toEqual(['合']);
+    // 会社 reads カイ: 開.
+    expect(swaps({ ...word('会社', 'かいしゃ'), furigana: [['会', 'かい'], ['社', 'しゃ']] }, '会')).toEqual(['開']);
+    // 書く is か.く: 欠 too, but not 火, whose カ is an on reading.
+    expect(swaps(word('書く', 'かく'), '書')).toEqual(['欠']);
+    // Without furigana a compound does not say which kana are whose.
+    expect(swaps(word('会社', 'かいしゃ'), '会')).toEqual([]);
+  });
+
+  it('find the kanji that mean the same', () => {
+    expect(finder(pool[3]).sameMeaning).toEqual(['所']);
+    expect(finder(pool[0]).sameMeaning).toEqual([]);
+  });
+
+  it('offer other words of yours that share a kanji, their okurigana alike', () => {
+    const near = neighbourFinder([word('自動車', 'じどうしゃ'), word('自転車', 'じてんしゃ'), word('料理', 'りょうり'), word('会議', 'かいぎ'), word('降車', 'こうしゃ'), word('降る', 'ふる'), word('科目', 'かもく', 'subject'), word('理化', 'りか', 'science')]);
+    expect(near(word('自転車', 'じてんしゃ'))).toEqual(['自動車']);
+    expect(near(word('理科', 'りか', 'science'))).toEqual(['料理', '科目']);
+    // 降車 is as long, but its second character is a kanji where this word has kana.
+    expect(near(word('降る', 'ふる'))).toEqual([]);
+  });
+
+  const target = (literal: string, extra: Partial<TestKanji>): TestKanji => ({ literal, lesson: 1, meanings: [], readings: [], similar: [], ...extra });
+  const choices = (w: TestWord, kanji: TestKanji[]) => {
+    const [q] = testQuestions([w], kanji, new Set(['lookalike']), () => 0.5);
+    if (q.kind !== 'lookalike') throw new Error('expected a look-alike question');
+    return { target: q.target, choices: [...q.choices].sort() };
+  };
+
+  it('mix the kinds into three wrong spellings, drawn alike filling what is left', () => {
+    // 合 is in the word already: no 合合.
+    const place = target('場', { similar: ['合', '湯'], sameMeaning: ['所'] });
+    expect(choices({ ...word('場合', 'ばあい'), neighbours: ['都合'] }, [place]).choices).toEqual(['場合', '所合', '湯合', '都合'].sort());
+  });
+
+  it('leave out a kanji that both reads and means the same', () => {
+    const down = target('降', { readings: ['お.りる'], sameReading: [{ literal: '下', readings: ['お.りる'] }], sameMeaning: ['下'], similar: ['隆'] });
+    expect(choices(word('降りる', 'おりる'), [down]).choices).toEqual(['降りる', '隆りる'].sort());
+  });
+
+  it('ask about the first kanji with a swap of its own, the other words with any', () => {
+    const w = { ...word('場所', 'ばしょ'), neighbours: ['近所'] };
+    expect(choices(w, [target('場', {}), target('所', { similar: ['斤'] })])).toEqual({ target: '所', choices: ['場所', '場斤', '近所'].sort() });
+    expect(choices(w, [target('場', {}), target('所', {})])).toEqual({ target: '場', choices: ['場所', '近所'].sort() });
+  });
+});
