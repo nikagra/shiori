@@ -152,6 +152,7 @@ export async function deleteSet(db: D1Database, id: number): Promise<{ pairsDele
   const unshared = 'IN (SELECT value FROM json_each(?)) AND id NOT IN (SELECT pair_id FROM pair_set_pairs WHERE set_id != ?)';
   const theirs = (table: string) => db.prepare(`DELETE FROM ${table} WHERE pair_id IN (SELECT id FROM pairs WHERE id ${unshared})`).bind(only, id);
   const out = await db.batch([
+    theirs('pair_practice'),
     theirs('pair_review_log'),
     theirs('pair_cards'),
     theirs('pair_sentences'),
@@ -159,7 +160,7 @@ export async function deleteSet(db: D1Database, id: number): Promise<{ pairsDele
     db.prepare(`DELETE FROM pairs WHERE id ${unshared}`).bind(only, id),
     db.prepare('DELETE FROM pair_sets WHERE id = ?').bind(id),
   ]);
-  return { pairsDeleted: out[4].meta.changes };
+  return { pairsDeleted: out[5].meta.changes };
 }
 
 // ---------------------------------------------------------------- pairs
@@ -299,6 +300,7 @@ export async function updatePair(db: D1Database, id: number, body: unknown, now:
 export async function deletePair(db: D1Database, id: number): Promise<void> {
   await getPair(db, id);
   await db.batch([
+    db.prepare('DELETE FROM pair_practice WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pair_review_log WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pair_cards WHERE pair_id = ?').bind(id),
     db.prepare('DELETE FROM pair_sentences WHERE pair_id = ?').bind(id),

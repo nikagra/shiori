@@ -2032,3 +2032,75 @@ body.sheet-open {
   text-align: center;
   color: var(--ink-soft);
 }
+
+/* A set's test practice (PairTest.tsx): the school test's sheet, two columns of sentences. */
+.pair-test {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.pair-test th {
+  padding: 8px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.pair-test td {
+  vertical-align: top;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.pair-test td + td,
+.pair-test th + th {
+  border-left: 1px solid var(--line);
+}
+
+.pair-test tr:last-child td {
+  border-bottom: none;
+}
+
+.pair-test__cell {
+  display: table-cell;
+}
+
+.pair-test__sentence {
+  font-family: var(--font-jp);
+  line-height: 2;
+  overflow-wrap: anywhere;
+}
+
+.pair-test__blank {
+  width: 5.5em;
+  max-width: 100%;
+  margin: 0 2px;
+  padding: 2px 6px;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.pair-test__hint,
+.pair-test__answer {
+  display: block;
+}
+
+.pair-test__typed {
+  margin: 0 2px;
+  padding: 0 4px;
+  border-bottom: 2px solid currentColor;
+}
+
+.pair-test__cell--right .pair-test__typed {
+  color: var(--good);
+}
+
+.pair-test__cell--wrong .pair-test__typed,
+.pair-test__cell--form .pair-test__typed {
+  color: var(--again);
+}

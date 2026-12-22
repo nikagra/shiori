@@ -93,5 +93,8 @@ export const pairHref = (id: number, fromSet?: number) => hashFor(`pairs/${id}`,
 /** A group of a set's pairs to learn (1-based), as a lesson's kanji batch. */
 export const pairGroupHref = (setId: number, n: number) => hashFor(`pair-sets/${setId}/groups/${n}`);
 
+/** A set's test practice, in the school test's shape. */
+export const pairTestHref = (setId: number) => hashFor(`pair-sets/${setId}/test`);
+
 /** The editor for a new pair in this set. */
 export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);

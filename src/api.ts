@@ -10,6 +10,7 @@ import type { KanjiTestData, KanjiTestPlan, KanjiTestSettings } from '../shared/
 import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shared/kanjiCourse';
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
+import type { PairPracticeResult } from '../shared/pairTest';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -388,6 +389,9 @@ export const api = {
   /** After a group's check, or "I know these". */
   setPairsIntroduced: (pairs: number[], introduced: boolean) => call<{ ok: true }>('PUT', '/pairs/introduced', { pairs, introduced }),
   pairReview: () => call<PairReviewQueue>('GET', `/pair-review?${dayQuery()}`),
+  /** Pairs whose last test answer was a miss. */
+  pairPracticeMissed: () => call<{ missed: number[] }>('GET', '/pair-practice'),
+  recordPairPractice: (results: PairPracticeResult[]) => call<{ ok: true }>('POST', '/pair-practice', { results }),
   pairReviewCount: () => call<PairReviewCount>('GET', `/pair-review/count?${dayQuery()}`),
   submitPairReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number }>('POST', `/pair-review/${cardId}`, body),

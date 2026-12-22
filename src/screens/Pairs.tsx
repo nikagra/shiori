@@ -5,7 +5,7 @@ import { SelfTest } from '../components/StudyPage';
 import { PlayPair, PairUse } from '../components/PairAnswer';
 import { usePairReviewCount } from '../components/dailyReview';
 import type { Cover } from '../components/PageGrid';
-import { newPairHref, pairGroupHref, pairHref, pairSetHref } from '../nav';
+import { newPairHref, pairGroupHref, pairHref, pairSetHref, pairTestHref } from '../nav';
 import { nextGroup, pairGroups } from '../../shared/pairReview';
 import { KIND_INFO, MAX_PAIR_TEXT, pairText, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
 
@@ -253,7 +253,7 @@ export function PairSet({ id }: { id: number }) {
   );
 }
 
-/** A set's groups to learn: the next one as a button, and all of them folded, with how far each is. */
+/** A set's groups to learn (the next one as a button, all of them folded with how far each is), and its test practice. */
 function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; next: number | null }) {
   return (
     <section className="card stack stack--tight" aria-label="Learn">
@@ -264,6 +264,9 @@ function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; 
       ) : (
         <p data-testid="groups-done">Every pair to learn here is learned.</p>
       )}
+      <a className="button button--wide" href={pairTestHref(setId)} data-testid="pair-test-link">
+        Test practice
+      </a>
       <details>
         <summary className="small">All {plural(groups.length, 'group')}</summary>
         <ol className="plain-list small stack stack--tight" aria-label="Groups">

@@ -10,6 +10,8 @@ import {
   type PairReviewQueue,
 } from '../shared/pairReview';
 import { graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
+import { PAIR_SIDES } from '../shared/pairs';
+import { TEST_ROWS, type PairPracticeResult } from '../shared/pairTest';
 import { AppError, iso } from './db';
 import { pairsById } from './pairs';
 
@@ -188,4 +190,33 @@ export async function makePairsDue(db: D1Database, now: Date, sides?: readonly s
       db.prepare('UPDATE pair_cards SET due = ?, fsrs = ? WHERE id = ?').bind(dueOf(r.side), JSON.stringify({ ...(JSON.parse(r.fsrs) as StoredCard), due: dueOf(r.side) }), r.id),
     ),
   ]);
+}
+
+// ---------------------------------------------------------------- test practice (shared/pairTest.ts)
+
+/** The pairs whose last test answer, on either side, was a miss. */
+export async function missedInPractice(db: D1Database): Promise<number[]> {
+  const rows = await db.prepare('SELECT DISTINCT pair_id FROM pair_practice WHERE right = 0 ORDER BY pair_id').all<{ pair_id: number }>();
+  return rows.results.map((r) => r.pair_id);
+}
+
+/** Keeps each side's last test answer; no review grades. */
+export async function recordPractice(db: D1Database, body: unknown, now: Date): Promise<void> {
+  const results = (body && typeof body === 'object' ? (body as { results?: unknown }).results : undefined) as PairPracticeResult[] | undefined;
+  // A sheet's answers: a row a pair, a side each.
+  const most = TEST_ROWS * PAIR_SIDES.length;
+  if (!Array.isArray(results) || !results.length || results.length > most) throw new AppError(400, `results must list 1–${most} answers`);
+  for (const r of results) {
+    if (!r || !Number.isInteger(r.pairId) || !PAIR_SIDES.includes(r.side) || typeof r.right !== 'boolean') throw new AppError(400, 'each result needs pairId, side (first or second) and right');
+  }
+  await db.batch(
+    results.map((r) =>
+      db
+        .prepare(
+          `INSERT INTO pair_practice (pair_id, side, right, answered_at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM pairs WHERE id = ?1)
+           ON CONFLICT (pair_id, side) DO UPDATE SET right = excluded.right, answered_at = excluded.answered_at`,
+        )
+        .bind(r.pairId, r.side, r.right ? 1 : 0, iso(now)),
+    ),
+  );
 }

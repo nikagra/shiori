@@ -46,7 +46,7 @@ export function PairBoxes({ pair, label = 'Check', onCheck }: { pair: Pick<Pair,
               spellCheck={false}
               // Enter in the first box goes on to the second.
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && side === 'first') {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing && side === 'first') {
                   e.preventDefault();
                   refs.current.second?.focus();
                 }

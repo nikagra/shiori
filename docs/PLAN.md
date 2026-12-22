@@ -30,7 +30,7 @@ here (status notes and finished steps up to 17 Dec 2026), see
   words), test practice, and lesson and summary tests with readiness.
 - **Pairs**: sets of pairs learned as one item (jidoushi first), Mikita's
   53 to start, learned a group at a time and reviewed both ways as part of
-  the daily review; test practice in the school test's shape comes next.
+  the daily review, and a set's test practice in the school test's shape.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -95,7 +95,7 @@ order (Mikita chose safety and tidying first):
      editor and its dictionary entry. A pair adds nothing to a list.
      Migration `0014_pairs`: run `npm run db:migrate:local` after pulling.
      Not yet: proposing a partner from the dictionary's vi/vt tags.
-   - Phase 2a, learn and review (this PR, 22 Dec): a set's pairs in groups
+   - Phase 2a, learn and review (PR 57, 22 Dec): a set's pairs in groups
      of three (`#/pair-sets/1/groups/1`: the group as a notepad with hooks
      and sentences, then a check that has you type each pair in its order
      from its meanings, a miss typed once and back later; or "I know
@@ -104,9 +104,13 @@ order (Mikita chose safety and tidying first):
      daily review (`#/review?then=kanji,pairs`), with Only pairs there and
      a Review card on the Pairs tab. Confusable pairs get no cards. Migration
      `0016_pair_cards`: run `npm run db:migrate:local` after pulling.
-   - Phase 2b: a set's test practice in the school test's shape (two
-     columns, five rows, a sentence with a blank and an English hint for
-     the form).
+   - Phase 2b, test practice (this PR, 22 Dec): `#/pair-sets/1/test`, the
+     school sheet: five pairs of the set with a sentence a side, jidoushi
+     left and tadoushi right, each a sentence with a box for the verb and an
+     English hint for the form; checked at once, the dictionary form marked
+     "right verb, wrong form"; each side's last answer kept, so missed pairs
+     come first next time; no review grades. Migration `0017_pair_practice`:
+     run `npm run db:migrate:local` after pulling.
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: ~~confusable choices~~ done (22 Dec): Look-alikes
