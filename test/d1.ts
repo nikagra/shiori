@@ -71,10 +71,11 @@ class FakeD1 {
   }
 }
 
-export function createTestDb(): D1Database {
+/** The study database with every migration, or only those before `before` (to test one over existing data). */
+export function createTestDb(before?: string): D1Database {
   const db = new DatabaseSync(':memory:');
   const dir = join(import.meta.dirname, '..', 'migrations');
-  for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const f of readdirSync(dir).filter((f) => f.endsWith('.sql') && (!before || f < before)).sort()) {
     db.exec(readFileSync(join(dir, f), 'utf8'));
   }
   return new FakeD1(db) as unknown as D1Database;

@@ -56,9 +56,53 @@ export function askedReadings(entry: Pick<KanjiEntry, 'on' | 'kun'>, used: reado
   return { on: entry.on.filter(asked), kun: entry.kun.filter(asked) };
 }
 
-/** The sides a kanji is asked: meaning and writing always, on and kun while it has a reading of that kind to ask (a side that goes away keeps its card, unasked). */
+/** The kinds of side a kanji is asked: meaning and writing always, on and kun while it has a reading of that kind to ask. */
 export const vectorsOf = (readings: AskedReadings): KanjiVector[] =>
   KANJI_VECTORS.filter((v) => (v === 'on' ? readings.on.length > 0 : v === 'kun' ? readings.kun.length > 0 : true));
+
+/**
+ * A side of a kanji, its own card: meaning, writing, or one reading
+ * (Mikita, 21 Dec: a reading is asked inside one of your words, so each
+ * reading keeps its own schedule). `reading` names it: an on reading
+ * (メイ), or a kun reading's stem (ほそ, for ほそ.い and ほそ.る), '' for
+ * meaning and writing; `readings` are KANJIDIC's readings it covers.
+ */
+export interface KanjiSide {
+  vector: KanjiVector;
+  reading: string;
+  readings: string[];
+}
+
+/** A side's key, as cards are told apart: 'on:メイ', 'meaning:'. */
+export const sideKey = (s: { vector: KanjiVector; reading: string }) => `${s.vector}:${s.reading}`;
+
+/** A kanji's sides, in asking order: writing, meaning, each on reading, each kun stem (a side that goes away keeps its card, unasked). */
+export function sidesOf(readings: AskedReadings): KanjiSide[] {
+  return vectorsOf(readings).flatMap((vector): KanjiSide[] =>
+    vector === 'on'
+      ? readings.on.map((r) => ({ vector, reading: r, readings: [r] }))
+      : vector === 'kun'
+        ? kunBoxes(readings.kun).map((b) => ({ vector, reading: b.stem, readings: b.readings }))
+        : [{ vector, reading: '', readings: [] }],
+  );
+}
+
+/**
+ * The word a reading is asked in: one of your words that reads the kanji
+ * so (`readsAs` tells which readings a word uses), a different one each
+ * `turn` (the card's reviews so far) where there are several; null when
+ * none does (a reading switched on by hand), and the reading is asked bare.
+ * Words you know (`learned`: in review, not a leech; learned on a page or
+ * known in the check) come first, the others only while none of those
+ * reads it so (Mikita, 22 Dec: pages are where words are learned, but a
+ * reading shouldn't wait on them).
+ */
+export function wordFor<W>(side: KanjiSide, words: readonly W[], readsAs: (w: W) => readonly string[], turn: number, learned: (w: W) => boolean = () => true): W | null {
+  const reads = words.filter((w) => readsAs(w).some((r) => side.readings.includes(r)));
+  const known = reads.filter(learned);
+  const fit = known.length ? known : reads;
+  return fit.length ? fit[((turn % fit.length) + fit.length) % fit.length] : null;
+}
 
 /** A kun reading as its answer box shows it: what you type (あか), and the okurigana given after the kanji (るい, for 明るい). */
 export function kunParts(reading: string): { stem: string; okurigana: string } {
@@ -132,6 +176,8 @@ export interface KanjiCardRow {
   cardId: number;
   literal: string;
   vector: KanjiVector;
+  /** The reading an on or kun card asks (KanjiSide.reading); '' for meaning, writing and the old on and kun cards. */
+  reading: string;
   due: string;
   /** Graded in review at least once (a card starts as graduated from its batch, so its FSRS state says nothing here). */
   reviewed: boolean;
@@ -166,13 +212,13 @@ export function oneKindToday<C extends KanjiCardRow>(all: readonly C[], due: rea
  */
 export function pickToday(
   cards: readonly KanjiCardRow[],
-  sides: ReadonlyMap<string, readonly KanjiVector[]>,
+  sides: ReadonlyMap<string, readonly string[]>,
   opts: { dayEnd: Date; newToday: number; newPerDay?: number },
 ): { literal: string; cards: KanjiCardRow[] }[] {
   const end = opts.dayEnd.toISOString();
   const byKanji = new Map<string, KanjiCardRow[]>();
   for (const c of cards) {
-    if (!sides.get(c.literal)?.includes(c.vector)) continue;
+    if (!sides.get(c.literal)?.includes(sideKey(c))) continue;
     byKanji.set(c.literal, [...(byKanji.get(c.literal) ?? []), c]);
   }
   const reviews: { literal: string; cards: KanjiCardRow[]; first: string }[] = [];
@@ -180,10 +226,11 @@ export function pickToday(
   // In the order the kanji were given (sides' order), so new kanji come as they were introduced.
   for (const literal of sides.keys()) {
     const all = byKanji.get(literal) ?? [];
+    const order = sides.get(literal)!;
     const due = oneKindToday(
       all,
       all.filter((c) => c.due < end),
-    ).sort((a, b) => KANJI_VECTORS.indexOf(a.vector) - KANJI_VECTORS.indexOf(b.vector));
+    ).sort((a, b) => order.indexOf(sideKey(a)) - order.indexOf(sideKey(b)));
     if (!due.length) continue;
     if (all.every((c) => !c.reviewed)) fresh.push({ literal, cards: due });
     else reviews.push({ literal, cards: due, first: due.filter((c) => c.reviewed).map((c) => c.due).sort()[0] ?? end });
@@ -198,6 +245,10 @@ export function pickToday(
 export interface KanjiReviewCard {
   cardId: number;
   vector: KanjiVector;
+  /** For an on or kun card: the reading asked (KanjiSide.reading), the KANJIDIC readings it covers, and the word it's asked in (null: asked bare). */
+  reading: string;
+  readings: string[];
+  word: TestWord | null;
   /** As shown, sent back with the grade so a retried answer isn't counted twice. */
   due: string;
   /** When the side comes back after each grade, in days, without the jitter. */
@@ -230,5 +281,5 @@ export interface KanjiReviewInfo {
   byHand: Record<string, boolean>;
   readings: AskedReadings;
   /** Each side it has, in asking order (due null: its card isn't made yet); none before it's introduced. */
-  cards: { vector: KanjiVector; due: string | null; reviewed: boolean }[];
+  cards: { vector: KanjiVector; reading: string; due: string | null; reviewed: boolean }[];
 }

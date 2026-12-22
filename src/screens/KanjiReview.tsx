@@ -7,7 +7,8 @@ import { ReviewGrades, ReviewHeader, RetryBadge, RevealButtons, useReviewKeys, u
 import { KanjiFacts } from '../components/KanjiFacts';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
-import { Notice, plural, SpeakButton } from '../components/ui';
+import { KanaInput, Notice, plural, SpeakButton } from '../components/ui';
+import { checkReading } from '../../shared/kana';
 import { checkReadings, KANJI_PER_GO, readingBoxes, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
 import { writingPrompt } from '../../shared/kanjiTest';
 import { kunReading } from '../../shared/kanjiEntry';
@@ -165,8 +166,12 @@ function Side({
   // A kanji with no reading of its own in the word (明日: あした) is boxed with its neighbour: a square each.
   const toWrite = prompt ? Math.max(1, prompt.filter((p) => p.blank).reduce((n, p) => n + [...p.text].length, 0)) : 1;
   const reading = card.vector === 'on' || card.vector === 'kun';
-  const asked = card.vector === 'on' ? item.readings.on : item.readings.kun;
+  // A reading is asked inside one of your words that reads the kanji so (Mikita, 21 Dec); on its own only when none does.
+  const inWord = reading ? card.word : null;
+  const asked = card.readings;
   const answered = reading ? typed !== null : shown;
+  // Your words with it, under the answer; the word just read is shown above them already.
+  const others = inWord ? item.words.filter((w) => w.id !== inWord.id) : item.words;
   const passed = !gaveUp && (reading ? typed !== null && (typed.right || typed.typo) : true);
 
   const reveal = () => {
@@ -215,8 +220,15 @@ function Side({
       </>
     ) : card.vector === 'meaning' ? (
       <span className="flash__kind">What does it mean?</span>
+    ) : inWord ? (
+      <>
+        <span className="flash__kind">Read the word</span>
+        <p className="kanji-review__word" lang="ja" data-testid="reading-word">
+          <MarkedKanji text={inWord.kanji} literal={item.literal} />
+        </p>
+      </>
     ) : (
-      <span className="flash__kind">{card.vector === 'on' ? 'Its on readings (音読み)' : 'Its kun readings (訓読み)'}</span>
+      <span className="flash__kind">{card.vector === 'on' ? 'Its on reading (音読み)' : 'Its kun reading (訓読み)'}</span>
     );
 
   const answer = answered && (
@@ -243,6 +255,14 @@ function Side({
               {typed.right ? 'Correct' : typed.typo ? 'Counted as correct' : `Not quite: you typed ${typed.answers.map((a) => `“${a.typed || '—'}”`).join(', ')}`}
             </p>
           )}
+          {inWord && (
+            <div data-testid="reading-word-answer">
+              <p lang="ja" className="kanji-review__word-answer">
+                {inWord.kanji} <span className="muted">{inWord.kana}</span> <SpeakButton text={inWord.kana} label={`Play ${inWord.kana}`} />
+              </p>
+              <p>{inWord.coreMeaning}</p>
+            </div>
+          )}
           <p className="kanji-review__readings" lang="ja" data-testid="asked-readings">
             {asked.map((r) => (
               <span key={r} className="kanji-review__reading">
@@ -257,9 +277,9 @@ function Side({
           </details>
         </>
       )}
-      {item.words.length > 0 && card.vector !== 'writing' && (
+      {others.length > 0 && card.vector !== 'writing' && (
         <ul className="plain-list small" aria-label="Your words with it" data-testid="kanji-review-words">
-          {item.words.map((w) => (
+          {others.map((w) => (
             <li key={w.id}>
               <span lang="ja">{w.kanji}</span> {!readingsNext && <span className="muted" lang="ja">{w.kana}</span>} {w.coreMeaning}
             </li>
@@ -276,7 +296,17 @@ function Side({
         {question}
         {answer}
       </article>
-      {reading && !typed && (
+      {inWord && !typed && (
+        <KanaInput
+          label={`Reading of ${inWord.kanji}`}
+          onSubmit={(value) => {
+            // The word's whole reading, typed: the kanji itself doesn't count.
+            const check = checkReading(value, { kana: inWord.kana, kanji: null });
+            setTyped({ answers: [{ typed: check.normalized, reading: null }], right: check.correct, typo: false });
+          }}
+        />
+      )}
+      {reading && !inWord && !typed && (
         <ReadingBoxes
           literal={item.literal}
           kind={card.vector as 'on' | 'kun'}
@@ -294,10 +324,27 @@ function Side({
           showIntervals={showIntervals}
           sending={sending}
           saveError={saveError}
-          what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}`}
+          what={`the ${VECTOR_LABELS[card.vector].toLowerCase()}${card.reading ? ` ${card.reading}` : ''}`}
           onGrade={grade}
           onTypo={reading && typed && !passed && !gaveUp ? () => setTyped({ ...typed, typo: true }) : undefined}
         />
+      )}
+    </>
+  );
+}
+
+/** A word with the kanji being reviewed marked in it (明 in 説明). */
+function MarkedKanji({ text, literal }: { text: string; literal: string }) {
+  return (
+    <>
+      {[...text].map((c, i) =>
+        c === literal ? (
+          <mark key={i} className="kanji-review__mark">
+            {c}
+          </mark>
+        ) : (
+          c
+        ),
       )}
     </>
   );
