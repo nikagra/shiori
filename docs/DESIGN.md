@@ -439,7 +439,10 @@ and read words).
   with the kanji shown: meaning (Show answer, self-marked), and each
   reading **read inside one of your words** that reads the kanji so
   (`wordFor`: 明るい for あか, 説明 for メイ), the kanji underlined, a
-  different word each time where several fit (by the card's reviews); you
+  different word each time where several fit (by the card's reviews). A
+  word you learned on a page (in review, not a leech) comes first; the
+  others only while none of those reads it so (Mikita, 22 Dec: pages are
+  where words are learned, and a reading shouldn't wait on them). You
   type the whole word's reading, and the answer shows the word, its kana,
   meaning and the reading asked. The words listed with an answer leave out
   their kana while a reading side is still to come. Only a reading no word

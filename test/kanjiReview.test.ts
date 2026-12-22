@@ -43,6 +43,10 @@ describe('the readings a kanji review asks', () => {
     expect([0, 1, 2].map((turn) => wordFor(on, words, (x) => x.r, turn)?.w)).toEqual(['説明', '発明', '説明']);
     expect(wordFor(sides[3], words, (x) => x.r, 7)?.w).toBe('明るい');
     expect(wordFor(sides[4], words, (x) => x.r, 0)).toBeNull();
+    // Words learned on a page first; the others only while none of them reads it so.
+    const learned = (x: { w: string }) => x.w === '発明';
+    expect([0, 1].map((turn) => wordFor(on, words, (x) => x.r, turn, learned)?.w)).toEqual(['発明', '発明']);
+    expect(wordFor(sides[3], words, (x) => x.r, 0, learned)?.w).toBe('明るい');
   });
 
   it('show a kun reading’s okurigana and ask its stem', () => {

@@ -208,7 +208,7 @@ export async function kanjiReviewQueue(study: D1Database, dict: D1Database, dayS
             reading: c.reading,
             readings: side.readings,
             // A reading is asked in one of your words that reads the kanji so, the next one each review.
-            word: side.reading ? wordFor(side, k.words, (w) => usedReadings(k.entry, [w]), fsrs.reps) : null,
+            word: side.reading ? wordFor(side, k.words, (w) => usedReadings(k.entry, [w]), fsrs.reps, (w) => w.learned === true) : null,
             due: c.due,
             intervals: intervals(fsrs, now),
           };

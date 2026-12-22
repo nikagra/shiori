@@ -111,7 +111,8 @@ order (Mikita chose safety and tidying first):
 Mikita: bare kun readings were hard to hold, and words anchor readings; the
 goal is to recognise and read words. Each reading a kanji needs is now its
 own card, asked inside one of your words that reads it so (明るい for あか,
-説明 for メイ), a different word each time where several fit. Migration
+説明 for メイ), a different word each time where several fit, words
+learned on a page first (others only while none of those fits). Migration
 `0015_kanji_reading_cards`: **run `npm run db:migrate:local` after
 pulling**. Existing on/kun schedules carry over to each reading; a reading
 added later starts fresh.
