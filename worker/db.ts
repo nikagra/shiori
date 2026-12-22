@@ -1968,6 +1968,14 @@ export async function kanjiTestWords(db: D1Database, listId: number | null, cour
   return rows.results.map((r) => ({ ...toWord(r), lessons: r.lesson_ids ? r.lesson_ids.split(',').map(Number) : [] }));
 }
 
+/** Every word of yours written with kanji, for the other words a look-alike question offers. */
+export async function kanjiSpellings(db: D1Database): Promise<{ kanji: string; kana: string; coreMeaning: string }[]> {
+  const rows = await db
+    .prepare("SELECT kanji, kana, core_meaning AS coreMeaning FROM words WHERE kanji IS NOT NULL AND kanji != '' AND status != 'ignored'")
+    .all<{ kanji: string; kana: string; coreMeaning: string }>();
+  return rows.results;
+}
+
 /** Each practice question's misses and rights. */
 export async function kanjiPracticeStats(db: D1Database): Promise<QuestionStats> {
   const rows = await db.prepare('SELECT question, misses, rights FROM kanji_practice').all<{ question: string; misses: number; rights: number }>();

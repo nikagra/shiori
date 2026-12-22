@@ -501,9 +501,14 @@ FSRS (kanji cards come after the test).
   width, a stroke past a square's edge selects nothing, and the squares
   start afresh if the number to write changes as your known kanji load,
   Mikita, 8 Dec), or on paper; Show answer, mark yourself) and a
-  **Look-alikes** question (four spellings: the word, and the word with one
-  of its test kanji swapped for a kanji sharing the most parts with it,
-  `similarKanji`, among the test, N5 and N4 kanji). Each Now kanji gives a
+  **Look-alikes** question (four spellings: the word and three wrong ones,
+  the kinds Mikita's test of 17 Dec caught him on, one of each in turn:
+  another word of yours as long and sharing a kanji (自動車 for 自転車,
+  `neighbourWords`); the word with one of its test kanji swapped for one
+  that reads as the word reads it (会う → 合う, `readingSwaps`), one with
+  the same meaning (場 → 所), or one drawn with the same parts
+  (`similarKanji`); swaps come from the test, N5 and N4 kanji). The batch
+  check asks it the same way. Each Now kanji gives a
   **Meaning** question (self-checked). Since readings are only asked
   through your words, readings you don't need stay out.
 - **After an answer**, every kanji in the word shows with its meanings and

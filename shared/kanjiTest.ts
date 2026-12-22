@@ -1,3 +1,5 @@
+import { readingSwaps, sameMeaningKanji, sameReadingKanji, type SameReading } from './confusables';
+import type { KanjiEntry } from './kanjiEntry';
 import { normalizeKana } from './kana';
 import { kanjiCharacters, readingParts, type Ruby } from './furigana';
 import { shuffle, type Random } from './pageSession';
@@ -33,6 +35,8 @@ export interface TestWord {
   lessons?: number[];
   /** In review: learned on a page, not a leech. */
   learned?: boolean;
+  /** Other words of yours that could be taken for it (neighbourWords): wrong choices among look-alikes. */
+  neighbours?: string[];
 }
 
 /** A word of yours, with its course lessons, as questions use it. */
@@ -53,8 +57,11 @@ export interface TestKanji {
   lesson: number;
   meanings: string[];
   readings: string[];
-  /** Kanji drawn with the same parts, most alike first (the look-alike choices). */
+  /** Kanji drawn with the same parts, most alike first. */
   similar: string[];
+  /** Kanji that read the same, and ones that mean the same: with `similar`, the look-alike choices. */
+  sameReading?: SameReading[];
+  sameMeaning?: string[];
 }
 
 export type Question =
@@ -183,6 +190,35 @@ export function similarKanji(
     .map(({ k }) => k.literal);
 }
 
+/** The kanji that could be taken for this one, picked among `pool`: what a TestKanji needs for look-alike questions. */
+export function alikeKanji(entry: KanjiEntry | undefined | null, pool: readonly KanjiEntry[]): Pick<TestKanji, 'similar' | 'sameReading' | 'sameMeaning'> {
+  if (!entry) return { similar: [], sameReading: [], sameMeaning: [] };
+  return { similar: similarKanji(entry, pool), sameReading: sameReadingKanji(entry, pool), sameMeaning: sameMeaningKanji(entry, pool) };
+}
+
+/** Wrong spellings offered with the right one. */
+const WRONG_CHOICES = 3;
+
+/**
+ * The wrong spellings of a word, asked about its kanji `target`: another
+ * word of yours, then a kanji swapped for one that reads the same, one that
+ * means the same, one drawn alike; round again until there are three.
+ */
+function wrongSpellings(word: TestWord, target: TestKanji, random: Random): string[] {
+  const swap = (kanji: readonly string[]) => kanji.map((k) => word.kanji.split(target.literal).join(k));
+  const groups = [
+    word.neighbours ?? [],
+    swap(readingSwaps(word, target.literal, target.sameReading ?? [])),
+    swap(target.sameMeaning ?? []),
+    swap(target.similar),
+  ].map((g) => shuffle(g, random));
+  const picked = new Set<string>();
+  for (let round = 0; groups.some((g) => round < g.length); round++) {
+    for (const g of groups) if (picked.size < WRONG_CHOICES && g[round] !== undefined && g[round] !== word.kanji) picked.add(g[round]);
+  }
+  return [...picked];
+}
+
 /**
  * The words to ask about when these lessons are picked: a word linked to a
  * lesson comes with its lesson (Mikita, 8 Dec: lessons with their own words);
@@ -197,7 +233,7 @@ export const lessonWordsWith = (words: readonly TestWord[], lessonId: number, ka
 
 /**
  * The questions for the kanji asked about now: each word using one of them
- * gives a reading, a writing and (when one of its kanji has look-alikes) a
+ * gives a reading, a writing and (when there is something to take it for) a
  * look-alike question; each kanji gives a meaning question.
  */
 export function testQuestions(words: readonly TestWord[], kanji: readonly TestKanji[], kinds: ReadonlySet<QuestionKind>, random: Random): Question[] {
@@ -209,10 +245,12 @@ export function testQuestions(words: readonly TestWord[], kanji: readonly TestKa
     if (used.length === 0) continue;
     if (kinds.has('reading')) out.push({ key: questionKey('reading', word.id), kind: 'reading', word, kanji: used });
     if (kinds.has('writing')) out.push({ key: questionKey('writing', word.id), kind: 'writing', word, kanji: used });
-    const target = kinds.has('lookalike') ? used.find((c) => byLiteral.get(c)!.similar.length > 0) : undefined;
-    if (target) {
-      const swaps = byLiteral.get(target)!.similar.map((s) => word.kanji.split(target).join(s));
-      out.push({ key: questionKey('lookalike', word.id), kind: 'lookalike', word, kanji: used, target, choices: shuffle([word.kanji, ...swaps], random) });
+    // The first of its kanji with anything to take it for.
+    for (const target of kinds.has('lookalike') ? used : []) {
+      const wrong = wrongSpellings(word, byLiteral.get(target)!, random);
+      if (!wrong.length) continue;
+      out.push({ key: questionKey('lookalike', word.id), kind: 'lookalike', word, kanji: used, target, choices: shuffle([word.kanji, ...wrong], random) });
+      break;
     }
   }
   if (kinds.has('meaning')) for (const k of kanji) out.push({ key: questionKey('meaning', k.literal), kind: 'meaning', kanji: [k.literal] });

@@ -1,5 +1,6 @@
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
-import { similarKanji, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
+import { neighbourWords } from '../shared/confusables';
+import { alikeKanji, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
 import * as db from './db';
 import { listCourses } from './kanjiCourses';
 import { listTests } from './kanjiTests';
@@ -15,13 +16,14 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
   const courseKanji = (course?.lessons ?? []).flatMap((l) => [...l.kanji]);
   // Look-alikes are picked among the course's kanji and the N5 and N4 kanji: ones you have met.
   const lookalikePool = [...new Set([...courseKanji, ...N5_KANJI, ...N4_KANJI])];
-  const [pool, later, introduced, words, stats, tests] = await Promise.all([
+  const [pool, later, introduced, words, stats, tests, spellings] = await Promise.all([
     kanjiEntries(dict, lookalikePool),
     db.laterKanji(study),
     db.introducedKanji(study, courseKanji),
     db.kanjiTestWords(study, settings.listId, settings.courseId),
     db.kanjiPracticeStats(study),
     course ? listTests(study, course.id) : Promise.resolve([]),
+    db.kanjiSpellings(study),
   ]);
   const entries = new Map(pool.map((k) => [k.literal, k]));
   const laterSet = new Set(later);
@@ -36,7 +38,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
         lesson: l.id,
         meanings: entry?.meanings.slice(0, 4) ?? [],
         readings: entry ? [...entry.on, ...entry.kun] : [],
-        similar: entry ? similarKanji(entry, pool) : [],
+        ...alikeKanji(entry, pool),
         later: laterSet.has(literal),
         introduced: introduced.has(literal),
       };
@@ -46,7 +48,7 @@ export async function kanjiTestData(study: D1Database, dict: D1Database): Promis
     settings,
     courses: courses.map((c) => ({ id: c.id, name: c.name })),
     lessons,
-    words: words.map(toTestWord),
+    words: words.map((w) => ({ ...toTestWord(w), neighbours: neighbourWords(toTestWord(w), spellings) })),
     stats,
     tests,
   };
