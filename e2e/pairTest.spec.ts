@@ -8,7 +8,7 @@ test.beforeEach(async ({ request }) => {
   await resetDb(request);
 });
 
-/** Six pairs of a class set, each with a sentence a side: [jidoushi, tadoushi, its sentence, hint, answer, answer in kana] a side. */
+/** Six pairs of a class set, each with a sentence a side: [kanji, kana, sentence, hint, answer, answer in kana], jidoushi then tadoushi. */
 const PAIRS = [
   ['決まる', 'きまる', '旅行の日が＿＿。', 'was decided', '決まった', 'きまった', '決める', 'きめる', '日本に行く日を＿＿。', 'decided', '決めた', 'きめた'],
   ['離れる', 'はなれる', '家族と＿＿住んでいます。', 'separated', '離れて', 'はなれて', '離す', 'はなす', '子どもの手を＿＿ください。', "don't let go", '離さないで', 'はなさないで'],
@@ -22,7 +22,9 @@ test('test practice: five pairs as the school sheet, checked at once, misses fir
   // Without the starting set, which has some of these pairs already.
   expect((await request.delete('/api/pair-sets/1')).ok()).toBeTruthy();
   const set = (await (await request.post('/api/pair-sets', { data: { name: 'L1・L2 自他動詞' } })).json()) as { id: number };
+  /** By the sentence's words before its blank: the answer in kana, and the verb's dictionary form. */
   const kana = new Map<string, string>();
+  const dictionary = new Map<string, string>();
   for (const [k1, r1, s1, h1, a1, ak1, k2, r2, s2, h2, a2, ak2] of PAIRS) {
     const r = await request.post('/api/pairs', {
       data: {
@@ -39,45 +41,54 @@ test('test practice: five pairs as the school sheet, checked at once, misses fir
     });
     expect(r.ok()).toBeTruthy();
     kana.set(s1.split('＿＿')[0], ak1).set(s2.split('＿＿')[0], ak2);
+    dictionary.set(s1.split('＿＿')[0], r1).set(s2.split('＿＿')[0], r2);
   }
 
   await page.goto(`/#/pair-sets/${set.id}`);
   await page.getByTestId('pair-test-link').click();
   await expect(page).toHaveURL(new RegExp(`#/pair-sets/${set.id}/test$`));
-  await expect(page.getByTestId('pair-test-about')).toContainText('5 of the 6 pairs with sentences');
+  await expect(page.getByTestId('pair-test-about')).toHaveText('5 of the 6 pairs with a sentence on each side. Write each verb in the form the hint asks for. Not counted in review.');
   await expect(page.getByRole('columnheader')).toHaveText(['Jidoushi', 'Tadoushi']);
   const cells = page.getByTestId('pair-test-cell');
   await expect(cells).toHaveCount(10);
 
-  // Every cell right but two: one in the dictionary form, one blank.
+  // Every cell right but two: one in the dictionary form (unless that is the form asked), one left blank.
+  const opening = (cell: number) => cells.nth(cell).locator('.pair-test__sentence').evaluate((el) => el.firstChild?.textContent ?? '');
   for (let i = 0; i < 10; i++) {
-    const cell = cells.nth(i);
-    const before = (await cell.locator('.pair-test__sentence').evaluate((el) => el.firstChild?.textContent ?? ''));
-    const answer = kana.get(before)!;
-    if (i === 0) await cell.getByRole('textbox').fill(answer === 'きまった' ? 'きまる' : 'xx');
-    else if (i === 1) continue;
-    else await cell.getByRole('textbox').fill(answer);
+    const before = await opening(i);
+    if (i === 1) continue;
+    const typed = i === 0 ? dictionary.get(before)! : kana.get(before)!;
+    await cells.nth(i).getByRole('textbox').fill(typed);
   }
+  const firstIsDictionary = kana.get(await opening(0)) === dictionary.get(await opening(0));
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '189-pair-test');
   await page.getByRole('button', { name: 'Check' }).click();
-  await expect(page.getByTestId('pair-test-score')).toHaveText('8 of 10 right.');
+  await expect(page.getByTestId('pair-test-score')).toHaveText(firstIsDictionary ? '9 of 10 right.' : '8 of 10 right.');
+  if (!firstIsDictionary) await expect(cells.nth(0).getByTestId('pair-test-answer')).toContainText('Right verb, wrong form');
   await expect(cells.nth(1).getByTestId('pair-test-answer')).toBeVisible();
   // Each cell keeps its own sentence and what was written in it.
   for (let i = 2; i < 10; i++) {
     const cell = cells.nth(i);
-    const before = await cell.locator('.pair-test__sentence').evaluate((el) => el.firstChild?.textContent ?? '');
-    await expect(cell.getByTestId('pair-test-typed')).toHaveText(kana.get(before)!);
+    await expect(cell.getByTestId('pair-test-typed')).toHaveText(kana.get(await opening(i))!);
   }
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '190-pair-test-checked');
 
-  // The pair missed comes first in the next test.
-  const opening = () => page.getByTestId('pair-test-row').first().locator('.pair-test__sentence').first().evaluate((el) => el.firstChild?.textContent);
-  const missedPair = await opening();
+  // The pair missed comes first in the next sheet, and still after a reload (the answers were saved).
+  const missedPair = await opening(0);
   await page.getByRole('button', { name: 'Another test' }).click();
   await expect(page.getByTestId('pair-test-score')).toHaveCount(0);
-  expect(await opening()).toBe(missedPair);
+  expect(await opening(0)).toBe(missedPair);
+  // Its boxes turn romaji into kana, as the first sheet's do.
+  await cells.nth(9).getByRole('textbox').pressSequentially('kimeta');
+  await expect(cells.nth(9).getByRole('textbox')).toHaveValue('きめた');
+  await page.reload();
+  await expect(cells).toHaveCount(10);
+  expect(await opening(0)).toBe(missedPair);
+  // Enter goes on to the next box.
+  await cells.nth(0).getByRole('textbox').press('Enter');
+  await expect(cells.nth(1).getByRole('textbox')).toBeFocused();
 });
 
 test('a set without test sentences says how to add them', async ({ page }) => {

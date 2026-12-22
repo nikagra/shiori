@@ -17,6 +17,9 @@ describe('a test cell', () => {
     // Written in kana already, or not as the word is.
     expect(answerKana(kimeru, 'きめた')).toBe('きめた');
     expect(answerKana({ kanji: null, kana: 'あげる' }, 'あげた')).toBe('あげた');
+    // A kana that doesn't end as the spelling does: taken as written, so only the spelling counts.
+    expect(answerKana({ kanji: '良くする', kana: 'よくすル' }, '良くした')).toBe('良くした');
+    expect(answerKana({ kanji: '良くする', kana: 'よくする' }, '良くし')).toBe('よくし');
   });
 
   it('takes the form asked in kana, romaji or as written; the dictionary form is the right verb in the wrong form', () => {
@@ -50,7 +53,9 @@ describe('drawing a test', () => {
       pair(21, { kind: 'confusable' }),
     ];
     expect(list.filter(testable).map((p) => p.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    const rows = drawTest(list, new Set([7, 8]), Math.random);
+    let seed = 7;
+    const seeded = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const rows = drawTest(list, new Set([7, 8]), seeded);
     expect(rows).toHaveLength(5);
     expect(new Set(rows.slice(0, 2).map((r) => r.pair.id))).toEqual(new Set([7, 8]));
     for (const r of rows) {
@@ -73,6 +78,15 @@ describe('test practice answers', () => {
     expect(await missedInPractice(db)).toEqual([2]);
     await pairs.deletePair(db, 2);
     expect(await missedInPractice(db)).toEqual([]);
-    await expect(recordPractice(db, { results: [{ pairId: 1, side: 'third', right: true }] }, now)).rejects.toThrow('each result needs');
+    for (const bad of [{ pairId: 1, side: 'third', right: true }, { pairId: 1, side: 'first', right: 1 }, { pairId: 'x', side: 'first', right: true }, null]) {
+      await expect(recordPractice(db, { results: [bad] }, now)).rejects.toThrow('each result needs');
+    }
+    for (const bad of [{}, { results: [] }, { results: Array(11).fill({ pairId: 1, side: 'first', right: true }) }]) {
+      await expect(recordPractice(db, bad, now)).rejects.toThrow('results must list 1–10 answers');
+    }
+    // A set's deletion takes its pairs' answers too.
+    await recordPractice(db, { results: [{ pairId: 3, side: 'first', right: false }] }, now);
+    await pairs.deleteSet(db, 1);
+    expect(await db.prepare('SELECT COUNT(*) AS n FROM pair_practice').first<{ n: number }>()).toEqual({ n: 0 });
   });
 });

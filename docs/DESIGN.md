@@ -540,7 +540,7 @@ FSRS (kanji cards come after the test).
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
 
-### Pairs (`shared/pairs.ts`, `shared/pairReview.ts`, `worker/pairs.ts`, `worker/pairReview.ts`, Pairs, PairEditor, PairGroup, PairReview, PairTest, WordPairs)
+### Pairs (`shared/pairs.ts`, `shared/pairReview.ts`, `shared/pairTest.ts`, `worker/pairs.ts`, `worker/pairReview.ts`, Pairs, PairEditor, PairGroup, PairReview, PairTest, WordPairs)
 
 Mikita, 17-19 Dec 2026 ([plan](https://claude.ai/artifact/6WHHpxipHtqr3MM43yRHpz)):
 two words you keep apart are learned as one item, in a fixed order. There is

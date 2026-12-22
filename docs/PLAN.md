@@ -109,7 +109,8 @@ order (Mikita chose safety and tidying first):
      left and tadoushi right, each a sentence with a box for the verb and an
      English hint for the form; checked at once, the dictionary form marked
      "right verb, wrong form"; each side's last answer kept, so missed pairs
-     come first next time; no review grades. Migration `0017_pair_practice`.
+     come first next time; no review grades. Migration `0017_pair_practice`:
+     run `npm run db:migrate:local` after pulling.
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).
 6. **From the test**: "pick the right spelling" questions (confusable kanji,

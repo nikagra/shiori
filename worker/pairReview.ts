@@ -11,7 +11,7 @@ import {
 } from '../shared/pairReview';
 import { graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
 import { PAIR_SIDES } from '../shared/pairs';
-import type { PairPracticeResult } from '../shared/pairTest';
+import { TEST_ROWS, type PairPracticeResult } from '../shared/pairTest';
 import { AppError, iso } from './db';
 import { pairsById } from './pairs';
 
@@ -203,7 +203,9 @@ export async function missedInPractice(db: D1Database): Promise<number[]> {
 /** Keeps each side's last test answer; no review grades. */
 export async function recordPractice(db: D1Database, body: unknown, now: Date): Promise<void> {
   const results = (body && typeof body === 'object' ? (body as { results?: unknown }).results : undefined) as PairPracticeResult[] | undefined;
-  if (!Array.isArray(results) || !results.length || results.length > 20) throw new AppError(400, 'results must list 1–20 answers');
+  // A sheet's answers: a row a pair, a side each.
+  const most = TEST_ROWS * PAIR_SIDES.length;
+  if (!Array.isArray(results) || !results.length || results.length > most) throw new AppError(400, `results must list 1–${most} answers`);
   for (const r of results) {
     if (!r || !Number.isInteger(r.pairId) || !PAIR_SIDES.includes(r.side) || typeof r.right !== 'boolean') throw new AppError(400, 'each result needs pairId, side (first or second) and right');
   }

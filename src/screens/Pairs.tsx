@@ -253,7 +253,7 @@ export function PairSet({ id }: { id: number }) {
   );
 }
 
-/** A set's groups to learn: the next one as a button, and all of them folded, with how far each is. */
+/** A set's groups to learn (the next one as a button, all of them folded with how far each is), and its test practice. */
 function PairGroups({ setId, groups, next }: { setId: number; groups: Pair[][]; next: number | null }) {
   return (
     <section className="card stack stack--tight" aria-label="Learn">

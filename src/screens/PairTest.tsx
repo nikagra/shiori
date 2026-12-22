@@ -4,7 +4,7 @@ import { api } from '../api';
 import { BackLink, Notice, plural } from '../components/ui';
 import { pairSetHref } from '../nav';
 import { BLANK, KIND_INFO, PAIR_SIDES, written, type PairSetDetail, type PairSide } from '../../shared/pairs';
-import { checkCell, drawTest, testable, TEST_ROWS, type CellResult, type TestRow } from '../../shared/pairTest';
+import { checkCell, drawTest, testable, type CellResult, type PairPracticeResult, type TestRow } from '../../shared/pairTest';
 
 // A set's test practice (#/pair-sets/1/test; pairs, phase 2b): the school
 // test's sheet (Mikita's L1・L2 自他動詞 mini test): five pairs as a table,
@@ -20,25 +20,23 @@ export function PairTest({ setId }: { setId: number }) {
   const [set, setSet] = useState<PairSetDetail | null>(null);
   const [missed, setMissed] = useState<Set<number> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [rows, setRows] = useState<TestRow[] | null>(null);
-  const [round, setRound] = useState(0);
+  /** The sheet and its number: a new sheet is drawn on load and on Another test only, and mounts fresh (its boxes set up for kana anew). */
+  const [sheet, setSheet] = useState<{ rows: TestRow[]; n: number } | null>(null);
   useEffect(() => {
     Promise.all([api.pairSet(setId), api.pairPracticeMissed()]).then(
       ([s, m]) => {
+        const misses = new Set(m.missed);
         setSet(s);
-        setMissed(new Set(m.missed));
+        setMissed(misses);
+        setSheet({ rows: drawTest(s.pairs, misses, Math.random), n: 0 });
       },
       (e: Error) => setError(e.message),
     );
   }, [setId]);
-  // A new sheet on load and on Another test only: saving the answers updates `missed` under the sheet being checked.
-  useEffect(() => {
-    if (set && missed) setRows(drawTest(set.pairs, missed, Math.random));
-    // `missed` is read when the next sheet is drawn, not followed.
-  }, [set, missed !== null, round]);
+  const rows = sheet?.rows;
 
   const back = <BackLink href={pairSetHref(setId)}>{set?.name ?? 'Set'}</BackLink>;
-  if (!set || !rows) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
+  if (!set || !rows || !missed || !sheet) return <div className="stack">{back}{error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}</div>;
 
   const ready = set.pairs.filter(testable).length;
   return (
@@ -54,10 +52,12 @@ export function PairTest({ setId }: { setId: number }) {
       ) : (
         <>
           <p className="muted small" data-testid="pair-test-about">
-            {rows.length < TEST_ROWS ? `All ${plural(rows.length, 'pair')} with sentences` : `${TEST_ROWS} of the ${ready} pairs with sentences, missed ones first`}. Write each verb in the form the hint asks for. Not counted in review.
+            {rows.length === ready ? `All ${plural(ready, 'pair')} with a sentence on each side` : `${rows.length} of the ${ready} pairs with a sentence on each side`}
+            {missed.size > 0 && ready > rows.length ? ', missed ones first' : ''}. Write each verb in the form the hint asks for. Not counted in review.
+            {set.pairs.some((p) => p.kind === 'confusable') && ' Pairs easy to confuse have no order, so they aren’t asked.'}
           </p>
           <TestSheet
-            key={round}
+            key={sheet.n}
             rows={rows}
             onChecked={(results) => {
               // Missed ones first in the next sheet, whether or not the save is back by then.
@@ -69,7 +69,10 @@ export function PairTest({ setId }: { setId: number }) {
               });
               api.recordPairPractice(results).catch((e: Error) => setError(`Couldn't save the answers: ${e.message}`));
             }}
-            onAgain={() => setRound(round + 1)}
+            onAgain={() => {
+              setError(null);
+              setSheet({ rows: drawTest(set.pairs, missed, Math.random), n: sheet.n + 1 });
+            }}
           />
           {error && <Notice kind="error">{error}</Notice>}
         </>
@@ -78,7 +81,7 @@ export function PairTest({ setId }: { setId: number }) {
   );
 }
 
-function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (results: { pairId: number; side: PairSide; right: boolean }[]) => void; onAgain: () => void }) {
+function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (results: PairPracticeResult[]) => void; onAgain: () => void }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [results, setResults] = useState<Record<string, CellResult> | null>(null);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
@@ -142,7 +145,7 @@ function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (
                           lang="ja"
                           aria-label={`${mixed ? KIND_INFO[r.pair.kind][side] : names[side]} ${i + 1}`}
                           className="pair-test__blank"
-                            autoComplete="off"
+                          autoComplete="off"
                           autoCorrect="off"
                           autoCapitalize="off"
                           spellCheck={false}
@@ -150,7 +153,7 @@ function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (
                           // Enter goes on to the next blank, as down the sheet; the last one checks.
                           onKeyDown={(e) => {
                             const next = inputs.current[i * 2 + j + 1];
-                            if (e.key === 'Enter' && next) {
+                            if (e.key === 'Enter' && !e.nativeEvent.isComposing && next) {
                               e.preventDefault();
                               next.focus();
                             }
