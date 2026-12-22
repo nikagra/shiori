@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { bind, unbind } from 'wanakana';
 import { BLANK, KIND_INFO, PAIR_SIDES, sentencesOf, written, type Pair, type PairSide } from '../../shared/pairs';
 import type { PairTyped } from '../../shared/pairReview';
@@ -125,7 +125,13 @@ export function PairUse({ pair, className }: { pair: Pick<Pair, 'sentences'>; cl
           .slice(0, 1)
           .map((s) => (
             <p key={side} lang="ja" className={className}>
-              <RubyText text={s.sentence.replace(BLANK, s.answer)} />
+              {/* Read around the blank, as the test sheet does, so a reading never takes in the answer. */}
+              {s.sentence.split(BLANK).map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && s.answer}
+                  <RubyText text={part} />
+                </Fragment>
+              ))}
               {s.hint && <span className="muted"> ({s.hint})</span>}
             </p>
           )),

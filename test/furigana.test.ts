@@ -82,6 +82,7 @@ describe('rubyText', () => {
   it('keeps text with no readings and brackets with no kanji before them as written', () => {
     expect(rubyText('ドアが＿＿。', known)).toEqual([{ text: 'ドアが＿＿。' }]);
     expect(rubyText('[note] 授業', known)).toEqual([{ text: '[note] 授業' }]);
+    expect(rubyText('日本語[N5]と日本[注]', known)).toEqual([{ text: '日本語[N5]と日本[注]' }]);
   });
   it('strips readings and tells whether there are any', () => {
     expect(withoutReadings('授業[じゅぎょう]が始[はじ]まった')).toBe('授業が始まった');

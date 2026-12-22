@@ -828,7 +828,9 @@ touching misses, grades or the schedule.
   reading, so you give one in brackets after the kanji it reads:
   授業[じゅぎょう]が＿＿。 (full-width ［］ too). The brackets read the run of
   kanji right before them, so 行き先 is 行[い]き先[さき]. The same rule
-  decides whether it shows (`rubyText`, RubyText); the brackets never show.
+  decides whether it shows (`rubyText`, RubyText), and a reading's brackets
+  never show. Only kana count as a reading: other brackets ([N5]) stay as
+  written.
 
 ## Buttons and what they do
 

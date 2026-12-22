@@ -198,7 +198,8 @@ export function PairEditor({ id, setId }: { id: number | null; setId: number | n
           決めた).
         </p>
         <p className="muted small">
-          For furigana, put the reading in brackets after the kanji: 授業[じゅぎょう]. It shows only over kanji you don't know yet (Settings › Furigana).
+          For furigana, put the reading in kana in brackets right after the kanji it reads: 授業[じゅぎょう]; with kana in between, one per kanji part: 行[い]き先[さき].
+          It shows only over kanji you don't know yet (Settings › Furigana).
         </p>
         {PAIR_SIDES.map((side) => (
           <Sentences key={side} side={side} label={info[side]} sentences={pair.sentences} onChange={(s) => setPair({ ...pair, sentences: s })} />
