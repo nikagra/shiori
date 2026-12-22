@@ -2,7 +2,9 @@ import { writtenForm, type PageDetail } from '../api';
 import { SpeakButton, Written } from './ui';
 
 // The page: a fixed 3-column grid that looks the same on phone and laptop,
-// so a word keeps its place in your memory.
+// so a word keeps its place in your memory. A word that left a learned page
+// (relearned as a leech, or deleted) leaves its spot empty, so the words after
+// it don't move up a cell. Spots after the last word left aren't drawn.
 
 export type CellMode = 'full' | 'written' | 'blank';
 
@@ -41,7 +43,13 @@ export function PageGrid({
 }) {
   return (
     <ol className={`page-grid page-grid--${mode}`} aria-label={`Page ${page.number}`}>
-      {page.words.map((w) => {
+      {slots(page.words).map((w, slot) => {
+        if (!w)
+          return (
+            <li key={`empty-${slot}`} className="page-cell page-cell--empty" data-position={slot} aria-label={`Spot ${slot + 1}: empty`}>
+              <span className="page-cell__number">{slot + 1}</span>
+            </li>
+          );
         const current = w.position === highlight;
         const revealed = current && revealHighlighted;
         const hidden = current && hideHighlighted && !revealed;
@@ -114,6 +122,13 @@ export function PageGrid({
       })}
     </ol>
   );
+}
+
+/** Each spot of the page up to its last word, in order: the word there, or null where one left. */
+function slots(words: PageDetail['words']): (PageDetail['words'][number] | null)[] {
+  const last = Math.max(-1, ...words.map((w) => w.position));
+  const at = new Map(words.map((w) => [w.position, w]));
+  return Array.from({ length: last + 1 }, (_, i) => at.get(i) ?? null);
 }
 
 /** Longer words get a smaller size, so they fit a third of a phone screen without breaking. */

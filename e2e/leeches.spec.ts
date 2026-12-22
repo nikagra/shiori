@@ -86,3 +86,21 @@ test('a clearer meaning lets a leech back into review', async ({ page, request }
   await page.goto('/');
   await expect(page.getByTestId('home-leeches')).toHaveCount(0);
 });
+
+test('a word relearned on a new page leaves its spot empty, so the rest keep their place', async ({ page, request }, testInfo) => {
+  // A fresh start: the page made before each test holds only two words.
+  await resetDb(request);
+  await seedWords(request, { unknown: 4 });
+  const learned = await graduatePage(request, 4);
+  const gone = learned.words[1];
+  expect((await request.post(`/api/words/${gone.id}/relearn`)).ok()).toBeTruthy();
+  await page.goto(`/#/pages/${learned.id}`);
+  const cells = page.locator('.page-cell');
+  await expect(cells).toHaveCount(4);
+  await expect(cells.nth(1)).toHaveClass(/page-cell--empty/);
+  await expect(cells.nth(1)).toHaveAccessibleName('Spot 2: empty');
+  await expect(cells.nth(2)).toHaveAttribute('data-position', '2');
+  await expect(cells.nth(2).locator('.page-cell__number')).toHaveText('3');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '92-page-empty-spot');
+});
