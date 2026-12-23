@@ -3,7 +3,6 @@ import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { listeningGoHref } from '../nav';
 import { LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
@@ -22,10 +21,15 @@ export function ListeningSession({ more }: { more: number }) {
   const [at, setAt] = useState(0);
   const [right, setRight] = useState(0);
   const [done, setDone] = useState<string[]>([]);
+  /** Rounds of "3 more" asked for on this screen: each loads that many beyond the day's, which are done by then. */
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
-    api.listeningToday(more).then(setDay, (e: Error) => setError(e.message));
-  }, [more]);
+    setDay(null);
+    setAt(0);
+    setRight(0);
+    api.listeningToday(round > 0 ? LISTENING_PER_DAY : more).then(setDay, (e: Error) => setError(e.message));
+  }, [more, round]);
 
   if (error) return <Notice kind="error">Could not load: {error}</Notice>;
   if (!day) return <p className="muted">Loading…</p>;
@@ -49,10 +53,10 @@ export function ListeningSession({ more }: { more: number }) {
           </p>
           <ListeningStreak answeredAt={streakAnswers} />
         </Notice>
-        {day.left - day.questions.length > 0 && (
-          <a className="button" href={listeningGoHref((more || 0) + LISTENING_PER_DAY)} data-testid="listening-more">
+        {day.left - day.questions.filter((q) => q.picked === null).length > 0 && (
+          <button className="button" onClick={() => setRound((r) => r + 1)} data-testid="listening-more">
             {LISTENING_PER_DAY} more
-          </a>
+          </button>
         )}
         <a className="button button--primary" href="#/">
           Back to Today
@@ -75,6 +79,8 @@ export function ListeningSession({ more }: { more: number }) {
         question={question}
         onNext={(correct) => {
           if (correct) setRight((n) => n + 1);
+          // One answered before (only its right answer was told now) isn't a new answer today.
+          if (question.picked !== null) return setAt((n) => n + 1);
           setDone((d) => [...d, new Date().toISOString()]);
           setAt((n) => n + 1);
         }}
@@ -86,8 +92,8 @@ export function ListeningSession({ more }: { more: number }) {
 type Step = 'listen' | 'pick' | 'result';
 
 function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNext: (correct: boolean) => void }) {
-  const [step, setStep] = useState<Step>('listen');
-  const [picked, setPicked] = useState<number | null>(null);
+  // Answered before, its right answer not told yet: straight to telling it.
+  const [step, setStep] = useState<Step>(question.picked === null ? 'listen' : 'result');
   const [result, setResult] = useState<ListeningResult | null>(null);
   const [sending, setSending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -109,16 +115,18 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
       setSending(false);
     }
   };
-  const pick = (n: number) => {
-    setPicked(n);
-    void send(() => api.answerListening(question.id, n));
-  };
+  const pick = (n: number) => void send(() => api.answerListening(question.id, n));
   const tell = (n: number) => void send(() => api.setListeningAnswer(question.id, n));
+  // The answer kept from before (sending it again changes nothing), for its transcript.
+  useEffect(() => {
+    if (question.picked !== null) void send(() => api.answerListening(question.id, question.picked!));
+    // Once, for this question.
+  }, []);
 
   useKeys(
     Object.fromEntries([
       ['Space', () => step === 'listen' && player.status === 'ready' && listen()],
-      ...options.map((n) => [String(n), () => (step === 'pick' ? pick(n) : step === 'result' && result?.answer === null ? tell(n) : undefined)]),
+      ...options.map((n) => [String(n), () => (sending ? undefined : step === 'pick' ? pick(n) : step === 'result' && result?.answer === null ? tell(n) : undefined)]),
       ['Enter', () => step === 'result' && result?.answer !== null && onNext(result!.correct === true)],
     ]),
   );
@@ -157,7 +165,6 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
       {step === 'result' && result && (
         <Result
           question={question}
-          picked={picked!}
           result={result}
           onTell={tell}
           sending={sending}
@@ -179,7 +186,6 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
 
 function Result({
   question,
-  picked,
   result,
   sending,
   playing,
@@ -188,7 +194,6 @@ function Result({
   onAgain,
 }: {
   question: ListeningQuestion;
-  picked: number;
   result: ListeningResult;
   sending: boolean;
   playing: boolean;
@@ -201,7 +206,7 @@ function Result({
     <div className="stack stack--tight">
       {result.answer === null ? (
         <>
-          <p data-testid="listening-ask-answer">You picked {picked}. Which answer does the video show?</p>
+          <p data-testid="listening-ask-answer">You picked {result.picked}. Which answer does the video show?</p>
           <button className="button" onClick={onShowAnswer} disabled={playing}>
             Show it in the video
           </button>
@@ -220,7 +225,7 @@ function Result({
       ) : (
         <Notice kind="error">
           <p data-testid="listening-result">
-            You picked {picked}. The answer is {result.answer}.
+            You picked {result.picked}. The answer is {result.answer}.
           </p>
         </Notice>
       )}

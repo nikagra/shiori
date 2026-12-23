@@ -49,3 +49,13 @@ export function formatInterval(days: number): string {
 
 /** Longest memory hook, in characters (code points). */
 export const MAX_HOOK = 300;
+
+/** The study day starts at 04:00 local time, like Anki, so late-night sessions count for "today". */
+export function studyDay(now = new Date()) {
+  const start = new Date(now);
+  start.setHours(4, 0, 0, 0);
+  if (now < start) start.setDate(start.getDate() - 1);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end };
+}

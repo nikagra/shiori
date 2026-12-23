@@ -58,17 +58,22 @@ const sayingTime = (text: string) => text.replace(/\s/g, '').length * 0.2 + 0.8;
 /**
  * Parts 3 and 4 say their answers aloud: "1", then the answer. Each starts a
  * line of its own ("1. 今何時?"). Speech recognition can glue an answer's
- * number to a number in it ("18時に来ます" is "1", "8時に来ます"), and the
- * answers come in order, so a line starting with the next answer's number
- * is split there.
+ * number to a number in it, when the number is a caption line of its own
+ * ("18", then "時に来ます", is "1. 8時に来ます"); the answers come in order,
+ * so such a line starting with the next answer's number is split there.
+ * One glued inside a longer line ("18時に来ます") stays as it is.
  */
 function markAnswers(texts: string[]): string[] {
   const out: string[] = [];
   let next = 1;
   for (let i = 0; i < texts.length; i++) {
-    const m = texts[i].match(new RegExp(`^${next}(\\d*)[、。.]?$`));
-    if (m && i + 1 < texts.length) {
-      out.push(`\n${next}. ${m[1]}${texts[++i]}\n`);
+    const alone = texts[i].match(new RegExp(`^${next}(\\d*)[、。.]?$`));
+    const inline = texts[i].match(new RegExp(`^${next}[、。.]\\s*(\\D.*)$`));
+    if (alone && i + 1 < texts.length) {
+      out.push(`\n${next}. ${alone[1]}${texts[++i]}\n`);
+      next++;
+    } else if (inline) {
+      out.push(`\n${next}. ${inline[1]}\n`);
       next++;
     } else out.push(texts[i]);
   }
@@ -87,40 +92,72 @@ function sentences(lines: readonly CaptionLine[], part: ListeningPart): string {
     .join('\n');
 }
 
+const KANJI_DIGITS = '一二三四五六七八九';
+
+/**
+ * Lines as the draft reads them: full-width digits made plain (１番 is 1番),
+ * a bell on its own line ("…です。[ベル]1番" is three lines), and 一番 to
+ * 九番 at a line's start written as digits.
+ */
+function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
+  return captions.flatMap(({ at, text }) =>
+    text
+      .normalize('NFKC')
+      .split(/(\[ベル\])/)
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((t) => ({ at, text: t.replace(new RegExp(`^([${KANJI_DIGITS}])番`), (_, k: string) => `${KANJI_DIGITS.indexOf(k) + 1}番`) })),
+  );
+}
+
 /**
  * The questions of a test: each from its number to the last line said before
  * the next bell, part or question. Practice examples (例, 0) are left out.
  * A number counts as a question only right after a bell and next in its
- * part, so answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
+ * part (or the one after, so one missed number doesn't lose the rest), so
+ * answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
+ * `missing` lists the questions skipped that way ("2-3"), to find by ear.
  */
-export function draftQuestions(captions: readonly CaptionLine[]): ListeningQuestionInput[] {
+export function draftQuestions(raw: readonly CaptionLine[]): { questions: ListeningQuestionInput[]; missing: string[] } {
+  const captions = tidy(raw);
   const questions: ListeningQuestionInput[] = [];
+  const missing: string[] = [];
   let part = 0;
+  let last = 0;
   let afterBell = false;
   let open: { part: ListeningPart; number: number; start: number; lines: CaptionLine[] } | null = null;
 
   const close = () => {
     if (!open) return;
     const said = open.lines.filter((l) => l.text.replace(BELL, '').trim());
-    const last = said[said.length - 1];
-    if (last) {
+    const end = said[said.length - 1];
+    if (end) {
       const options = open.part <= 2 ? 4 : 3;
-      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round((last.at + sayingTime(last.text)) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
-    }
+      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round((end.at + sayingTime(end.text)) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
+    } else missing.push(`${open.part}-${open.number}`);
     open = null;
+  };
+  const newPart = (n: number) => {
+    close();
+    part = n;
+    last = 0;
+    afterBell = false;
   };
 
   for (let i = 0; i < captions.length; i++) {
     const line = captions[i];
-    const header = line.text.match(/問題\s*([1-4１-４])/);
-    if (header) {
-      const n = Number(header[1].normalize('NFKC'));
-      if (n > part) {
-        close();
-        part = n;
-        afterBell = false;
-        continue;
-      }
+    const header = line.text.match(/問題\s*([1-4])/);
+    if (header && Number(header[1]) > part) {
+      newPart(Number(header[1]));
+      continue;
+    }
+    // A header cut in two: "…ですか?問題", then "2では…".
+    const cut = line.text.endsWith('問題') && captions[i + 1]?.text.match(/^([1-4])/);
+    if (cut && Number(cut[1]) > part) {
+      open?.lines.push({ at: line.at, text: line.text.replace(/問題$/, '') });
+      newPart(Number(cut[1]));
+      i++;
+      continue;
     }
     if (BELL.test(line.text)) {
       close();
@@ -135,10 +172,12 @@ export function draftQuestions(captions: readonly CaptionLine[]): ListeningQuest
       rest = captions[i + 1].text.replace(/^番[。、]?\s*/, '');
       i++;
     }
-    const expected = questions.filter((q) => q.part === part).length + 1;
-    if (m && afterBell && part >= 1 && Number(m[1]) === expected) {
+    const n = m ? Number(m[1]) : 0;
+    if (m && afterBell && part >= 1 && (n === last + 1 || n === last + 2)) {
       close();
-      open = { part: part as ListeningPart, number: expected, start: line.at, lines: rest ? [{ at: line.at, text: rest }] : [] };
+      if (n === last + 2) missing.push(`${part}-${last + 1}`);
+      last = n;
+      open = { part: part as ListeningPart, number: n, start: line.at, lines: rest ? [{ at: line.at, text: rest }] : [] };
       afterBell = false;
       continue;
     }
@@ -146,5 +185,5 @@ export function draftQuestions(captions: readonly CaptionLine[]): ListeningQuest
     open?.lines.push(line);
   }
   close();
-  return questions;
+  return { questions, missing };
 }

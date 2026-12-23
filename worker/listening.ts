@@ -24,10 +24,11 @@ interface QuestionRow {
   start_s: number;
   end_s: number;
   options: number;
+  picked: number | null;
 }
 
-const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options
-  FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id`;
+const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options, a.picked
+  FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id LEFT JOIN listening_answers a ON a.question_id = q.id`;
 
 const toQuestion = (r: QuestionRow): ListeningQuestion => ({
   id: r.id,
@@ -40,6 +41,7 @@ const toQuestion = (r: QuestionRow): ListeningQuestion => ({
   start: r.start_s,
   end: r.end_s,
   options: r.options,
+  picked: r.picked,
 });
 
 /** Every test, in the order added, with how many of its questions you've answered and got right. */
@@ -65,7 +67,7 @@ export async function listTests(db: D1Database): Promise<ListeningTestSummary[]>
  */
 export async function saveTests(db: D1Database, input: unknown, now: Date): Promise<{ added: number; updated: number }> {
   const list = (input as { tests?: unknown } | null)?.tests;
-  if (!Array.isArray(list) || list.length === 0) throw new AppError(400, 'send tests: a list of one or more tests');
+  if (!Array.isArray(list) || list.length === 0) throw new AppError(400, 'the file has no tests');
   const tests: ListeningTestInput[] = list.map((raw, i) => {
     const { test, problems } = checkListeningTest(raw, list.length > 1 ? `test ${i + 1}` : 'test');
     if (!test) throw new AppError(400, problems[0]);
@@ -100,7 +102,8 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
           .prepare(
             `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (test_id, part, number) DO UPDATE SET start_s = excluded.start_s, end_s = excluded.end_s, options = excluded.options,
-               answer = COALESCE(excluded.answer, listening_questions.answer), transcript = excluded.transcript`,
+               answer = CASE WHEN excluded.answer IS NOT NULL THEN excluded.answer WHEN listening_questions.answer <= excluded.options THEN listening_questions.answer END,
+               transcript = excluded.transcript`,
           )
           .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript),
       );
@@ -121,13 +124,15 @@ export async function deleteTest(db: D1Database, id: number): Promise<void> {
 }
 
 /**
- * Today's questions: the next ones not yet answered, in the order the tests
- * were added and in each test's order, as many as are left of `perDay` (or
- * `more` extra after that). With the answers of the last 120 days, for the streak.
+ * Today's questions: first any you answered before whose right answer isn't
+ * known yet (you tell it from the video), then the next ones not yet
+ * answered, in the order the tests were added and in each test's order, as
+ * many as are left of `perDay`, and `more` beyond that. With the answers of
+ * the last 120 days, for the streak.
  */
 export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0): Promise<ListeningToday> {
   const since = new Date(now.getTime() - 120 * 86_400_000);
-  const [counts, recent] = await db.batch<Record<string, unknown>>([
+  const [counts, recent, untold] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM listening_answers WHERE answered_at >= ?) AS today,
@@ -136,17 +141,13 @@ export async function today(db: D1Database, dayStart: Date, now: Date, perDay: n
       )
       .bind(iso(dayStart)),
     db.prepare('SELECT answered_at FROM listening_answers WHERE answered_at >= ? ORDER BY answered_at').bind(iso(since)),
+    db.prepare(`${QUESTION_SQL} WHERE a.picked IS NOT NULL AND q.answer IS NULL ORDER BY a.answered_at`),
   ]);
   const { today: answeredToday, left, total } = counts.results[0] as { today: number; left: number; total: number };
   const wanted = Math.max(0, perDay - answeredToday) + more;
-  const rows = wanted
-    ? await db
-        .prepare(`${QUESTION_SQL} WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id) ORDER BY t.id, q.part, q.number LIMIT ?`)
-        .bind(wanted)
-        .all<QuestionRow>()
-    : { results: [] };
+  const rows = wanted ? await db.prepare(`${QUESTION_SQL} WHERE a.picked IS NULL ORDER BY t.id, q.part, q.number LIMIT ?`).bind(wanted).all<QuestionRow>() : { results: [] };
   return {
-    questions: rows.results.map(toQuestion),
+    questions: [...(untold.results as unknown as QuestionRow[]), ...rows.results].map(toQuestion),
     answeredToday,
     left,
     total,
@@ -161,7 +162,7 @@ interface AnswerRow {
   picked: number | null;
 }
 
-const result = (r: AnswerRow, picked: number): ListeningResult => ({ answer: r.answer, correct: r.answer === null ? null : r.answer === picked, transcript: r.transcript });
+const result = (r: AnswerRow, picked: number): ListeningResult => ({ picked, answer: r.answer, correct: r.answer === null ? null : r.answer === picked, transcript: r.transcript });
 
 /**
  * Keeps your first answer to a question and tells you the right one with
@@ -173,21 +174,26 @@ export async function answer(db: D1Database, questionId: number, picked: unknown
     .bind(questionId)
     .first<AnswerRow>();
   if (!row) throw new AppError(404, 'question not found');
-  if (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > row.options) throw new AppError(400, `picked must be 1-${row.options}`);
+  if (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > row.options) throw new AppError(400, `picked must be 1–${row.options}`);
   if (row.picked !== null) return result(row, row.picked);
-  await db.prepare('INSERT INTO listening_answers (question_id, picked, answered_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(questionId, picked, iso(now)).run();
-  return result(row, picked as number);
+  // Two answers at once: the first stored is the one kept, and the one told back.
+  const kept = await db
+    .prepare('INSERT INTO listening_answers (question_id, picked, answered_at) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET picked = picked RETURNING picked')
+    .bind(questionId, picked, iso(now))
+    .first<{ picked: number }>();
+  return result(row, kept!.picked);
 }
 
-/** Sets the right answer of a question whose file didn't have it, as the video shows it. */
+/** Sets the right answer of a question whose file didn't have it, as the video shows it. Once: a known answer changes only with a new file. */
 export async function setAnswer(db: D1Database, questionId: number, value: unknown): Promise<ListeningResult> {
   const row = await db
     .prepare('SELECT q.answer, q.options, q.transcript, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
     .bind(questionId)
     .first<AnswerRow>();
   if (!row) throw new AppError(404, 'question not found');
-  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > row.options) throw new AppError(400, `answer must be 1-${row.options}`);
-  await db.prepare('UPDATE listening_questions SET answer = ? WHERE id = ?').bind(value, questionId).run();
-  const updated = { ...row, answer: value as number };
-  return row.picked === null ? { answer: updated.answer, correct: null, transcript: row.transcript } : result(updated, row.picked);
+  if (row.picked === null) throw new AppError(409, 'answer the question first');
+  if (row.answer !== null) throw new AppError(409, 'its answer is already known');
+  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > row.options) throw new AppError(400, `answer must be 1–${row.options}`);
+  await db.prepare('UPDATE listening_questions SET answer = ? WHERE id = ? AND answer IS NULL').bind(value, questionId).run();
+  return result({ ...row, answer: value as number }, row.picked);
 }

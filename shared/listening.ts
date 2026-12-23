@@ -8,6 +8,8 @@
 // video's captions and checked by hand: the repository is public, so no
 // transcripts are kept in it.
 
+import { studyDay } from './study.ts';
+
 /** The four parts (問題) of a JLPT N5 or N4 listening section. */
 export const LISTENING_PARTS: Record<ListeningPart, { ja: string; en: string; hint: string }> = {
   1: { ja: '課題理解', en: 'Task', hint: 'Listen to the question, then the talk. Pick what the person will do.' },
@@ -75,17 +77,21 @@ export interface ListeningQuestion {
   start: number;
   end: number;
   options: number;
+  /** Your answer, when you answered it before but its right answer isn't known yet: Shiori asks for it again. */
+  picked: number | null;
 }
 
 /** After you pick: the answer (null when the file doesn't know it) and what was said. */
 export interface ListeningResult {
+  /** Your answer as kept: the first one. */
+  picked: number;
   answer: number | null;
   /** null until the answer is known. */
   correct: boolean | null;
   transcript: string;
 }
 
-/** Today's listening: the questions still to do today, and when you answered lately (for the streak). */
+/** Today's listening: the questions still to do today (first any answered before whose right answer you haven't told yet), and when you answered lately (for the streak). */
 export interface ListeningToday {
   questions: ListeningQuestion[];
   answeredToday: number;
@@ -118,18 +124,18 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
   const level = t.level as ListeningLevel;
   if (!LISTENING_LEVELS.includes(level)) problems.push(`${at}: level must be one of ${LISTENING_LEVELS.join(', ')}`);
   const title = typeof t.title === 'string' ? t.title.trim().replace(/\s+/g, ' ') : '';
-  if (!title || title.length > MAX_LISTENING_TITLE) problems.push(`${at}: title must be 1-${MAX_LISTENING_TITLE} characters`);
+  if (!title || title.length > MAX_LISTENING_TITLE) problems.push(`${at}: title must be 1–${MAX_LISTENING_TITLE} characters`);
   const videoId = typeof t.videoId === 'string' ? videoIdOf(t.videoId) : null;
   if (!videoId) problems.push(`${at}: videoId must be a YouTube video id or address`);
   const list = Array.isArray(t.questions) ? t.questions : null;
-  if (!list || list.length === 0 || list.length > MAX_QUESTIONS) problems.push(`${at}: questions must list 1-${MAX_QUESTIONS} questions`);
+  if (!list || list.length === 0 || list.length > MAX_QUESTIONS) problems.push(`${at}: questions must list 1–${MAX_QUESTIONS} questions`);
   const questions: ListeningQuestionInput[] = [];
   const seen = new Set<string>();
   (list ?? []).forEach((raw, i) => {
     const where = `${at}, question ${i + 1}`;
     const q = (raw ?? {}) as Record<string, unknown>;
     const part = q.part as ListeningPart;
-    if (![1, 2, 3, 4].includes(part)) problems.push(`${where}: part must be 1-4`);
+    if (![1, 2, 3, 4].includes(part)) problems.push(`${where}: part must be 1–4`);
     if (!Number.isInteger(q.number) || (q.number as number) < 1) problems.push(`${where}: number must be 1 or more`);
     const key = `${part}:${q.number}`;
     if (seen.has(key)) problems.push(`${where}: part ${part} has question ${q.number} twice`);
@@ -137,9 +143,10 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
     if (!isNumber(q.start) || q.start < 0) problems.push(`${where}: start must be seconds into the video`);
     if (!isNumber(q.end) || !isNumber(q.start) || q.end <= q.start) problems.push(`${where}: end must come after start`);
     const options = q.options as number;
-    if (!Number.isInteger(options) || options < 2 || options > 4) problems.push(`${where}: options must be 2-4`);
+    if (!Number.isInteger(options) || options < 2 || options > 4) problems.push(`${where}: options must be 2–4`);
     const answer = q.answer ?? null;
     if (answer !== null && (!Number.isInteger(answer) || (answer as number) < 1 || (answer as number) > options)) problems.push(`${where}: answer must be one of the options, or null`);
+    if (q.transcript !== undefined && typeof q.transcript !== 'string') problems.push(`${where}: transcript must be text`);
     const transcript = typeof q.transcript === 'string' ? q.transcript.trim() : '';
     if (transcript.length > MAX_TRANSCRIPT) problems.push(`${where}: transcript can be at most ${MAX_TRANSCRIPT} characters`);
     questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript });
@@ -158,6 +165,7 @@ export function parseListeningFile(text: string): { tests: ListeningTestInput[];
     return { tests: [], problems: ['the file is not JSON'] };
   }
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && Array.isArray((raw as { tests?: unknown }).tests) ? (raw as { tests: unknown[] }).tests : [raw];
+  if (list.length === 0) return { tests: [], problems: ['the file has no tests'] };
   const tests: ListeningTestInput[] = [];
   const problems: string[] = [];
   list.forEach((t, i) => {
@@ -168,17 +176,18 @@ export function parseListeningFile(text: string): { tests: ListeningTestInput[];
   return { tests: problems.length ? [] : tests, problems };
 }
 
-/** The study day (from 4 am, as review's) a moment falls in, as "2026-12-23" in local time. */
+/** The study day (from 4 am, as review's: `studyDay`) a moment falls in, as "2026-12-23" in local time. */
 export function studyDayKey(at: Date): string {
-  const d = new Date(at);
-  if (d.getHours() < 4) d.setDate(d.getDate() - 1);
+  const d = studyDay(at).start;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 /**
  * Days in a row with the day's questions done (`perDay` or more answered),
  * up to today. Today counts once it's done; until then the streak is the
- * days before it, so it isn't lost in the morning.
+ * days before it, so it isn't lost in the morning. Only the answers loaded
+ * count (the last 120 days, `today` in worker/listening.ts), and deleting a
+ * test takes its answers out of the days they were given.
  */
 export function listeningStreak(answeredAt: readonly string[], now: Date, perDay = LISTENING_PER_DAY): number {
   const perDayCount = new Map<string, number>();
@@ -186,12 +195,13 @@ export function listeningStreak(answeredAt: readonly string[], now: Date, perDay
     const key = studyDayKey(new Date(at));
     perDayCount.set(key, (perDayCount.get(key) ?? 0) + 1);
   }
-  const day = new Date(now);
-  if (day.getHours() < 4) day.setDate(day.getDate() - 1);
+  const done = (day: Date) => (perDayCount.get(studyDayKey(day)) ?? 0) >= perDay;
+  // Noon of each study day, going back a day at a time.
+  const day = studyDay(now).start;
   day.setHours(12, 0, 0, 0);
-  if ((perDayCount.get(studyDayKey(day)) ?? 0) < perDay) day.setDate(day.getDate() - 1);
+  if (!done(day)) day.setDate(day.getDate() - 1);
   let streak = 0;
-  while ((perDayCount.get(studyDayKey(day)) ?? 0) >= perDay) {
+  while (done(day)) {
     streak++;
     day.setDate(day.getDate() - 1);
   }

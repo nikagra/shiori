@@ -471,11 +471,11 @@ app.delete('/listening/tests/:id', async (c) => {
   await listening.deleteTest(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
 });
-// ?more=3: that many more after the day's questions are done.
+// ?more=3: that many more beyond the day's questions.
 app.get('/listening/today', async (c) => {
   const more = c.req.query('more');
   const extra = more ? intParam(more, 'more') : 0;
-  if (extra < 0 || extra > 20) throw new db.AppError(400, 'more must be 0-20');
+  if (extra < 0 || extra > 20) throw new db.AppError(400, 'more must be 0–20');
   return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra));
 });
 app.post('/listening/questions/:id/answer', async (c) => {

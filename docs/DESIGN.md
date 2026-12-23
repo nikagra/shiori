@@ -645,23 +645,27 @@ practised as the exam asks it: once, then a look at what was said.
   from its number, said right after a bell, to a moment after the last line
   said before the next bell, part or question, so it stops before the video
   shows the answer. A number counts only when it's the next one of its part,
-  so spoken answers (1, 2, 3) aren't taken for one; in parts 3-4 each answer
-  gets its line, and a number glued to it by the recognizer ("18時" for
-  "1. 8時") is split off. The answers are left out (only the video shows
+  so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
+  too, so one missed number doesn't lose the rest of the part; the script
+  names the missing ones). In parts 3-4 each answer gets its line, and a
+  number the recognizer glued to it, when that number is a caption line of
+  its own ("18", "時に来ます" is "1. 8時に来ます"), is split off. The answers are left out (only the video shows
   them); times and text want a check by ear.
 - **A day** is three questions (`LISTENING_PER_DAY`): the next not yet
   answered, in the order tests were added and each test's order; then "3
-  more" if you like. Today shows them behind one button once a test is
+  more" if you like (three beyond the day's each time). One you answered
+  but left before telling its right answer comes first next time, to tell it. Today shows them behind one button once a test is
   added, and the days in a row with the day's three done
   (`listeningStreak`; a study day starts at 4 am, as review's; today counts
   once it's done, so the streak isn't lost in the morning).
 - **A question** (`#/listening/go`): the video, without its controls, plays
-  from start to end once (`useYouTubeSegment` stops it there); the answers
-  appear only then. Your first answer is the one kept
+  from start to end once (`useYouTubeSegment` stops it there, or where the
+  video ends or a tap pauses it); the answers appear only then. Your first answer is the one kept
   (`listening_answers`), as in the exam. Then the right one, or, when the
   file doesn't know it, "Which answer does the video show?" (the pause after
   the question, played on "Show it in the video"), which saves it for the
-  question; what was said; Listen again and Slower (0.75×). A phone can
+  question, once (a known answer changes only with a new file; one that no
+  longer fits a new file's number of answers is dropped and asked again); what was said; Listen again and Slower (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing
   starts.
 

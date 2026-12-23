@@ -33,8 +33,10 @@ declare global {
   }
 }
 
-/** YouTube's PLAYING state. */
+/** YouTube's player states. */
+const ENDED = 0;
 const PLAYING = 1;
+const PAUSED = 2;
 
 let loading: Promise<YTNamespace> | null = null;
 
@@ -70,11 +72,23 @@ export function useYouTubeSegment(videoId: string, onEnd: () => void) {
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const until = useRef<number | null>(null);
+  /** The stretch asked for is playing: it has reached PLAYING since `play`, so its time is the new one (not the last stretch's end). */
+  const running = useRef(false);
   const ended = useRef(onEnd);
   ended.current = onEnd;
   const [status, setStatus] = useState<SegmentStatus>('loading');
   const [started, setStarted] = useState(false);
   const [stalled, setStalled] = useState(false);
+
+  /** The stretch is over: pause there and say so. */
+  const finish = useCallback(() => {
+    if (until.current === null) return;
+    until.current = null;
+    running.current = false;
+    player.current?.pauseVideo();
+    setStatus('ready');
+    ended.current();
+  }, []);
 
   useEffect(() => {
     let gone = false;
@@ -90,7 +104,12 @@ export function useYouTubeSegment(videoId: string, onEnd: () => void) {
           events: {
             onReady: () => !gone && setStatus('ready'),
             onStateChange: (e) => {
-              if (e.data === PLAYING) setStarted(true);
+              if (e.data === PLAYING && until.current !== null) {
+                running.current = true;
+                setStarted(true);
+              }
+              // The video's own end, or a tap on it that paused it: the stretch is over too.
+              if ((e.data === ENDED || e.data === PAUSED) && running.current) finish();
             },
             onError: () => !gone && setStatus('error'),
           },
@@ -110,16 +129,10 @@ export function useYouTubeSegment(videoId: string, onEnd: () => void) {
     if (status !== 'playing') return;
     const timer = window.setInterval(() => {
       const p = player.current;
-      if (!p || until.current === null) return;
-      if (p.getCurrentTime() >= until.current) {
-        p.pauseVideo();
-        until.current = null;
-        setStatus('ready');
-        ended.current();
-      }
+      if (p && running.current && until.current !== null && p.getCurrentTime() >= until.current) finish();
     }, 150);
     return () => window.clearInterval(timer);
-  }, [status]);
+  }, [status, finish]);
 
   // A play that doesn't start within a few seconds: say to tap the video.
   useEffect(() => {
@@ -132,6 +145,7 @@ export function useYouTubeSegment(videoId: string, onEnd: () => void) {
     const p = player.current;
     if (!p) return;
     until.current = end;
+    running.current = false;
     setStarted(false);
     p.setPlaybackRate(rate);
     p.seekTo(start, true);
@@ -139,13 +153,7 @@ export function useYouTubeSegment(videoId: string, onEnd: () => void) {
     setStatus('playing');
   }, []);
 
-  const stop = useCallback(() => {
-    player.current?.pauseVideo();
-    until.current = null;
-    setStatus((s) => (s === 'playing' ? 'ready' : s));
-  }, []);
-
-  return { host, status, stalled, play, stop };
+  return { host, status, stalled, play };
 }
 
 /** Where the video goes: 16:9, the width of the screen. */

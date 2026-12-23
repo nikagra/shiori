@@ -256,15 +256,8 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
   }
 }
 
-/** The study day starts at 04:00 local time, like Anki, so late-night sessions count for "today". */
-export function studyDay(now = new Date()) {
-  const start = new Date(now);
-  start.setHours(4, 0, 0, 0);
-  if (now < start) start.setDate(start.getDate() - 1);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { start, end };
-}
+export { studyDay } from '../shared/study';
+import { studyDay } from '../shared/study';
 
 const dayQuery = () => {
   const { start, end } = studyDay();
@@ -401,7 +394,7 @@ export const api = {
   /** Adds the tests, or updates one with the same video (your answers stay). */
   saveListeningTests: (tests: ListeningTestInput[]) => call<{ added: number; updated: number }>('POST', '/listening/tests', { tests }),
   deleteListeningTest: (id: number) => call<{ ok: true }>('DELETE', `/listening/tests/${id}`),
-  /** Today's questions still to do; `more` asks for that many more once they're done. */
+  /** Today's questions still to do; `more` asks for that many beyond the day's. */
   listeningToday: (more = 0) => call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}`),
   /** Your answer (the first one counts): the right one and what was said. */
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),

@@ -99,8 +99,5 @@ export const pairTestHref = (setId: number) => hashFor(`pair-sets/${setId}/test`
 /** The editor for a new pair in this set. */
 export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);
 
-/** The Listening tab: today's questions, the tests and adding them. */
-export const listeningHref = () => hashFor('listening');
-
-/** Today's listening questions; `more` asks for that many more once the day's are done. */
+/** Today's listening questions; `more` asks for that many beyond the day's. */
 export const listeningGoHref = (more?: number) => hashFor('listening/go', { more });

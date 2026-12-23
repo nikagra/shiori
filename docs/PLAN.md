@@ -212,7 +212,6 @@ added later starts fresh.
 
 ### Later
 
-- **Listening** from YouTube clips, if feasible; otherwise keep it separate.
 - **Grammar map**: one structure that ties grammar points together. It needs
   its own design pass before any code.
 

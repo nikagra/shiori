@@ -214,7 +214,7 @@ export function App() {
       );
       break;
     case 'listening':
-      screen = id === 'go' ? <ListeningSession key={visit} more={Math.min(idParam(params.get('more')) ?? 0, 20)} /> : <Listening key={visit} />;
+      screen = id === 'go' ? <ListeningSession key={visit} more={idParam(params.get('more')) ?? 0} /> : <Listening key={visit} />;
       break;
     case 'lists':
       screen = id ? (

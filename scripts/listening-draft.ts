@@ -21,7 +21,7 @@ if (!file || rest.length || !level || !video || !title) {
   console.error('usage: npm run listening:draft -- <captions.vtt> --level N5 --video <id or address> --title "<title>" > test.json');
   process.exit(2);
 }
-const questions = draftQuestions(readCaptions(readFileSync(file, 'utf8')));
+const { questions, missing } = draftQuestions(readCaptions(readFileSync(file, 'utf8')));
 const draft: ListeningTestInput = { level: level as ListeningTestInput['level'], title, videoId: video, questions };
 const { test, problems } = checkListeningTest(draft);
 if (!test) {
@@ -30,4 +30,5 @@ if (!test) {
 }
 const parts = [1, 2, 3, 4].map((p) => questions.filter((q) => q.part === p).length);
 console.error(`${questions.length} questions (parts 1-4: ${parts.join(', ')}). Answers are left out: Shiori asks for each the first time.`);
+if (missing.length) console.error(`Not found, add by hand: ${missing.join(', ')} (part-number).`);
 process.stdout.write(`${JSON.stringify(test, null, 2)}\n`);

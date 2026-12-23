@@ -143,10 +143,31 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await tab(page, 'Listening').click();
   await expect(page.getByTestId('listening-test')).toContainText('3 of 4 questions answered, 2 right');
 
-  // "3 more" gives the one left.
+  // "3 more" gives the one left, and once it's answered there are no more.
   await page.getByTestId('listening-more').click();
   await expect(page.getByTestId('listening-position')).toHaveText('1 of 1');
   await expect(page.getByTestId('listening-question')).toContainText('Quick reply');
+  await listen(page);
+  await page.getByTestId('listening-pick-2').click();
+  await page.getByTestId('listening-next').click();
+  await expect(page.getByTestId('listening-done')).toHaveText('Done: 1 of 1 question right.');
+  await expect(page.getByTestId('listening-more')).toHaveCount(0);
+});
+
+test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {
+  const one = { ...TEST_FILE, questions: [TEST_FILE.questions[2], TEST_FILE.questions[3]] };
+  expect((await request.post('/api/listening/tests', { data: { tests: [one] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-3').click();
+  await expect(page.getByTestId('listening-ask-answer')).toBeVisible();
+  await tab(page, 'Today').click();
+  await page.getByTestId('listening-start').click();
+  // Straight to telling it: your pick was kept.
+  await expect(page.getByTestId('listening-ask-answer')).toHaveText('You picked 3. Which answer does the video show?');
+  await expect(page.getByTestId('listening-transcript')).toContainText('今10時だよ');
+  await page.getByTestId('listening-tell-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 3. The answer is 1.');
 });
 
 test('Listening: a test added again is updated, keeping your answers; deleting it takes them too', async ({ page, request }) => {

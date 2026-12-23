@@ -40,7 +40,7 @@ describe('listening files', () => {
     expect(test).toBeNull();
     expect(problems).toEqual([
       'test: level must be one of N5, N4, N3, N2, N1',
-      'test, question 1: part must be 1-4',
+      'test, question 1: part must be 1–4',
       'test, question 1: end must come after start',
       'test, question 1: answer must be one of the options, or null',
     ]);
@@ -51,6 +51,8 @@ describe('listening files', () => {
     expect(parseListeningFile(JSON.stringify([sample(), sample({ videoId: 'ylaULLo6r0w' })])).tests).toHaveLength(2);
     expect(parseListeningFile(JSON.stringify({ tests: [sample()] })).tests).toHaveLength(1);
     expect(parseListeningFile('not json').problems).toEqual(['the file is not JSON']);
+    expect(parseListeningFile('{"tests": []}').problems).toEqual(['the file has no tests']);
+    expect(parseListeningFile(JSON.stringify({ ...sample(), questions: [{ ...sample().questions[0], transcript: 3 }] })).problems).toEqual(['test, question 1: transcript must be text']);
   });
 
   it('writes video times as m:ss', () => {
@@ -108,9 +110,9 @@ describe('listening in the database', () => {
     expect(day.left).toBe(3);
 
     const first = day.questions[0].id;
-    expect(await listening.answer(db, first, 1, now)).toEqual({ answer: 3, correct: false, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。' });
+    expect(await listening.answer(db, first, 1, now)).toEqual({ picked: 1, answer: 3, correct: false, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。' });
     // A second try changes nothing.
-    expect((await listening.answer(db, first, 3, now)).correct).toBe(false);
+    expect(await listening.answer(db, first, 3, now)).toMatchObject({ picked: 1, correct: false });
 
     const later = await listening.today(db, dayStart, now, 2);
     expect(later.answeredToday).toBe(1);
@@ -123,9 +125,14 @@ describe('listening in the database', () => {
   it('learns an answer the file didn’t have from you, once, and scores your pick by it', async () => {
     await listening.saveTests(db, { tests: [sample()] }, now);
     const q = (await listening.today(db, dayStart, now, 3)).questions[1];
-    expect(await listening.answer(db, q.id, 2, now)).toMatchObject({ answer: null, correct: null });
+    await expect(listening.setAnswer(db, q.id, 2)).rejects.toThrow('answer the question first');
+    expect(await listening.answer(db, q.id, 2, now)).toMatchObject({ picked: 2, answer: null, correct: null });
+    // Left without telling it: it comes first next time, with your pick, beyond the day's.
+    const next = await listening.today(db, dayStart, now, 2);
+    expect(next.questions.map((x) => [x.id, x.picked])).toEqual([[q.id, 2], [expect.any(Number), null]]);
     expect(await listening.setAnswer(db, q.id, 2)).toMatchObject({ answer: 2, correct: true });
-    await expect(listening.setAnswer(db, q.id, 5)).rejects.toThrow('answer must be 1-4');
+    // Once: a known answer changes only with a new file.
+    await expect(listening.setAnswer(db, q.id, 3)).rejects.toThrow('its answer is already known');
     expect((await listening.listTests(db))[0]).toMatchObject({ answered: 1, right: 1 });
   });
 
@@ -133,15 +140,21 @@ describe('listening in the database', () => {
     await listening.saveTests(db, { tests: [sample()] }, now);
     const [a, b] = (await listening.today(db, dayStart, now, 3)).questions;
     await listening.answer(db, a.id, 3, now);
-    await listening.setAnswer(db, b.id, 1);
     const fixed = sample({ title: 'N5 practice 1 (checked)' });
     fixed.questions = fixed.questions.filter((q) => q.part === 1).map((q) => ({ ...q, end: q.end + 2, transcript: `${q.transcript}（直した）` }));
     expect(await listening.saveTests(db, { tests: [fixed] }, now)).toEqual({ added: 0, updated: 1 });
     const [t] = await listening.listTests(db);
     expect(t).toMatchObject({ title: 'N5 practice 1 (checked)', questions: 2, answered: 1, right: 1 });
     const left = await listening.today(db, dayStart, now, 3);
-    expect(left.questions).toEqual([expect.objectContaining({ id: b.id, end: 212 })]);
-    expect((await listening.answer(db, b.id, 1, now)).correct).toBe(true);
+    expect(left.questions).toEqual([expect.objectContaining({ id: b.id, end: 212, picked: null })]);
+    // You tell b's answer; a file with fewer answers drops it where it no longer fits.
+    await listening.answer(db, b.id, 4, now);
+    await listening.setAnswer(db, b.id, 4);
+    const three = { ...fixed, questions: fixed.questions.map((q) => ({ ...q, options: 3, answer: null })) };
+    await listening.saveTests(db, { tests: [three] }, now);
+    // a keeps 3 (still one of three); b's 4 is gone, so it's asked again.
+    expect((await listening.listTests(db))[0]).toMatchObject({ answered: 2, right: 1 });
+    expect((await listening.today(db, dayStart, now, 0)).questions).toEqual([expect.objectContaining({ id: b.id, picked: 4 })]);
   });
 
   it('deletes a test with its answers', async () => {
@@ -187,7 +200,8 @@ describe('a draft from captions', () => {
   ].join('\n');
 
   it('cuts the questions at their numbers and bells, leaving out the practice', () => {
-    const qs = draftQuestions(readCaptions(captions));
+    const { questions: qs, missing } = draftQuestions(readCaptions(captions));
+    expect(missing).toEqual([]);
     expect(qs.map((q) => [q.part, q.number, q.start, q.options])).toEqual([
       [1, 1, 107, 4],
       [1, 2, 161, 4],
@@ -198,6 +212,32 @@ describe('a draft from captions', () => {
     expect(qs[0].transcript).toBe('店で女の人と店の人が話しています。\n女の人は何を買いますか?\n女の人は何を買いますか?');
     // Each answer on its line, a glued number split off, the next part's header dropped.
     expect(qs[2].transcript).toBe('お国はどちらですか?\n1. 8時です。\n2. アメリカです。\n3. 部屋です。');
+  });
+
+  it('finds the rest of a part after a missed number, a bell glued to a line, and a header cut in two', () => {
+    const lines = [
+      '0:10 問題3',
+      '0:20 では始めます。[ベル]１番',
+      '0:21 何と言いますか?',
+      '0:30 1',
+      '0:31 はい。',
+      '0:40 [ベル]',
+      '0:41 えっと',
+      '0:42 2番',
+      '0:50 [ベル]',
+      '0:51 3番',
+      '0:52 友達に何と言いますか?',
+      '0:55 1、おはよう。',
+      '0:58 どうぞ。問題',
+      '1:05 4では絵がありません。',
+      '1:10 [ベル]',
+      '1:12 一番 お国はどちらですか?',
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(lines));
+    expect(questions.map((q) => `${q.part}-${q.number}`)).toEqual(['3-1', '3-3', '4-1']);
+    expect(missing).toEqual(['3-2']);
+    expect(questions[1].transcript).toBe('友達に何と言いますか?\n1. おはよう。\nどうぞ。');
+    expect(questions[2].transcript).toBe('お国はどちらですか?');
   });
 
   it('reads WebVTT captions, dropping the repeated lines', () => {
