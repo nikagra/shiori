@@ -23,15 +23,21 @@ export function PairTest({ setId }: { setId: number }) {
   /** The sheet and its number: a new sheet is drawn on load and on Another test only, and mounts fresh (its boxes set up for kana anew). */
   const [sheet, setSheet] = useState<{ rows: TestRow[]; n: number } | null>(null);
   useEffect(() => {
+    let stale = false;
+    // A second, late answer (the dev server asks twice) must not replace a sheet you're filling in.
     Promise.all([api.pairSet(setId), api.pairPracticeMissed()]).then(
       ([s, m]) => {
+        if (stale) return;
         const misses = new Set(m.missed);
         setSet(s);
         setMissed(misses);
         setSheet({ rows: drawTest(s.pairs, misses, Math.random), n: 0 });
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => !stale && setError(e.message),
     );
+    return () => {
+      stale = true;
+    };
   }, [setId]);
   const rows = sheet?.rows;
 

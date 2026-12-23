@@ -147,8 +147,17 @@ export function PairEditor({ id, setId }: { id: number | null; setId: number | n
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
+    let stale = false;
     api.pairSets().then(setSets, (e: Error) => setError(e.message));
-    if (id !== null) api.pair(id).then(({ id: _, ...p }) => setPair(p), (e: Error) => setError(e.message));
+    // A second, late answer (the dev server asks twice) must not undo what you've typed since the first.
+    if (id !== null)
+      api.pair(id).then(
+        ({ id: _, ...p }) => !stale && setPair(p),
+        (e: Error) => !stale && setError(e.message),
+      );
+    return () => {
+      stale = true;
+    };
   }, [id]);
 
   /** Back to the set you came from, or the pair's first set. */

@@ -52,6 +52,25 @@ export async function graduatePage(request: APIRequestContext, size: number) {
 }
 
 /** Fails if the page scrolls sideways: everything must fit a phone screen. */
+/**
+ * Holds back the second request for `url`, as a slow network would the dev
+ * server's repeated load (React's StrictMode runs effects twice). The promise
+ * it returns resolves once that answer has arrived.
+ */
+export async function slowSecond(page: Page, url: string): Promise<{ arrived: Promise<void> }> {
+  let seen = 0;
+  let arrived = () => {};
+  const done = new Promise<void>((resolve) => (arrived = resolve));
+  await page.route(url, async (route) => {
+    if (++seen !== 2) return route.continue();
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+    await page.waitForTimeout(200);
+    arrived();
+  });
+  return { arrived: done };
+}
+
 export async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
