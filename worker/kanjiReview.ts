@@ -17,7 +17,9 @@ import {
 } from '../shared/kanjiReview';
 import { lessonWordsWith, toTestWord, type TestWord } from '../shared/kanjiTest';
 import { graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
-import { AppError, iso, kanjiParam, kanjiTestWords, toWord, type WordRow } from './db';
+import { AppError, iso, toWord, type WordRow } from './db';
+import { kanjiParam } from './kanjiPages';
+import { kanjiTestWords } from './kanjiPractice';
 import { listCourses } from './kanjiCourses';
 import { kanjiEntries } from './dict';
 

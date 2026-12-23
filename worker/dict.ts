@@ -16,7 +16,7 @@ import {
   type Match,
   type WordToMatch,
 } from '../shared/dictionary';
-import { saveDictInfo, wordsToLookUp } from './db';
+import { saveDictInfo, wordsToLookUp } from './wordDict';
 import { okuriganaVariants } from '../shared/confusables';
 import type { Ruby } from '../shared/furigana';
 import { pairs } from '../shared/dictEntry';

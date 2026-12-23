@@ -19,7 +19,7 @@ import {
 import { headPair, kanjiQuery, readsAs } from '../shared/dictionary';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { createCourse, linkWords, listCourses } from '../worker/kanjiCourses';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { kanjiByReading, kanjiEntries, wordsStartingWith } from '../worker/dict';
 import { kanjiTestData } from '../worker/kanjiTest';
 import { createDictDb, createTestDb } from './d1';

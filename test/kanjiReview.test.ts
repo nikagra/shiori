@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { askedReadings, checkReadings, KANJI_NEW_PER_DAY, kunBoxes, kunParts, oneKindToday, pickToday, sidesOf, vectorsOf, wordFor, type KanjiCardRow, type KanjiVector } from '../shared/kanjiReview';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { graduate, Rating } from '../shared/scheduler';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import * as courses from '../worker/kanjiCourses';
 import { lookUpWords } from '../worker/dict';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';

@@ -146,7 +146,14 @@ function MissedPractice({ since }: { since: Since }) {
   const [missed, setMissed] = useState<MissedWord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    load().then(setMissed, (e: Error) => setError(e.message));
+    let stale = false;
+    load().then(
+      (m) => !stale && setMissed(m),
+      (e: Error) => !stale && setError(e.message),
+    );
+    return () => {
+      stale = true;
+    };
   }, []);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!missed) return <p className="muted">Loading…</p>;
@@ -181,7 +188,10 @@ function PracticeDrill({ ids, only, since = 'today' }: { ids: number[]; only?: n
 
   useEffect(() => {
     // Learned pages only, each once; a page deleted since the link was made is left out.
+    // A second, late answer (the dev server asks twice) must not reshuffle a drill you've started.
+    let stale = false;
     Promise.allSettled([...new Set(ids)].map((id) => api.page(id))).then((results) => {
+      if (stale) return;
       const p = results
         .flatMap((r) => (r.status === 'fulfilled' && r.value.stage === 'graduated' ? [r.value] : []))
         .sort((a, b) => a.number - b.number);
@@ -191,6 +201,9 @@ function PracticeDrill({ ids, only, since = 'today' }: { ids: number[]; only?: n
       setPages(p);
       start(p);
     });
+    return () => {
+      stale = true;
+    };
   }, [ids.join(','), only?.join(',')]);
 
   if (error)

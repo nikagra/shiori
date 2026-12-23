@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, studyDay, type PageWord } from './helpers';
+import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, studyDay, type PageWord, slowSecond } from './helpers';
 
 // Practice that doesn't count: testing yourself on a page before step 1,
 // practising learned pages, and memory hooks with a word's parts.
@@ -208,6 +208,8 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
   await expect(page.getByTestId('missed-today')).toContainText('You missed 1 word in review today.');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '101-practise-missed-offer');
+  // A late second answer to a page load must not reshuffle a drill already started (the dev server asks twice).
+  const late = await slowSecond(page, `**/api/pages/${learned.id}`);
   await page.getByRole('link', { name: 'Practise today’s misses' }).click();
   await expect(page.getByRole('heading', { name: 'Practise · Today’s misses' })).toBeVisible();
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '2');
@@ -222,6 +224,7 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
     } else {
       await expect(card.locator('.prompt-meaning')).toHaveText(missed.coreMeaning);
       await page.getByLabel('Answer in kana').fill(missed.kana);
+      await late.arrived;
       await page.getByRole('button', { name: 'Check' }).click();
       await page.getByRole('button', { name: 'Continue' }).click();
     }

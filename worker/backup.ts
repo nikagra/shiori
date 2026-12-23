@@ -1,8 +1,15 @@
-import { backupDate, backupFileName, dateOfBackupFile, KEEP_DAYS, type NightlyStatus } from '../shared/backup';
-import { exportAll } from './db';
+import { BACKUP_FORMAT, BACKUP_SCHEMA, BACKUP_TABLES, backupDate, backupFileName, dateOfBackupFile, KEEP_DAYS, type Backup, type BackupRow, type BackupTable, type NightlyStatus } from '../shared/backup';
+import { iso } from './db';
 
 // Nightly copies of the whole database, kept in a private R2 bucket. One file
 // per day: a second run on the same day replaces that day's file.
+
+/** Every row of every table, read in one batch so the copy is consistent. */
+export async function exportAll(db: D1Database, now: Date): Promise<Backup> {
+  const results = await db.batch<BackupRow>(BACKUP_TABLES.map((t) => db.prepare(`SELECT * FROM ${t} ORDER BY rowid`)));
+  const tables = Object.fromEntries(BACKUP_TABLES.map((t, i) => [t, results[i].results])) as Record<BackupTable, BackupRow[]>;
+  return { app: 'shiori', format: BACKUP_FORMAT, schema: BACKUP_SCHEMA, exportedAt: iso(now), tables };
+}
 
 export const NIGHTLY_PREFIX = 'nightly/';
 

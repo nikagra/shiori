@@ -7,7 +7,7 @@ import { BACKUP_SCHEMA, BACKUP_TABLES, backupToSql, LISTS_FROM_LABELS, LIST_MEMB
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { nightlyStatus, saveNightly } from '../worker/backup';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { createCourse, createLesson, linkWords, updateLesson } from '../worker/kanjiCourses';
 import { createTest, listTests } from '../worker/kanjiTests';
 import { createPair, createSet } from '../worker/pairs';

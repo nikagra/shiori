@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, resetDb, shot } from './helpers';
+import { expectNoHorizontalScroll, resetDb, shot, slowSecond } from './helpers';
 
 // A set's test practice in the school test's shape (pairs, phase 2b): five
 // pairs, jidoushi left and tadoushi right, a sentence with a blank each.
@@ -142,6 +142,8 @@ test('test sentences: readings in brackets show as furigana over kanji you do no
   await expect(page.locator('p', { hasText: '仕事を始める予定' })).toHaveCount(1);
 
   // In the editor, a preview shows how the sentence will look.
+  // A second, late answer to the same load must not undo what you type (the dev server asks twice).
+  const late = await slowSecond(page, `**/api/pairs/${id}`);
   await page.goto(`/#/pairs/${id}`);
   const preview = page.getByTestId('pair-sentence-preview');
   await expect(preview).toHaveCount(2);
@@ -149,6 +151,8 @@ test('test sentences: readings in brackets show as furigana over kanji you do no
   await page.getByRole('textbox', { name: 'Jidoushi sentence 1' }).fill('ドアが＿＿。');
   await expect(preview).toHaveCount(1);
   await page.getByRole('textbox', { name: 'Jidoushi sentence 1' }).fill('洗濯[せんたく]が＿＿。');
+  await expect(preview.first().locator('rt')).toHaveText('せんたく');
+  await late.arrived;
   await expect(preview.first().locator('rt')).toHaveText('せんたく');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '192-pair-sentence-preview');

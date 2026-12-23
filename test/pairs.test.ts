@@ -7,7 +7,7 @@ import { MY_PAIRS_SENTENCES } from '../shared/pairSentences';
 import { rubyText } from '../shared/furigana';
 import { answerKana, checkCell, testable } from '../shared/pairTest';
 import { BLANK, pairKana, pairMeaning, pairText, sameWord, sentencesOf, type PairInput } from '../shared/pairs';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import * as pairs from '../worker/pairs';
 import { createTestDb } from './d1';
 

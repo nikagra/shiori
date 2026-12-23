@@ -5,7 +5,7 @@ import { batches, kanjiToAttach, lessonFor, lessonName, lessonsUsing, lessonTitl
 import { KANJI_LESSONS, SAKURA_N4_SEED } from '../shared/kanjiLessons';
 import { backupToSql, parseBackup } from '../shared/backup';
 import { parseRenshuuExport } from '../shared/renshuu';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import * as courses from '../worker/kanjiCourses';
 import { createTestDb } from './d1';
 
