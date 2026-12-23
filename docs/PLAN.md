@@ -117,8 +117,8 @@ order (Mikita chose safety and tidying first):
      yet, on the test sheet, in review and on the notepad; the pair editor
      shows a preview. No migration.
    - Sentences for "My pairs" (23 Dec): one a side for all 53 pairs, so its
-     test practice works from the start. Mikita had them checked by a
-     separate agent, not a native speaker. Migration
+     test practice works from the start. Written by Claude and checked in
+     two separate Claude reviews, not by a native speaker. Migration
      `0018_my_pairs_sentences`: run `npm run db:migrate:local` after pulling.
    - Phase 3: a set's tests with a date, and pair leeches if needed.
      ている/てある is left out for now (Mikita, 19 Dec).

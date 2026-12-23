@@ -27,6 +27,24 @@ const moriageru = (set: number): PairInput => ({
   sets: [set],
 });
 
+/** The forms the starting sentences ask for, from a verb's kana: as a godan verb, and as an ichidan one where it could be. */
+function forms(kana: string): string[] {
+  const all = (stem: string, nai: string, te: string) => [
+    kana, stem, te, te.replace(/て$/, 'た').replace(/で$/, 'だ'), `${te}くれた`, `${te}こない`, `${nai}ない`, `${nai}ないで`, `${stem}たい`, `${stem}ましょう`,
+  ];
+  const base = kana.slice(0, -1);
+  if (kana.endsWith('する')) {
+    const suru = kana.slice(0, -2) + 'し';
+    return all(suru, suru, `${suru}て`);
+  }
+  const godan: Record<string, [nai: string, stem: string, te: string]> = {
+    う: ['わ', 'い', 'って'], つ: ['た', 'ち', 'って'], る: ['ら', 'り', 'って'], む: ['ま', 'み', 'んで'], ぶ: ['ば', 'び', 'んで'], く: ['か', 'き', 'いて'], す: ['さ', 'し', 'して'],
+  };
+  const [nai, stem, te] = godan[kana.slice(-1)];
+  const list = all(base + stem, base + nai, base + te);
+  return /[いきしちにひみりぎじびえけせてねへめれげぜでべ]る$/.test(kana) ? [...list, ...all(base, base, `${base}て`)] : list;
+}
+
 describe('pairs', () => {
   let db: D1Database;
   beforeEach(() => {
@@ -150,7 +168,7 @@ describe('pairs', () => {
       for (const s of p.sentences) {
         expect(s.sentence.split(BLANK)).toHaveLength(2);
         const kana = answerKana(p[s.side], s.answer);
-        expect(kana).toMatch(/^[ぁ-ゖ]+$/);
+        expect(forms(p[s.side].kana)).toContain(kana);
         expect(checkCell(kana, p[s.side], s.answer)).toBe('right');
         // Every bracket is a reading, so none shows.
         expect(rubyText(s.sentence, new Set()).map((x) => x.text).join('')).not.toMatch(/[[\]]/);
@@ -159,7 +177,7 @@ describe('pairs', () => {
   });
 
   it('keep sentences of your own when the starting ones are added', async () => {
-    await db.exec("DELETE FROM pair_sentences; INSERT INTO pair_sentences (pair_id, side, sentence, answer, position) VALUES (1, 'first', '人が＿＿。', '並ぶ', 1); UPDATE pairs SET first_kana = 'べつ' WHERE id = 2;");
+    await db.exec("DELETE FROM pair_sentences; INSERT INTO pair_sentences (pair_id, side, sentence, answer, position) VALUES (1, 'first', '人が＿＿。', '並ぶ', 1); UPDATE pairs SET first_kanji = '産まれる' WHERE id = 2;");
     await db.exec(MY_PAIRS_SENTENCES);
     await db.exec(MY_PAIRS_SENTENCES);
     const mine = (await pairs.getSet(db, 1)).pairs;
