@@ -1,0 +1,193 @@
+import {
+  checkListeningTest,
+  type ListeningLevel,
+  type ListeningPart,
+  type ListeningQuestion,
+  type ListeningResult,
+  type ListeningTestInput,
+  type ListeningTestSummary,
+  type ListeningToday,
+} from '../shared/listening';
+import { AppError, iso } from './db';
+
+// JLPT-style listening (shared/listening.ts; migration 0019_listening). Tests
+// come from a file; each question's first answer is the one kept.
+
+interface QuestionRow {
+  id: number;
+  test_id: number;
+  title: string;
+  level: ListeningLevel;
+  video_id: string;
+  part: ListeningPart;
+  number: number;
+  start_s: number;
+  end_s: number;
+  options: number;
+}
+
+const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options
+  FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id`;
+
+const toQuestion = (r: QuestionRow): ListeningQuestion => ({
+  id: r.id,
+  testId: r.test_id,
+  testTitle: r.title,
+  level: r.level,
+  videoId: r.video_id,
+  part: r.part,
+  number: r.number,
+  start: r.start_s,
+  end: r.end_s,
+  options: r.options,
+});
+
+/** Every test, in the order added, with how many of its questions you've answered and got right. */
+export async function listTests(db: D1Database): Promise<ListeningTestSummary[]> {
+  const rows = await db
+    .prepare(
+      `SELECT t.id, t.level, t.title, t.video_id,
+         COUNT(q.id) AS questions, COUNT(a.question_id) AS answered,
+         SUM(CASE WHEN a.picked = q.answer THEN 1 ELSE 0 END) AS right
+       FROM listening_tests t
+       LEFT JOIN listening_questions q ON q.test_id = t.id
+       LEFT JOIN listening_answers a ON a.question_id = q.id
+       GROUP BY t.id ORDER BY t.id`,
+    )
+    .all<{ id: number; level: ListeningLevel; title: string; video_id: string; questions: number; answered: number; right: number | null }>();
+  return rows.results.map((r) => ({ id: r.id, level: r.level, title: r.title, videoId: r.video_id, questions: r.questions, answered: r.answered, right: r.right ?? 0 }));
+}
+
+/**
+ * Adds tests, or updates one with the same video: its title and level, and
+ * each question by part and number, keeping your answers. A question no
+ * longer in the file goes, with your answer to it. All in one batch.
+ */
+export async function saveTests(db: D1Database, input: unknown, now: Date): Promise<{ added: number; updated: number }> {
+  const list = (input as { tests?: unknown } | null)?.tests;
+  if (!Array.isArray(list) || list.length === 0) throw new AppError(400, 'send tests: a list of one or more tests');
+  const tests: ListeningTestInput[] = list.map((raw, i) => {
+    const { test, problems } = checkListeningTest(raw, list.length > 1 ? `test ${i + 1}` : 'test');
+    if (!test) throw new AppError(400, problems[0]);
+    return test;
+  });
+  const ids = tests.map((t) => t.videoId);
+  if (new Set(ids).size !== ids.length) throw new AppError(400, 'the same video is in the file twice');
+  const existing = await db
+    .prepare('SELECT video_id FROM listening_tests WHERE video_id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(ids))
+    .all<{ video_id: string }>();
+  const known = new Set(existing.results.map((r) => r.video_id));
+
+  const statements: D1PreparedStatement[] = [];
+  for (const t of tests) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO listening_tests (level, title, video_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (video_id) DO UPDATE SET level = excluded.level, title = excluded.title, updated_at = excluded.updated_at`,
+        )
+        .bind(t.level, t.title, t.videoId, iso(now), iso(now)),
+    );
+    const testId = '(SELECT id FROM listening_tests WHERE video_id = ?)';
+    const keep = JSON.stringify(t.questions.map((q) => `${q.part}:${q.number}`));
+    const gone = `SELECT id FROM listening_questions WHERE test_id = ${testId} AND (part || ':' || number) NOT IN (SELECT value FROM json_each(?))`;
+    statements.push(db.prepare(`DELETE FROM listening_answers WHERE question_id IN (${gone})`).bind(t.videoId, keep));
+    statements.push(db.prepare(`DELETE FROM listening_questions WHERE id IN (${gone})`).bind(t.videoId, keep));
+    for (const q of t.questions)
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT (test_id, part, number) DO UPDATE SET start_s = excluded.start_s, end_s = excluded.end_s, options = excluded.options,
+               answer = COALESCE(excluded.answer, listening_questions.answer), transcript = excluded.transcript`,
+          )
+          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript),
+      );
+  }
+  await db.batch(statements);
+  return { added: tests.length - known.size, updated: known.size };
+}
+
+/** Deletes a test, its questions and your answers. */
+export async function deleteTest(db: D1Database, id: number): Promise<void> {
+  const found = await db.prepare('SELECT 1 FROM listening_tests WHERE id = ?').bind(id).first();
+  if (!found) throw new AppError(404, 'test not found');
+  await db.batch([
+    db.prepare('DELETE FROM listening_answers WHERE question_id IN (SELECT id FROM listening_questions WHERE test_id = ?)').bind(id),
+    db.prepare('DELETE FROM listening_questions WHERE test_id = ?').bind(id),
+    db.prepare('DELETE FROM listening_tests WHERE id = ?').bind(id),
+  ]);
+}
+
+/**
+ * Today's questions: the next ones not yet answered, in the order the tests
+ * were added and in each test's order, as many as are left of `perDay` (or
+ * `more` extra after that). With the answers of the last 120 days, for the streak.
+ */
+export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0): Promise<ListeningToday> {
+  const since = new Date(now.getTime() - 120 * 86_400_000);
+  const [counts, recent] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM listening_answers WHERE answered_at >= ?) AS today,
+           (SELECT COUNT(*) FROM listening_questions q WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left,
+           (SELECT COUNT(*) FROM listening_questions) AS total`,
+      )
+      .bind(iso(dayStart)),
+    db.prepare('SELECT answered_at FROM listening_answers WHERE answered_at >= ? ORDER BY answered_at').bind(iso(since)),
+  ]);
+  const { today: answeredToday, left, total } = counts.results[0] as { today: number; left: number; total: number };
+  const wanted = Math.max(0, perDay - answeredToday) + more;
+  const rows = wanted
+    ? await db
+        .prepare(`${QUESTION_SQL} WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id) ORDER BY t.id, q.part, q.number LIMIT ?`)
+        .bind(wanted)
+        .all<QuestionRow>()
+    : { results: [] };
+  return {
+    questions: rows.results.map(toQuestion),
+    answeredToday,
+    left,
+    total,
+    answeredAt: recent.results.map((r) => (r as { answered_at: string }).answered_at),
+  };
+}
+
+interface AnswerRow {
+  answer: number | null;
+  options: number;
+  transcript: string;
+  picked: number | null;
+}
+
+const result = (r: AnswerRow, picked: number): ListeningResult => ({ answer: r.answer, correct: r.answer === null ? null : r.answer === picked, transcript: r.transcript });
+
+/**
+ * Keeps your first answer to a question and tells you the right one with
+ * what was said. Answering it again changes nothing: the first listen counts.
+ */
+export async function answer(db: D1Database, questionId: number, picked: unknown, now: Date): Promise<ListeningResult> {
+  const row = await db
+    .prepare('SELECT q.answer, q.options, q.transcript, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
+    .bind(questionId)
+    .first<AnswerRow>();
+  if (!row) throw new AppError(404, 'question not found');
+  if (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > row.options) throw new AppError(400, `picked must be 1-${row.options}`);
+  if (row.picked !== null) return result(row, row.picked);
+  await db.prepare('INSERT INTO listening_answers (question_id, picked, answered_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING').bind(questionId, picked, iso(now)).run();
+  return result(row, picked as number);
+}
+
+/** Sets the right answer of a question whose file didn't have it, as the video shows it. */
+export async function setAnswer(db: D1Database, questionId: number, value: unknown): Promise<ListeningResult> {
+  const row = await db
+    .prepare('SELECT q.answer, q.options, q.transcript, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
+    .bind(questionId)
+    .first<AnswerRow>();
+  if (!row) throw new AppError(404, 'question not found');
+  if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > row.options) throw new AppError(400, `answer must be 1-${row.options}`);
+  await db.prepare('UPDATE listening_questions SET answer = ? WHERE id = ?').bind(value, questionId).run();
+  const updated = { ...row, answer: value as number };
+  return row.picked === null ? { answer: updated.answer, correct: null, transcript: row.transcript } : result(updated, row.picked);
+}

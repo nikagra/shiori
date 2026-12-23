@@ -13,6 +13,7 @@ import { createTest, listTests } from '../worker/kanjiTests';
 import { createPair, createSet } from '../worker/pairs';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from '../worker/pairReview';
+import * as listening from '../worker/listening';
 import { createDictDb, createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');
@@ -97,6 +98,10 @@ async function studySomething() {
   const [pair] = (await pairReviewQueue(db, dayStart, dayEnd, now)).items;
   await submitPairReview(db, { cardId: pair.cardId, rating: Rating.Good, answer: null, correct: null, durationMs: 1800, due: pair.due }, now);
   await recordPractice(db, { results: [{ pairId: 1, side: 'second', right: false }] }, now);
+  // A listening test with one question answered.
+  await listening.saveTests(db, { tests: [{ level: 'N5', title: 'N5 1', videoId: 'TaXw3mCphMo', questions: [{ part: 1, number: 1, start: 107, end: 150, options: 4, answer: 3, transcript: 'はい。' }] }] }, now);
+  const [heard] = (await listening.today(db, dayStart, now, 1)).questions;
+  await listening.answer(db, heard.id, 3, now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),

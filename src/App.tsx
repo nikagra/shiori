@@ -26,6 +26,8 @@ import { PairReview } from './screens/PairReview';
 import { PairTest } from './screens/PairTest';
 import { thenParam } from './components/dailyReview';
 import { PairEditor } from './screens/PairEditor';
+import { Listening } from './screens/Listening';
+import { ListeningSession } from './screens/ListeningSession';
 import { stopSpeaking } from './speech';
 
 // Hash routes: #/ (Today), #/review (#/review?then=kanji,pairs goes on to kanji, then pairs after; #/kanji-review?then=pairs the same), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
@@ -34,6 +36,7 @@ import { stopSpeaking } from './speech';
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
+// #/listening (the Listening tab: today's questions, the tests, adding them; #/listening/go today's questions, ?more=3 that many more),
 // #/pairs (the Pairs tab: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it; #/pair-sets/1/groups/2 its second group to learn; #/pair-sets/1/test its test practice), #/pair-review (today's pairs),
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
@@ -67,6 +70,7 @@ const TABS = [
   { href: '#/words', label: 'Words', sections: ['words', 'pages', 'practise', 'lists'] },
   { href: '#/kanji-courses', label: 'Kanji', sections: ['kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji'] },
   { href: '#/pairs', label: 'Pairs', sections: ['pairs', 'pair-sets'] },
+  { href: '#/listening', label: 'Listening', sections: ['listening'] },
 ] as const;
 
 const SearchIcon = () => (
@@ -208,6 +212,9 @@ export function App() {
       ) : (
         <PairSet key={visit} id={Number(id)} />
       );
+      break;
+    case 'listening':
+      screen = id === 'go' ? <ListeningSession key={visit} more={Math.min(idParam(params.get('more')) ?? 0, 20)} /> : <Listening key={visit} />;
       break;
     case 'lists':
       screen = id ? (

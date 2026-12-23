@@ -1,0 +1,224 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { checkListeningTest, clock, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
+import { draftQuestions, readCaptions } from '../shared/listeningDraft';
+import * as listening from '../worker/listening';
+import { createTestDb } from './d1';
+
+const now = new Date('2026-12-23T10:00:00Z');
+const dayStart = new Date('2026-12-23T03:00:00Z');
+
+/** A small test: two questions of part 1 (one without its answer) and one of part 4. */
+const sample = (over: Partial<ListeningTestInput> = {}): ListeningTestInput => ({
+  level: 'N5',
+  title: 'N5 practice 1',
+  videoId: 'TaXw3mCphMo',
+  questions: [
+    { part: 4, number: 1, start: 1354, end: 1375, options: 3, answer: 2, transcript: '山田さんは毎日学校まで何で来ますか。' },
+    { part: 1, number: 1, start: 107, end: 150, options: 4, answer: 3, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。' },
+    { part: 1, number: 2, start: 161, end: 210, options: 4, answer: null, transcript: 'じゃあ緑をください。' },
+  ],
+  ...over,
+});
+
+describe('listening files', () => {
+  it('reads a video id from an address or the id itself', () => {
+    expect(videoIdOf('TaXw3mCphMo')).toBe('TaXw3mCphMo');
+    expect(videoIdOf('https://www.youtube.com/watch?v=TaXw3mCphMo&list=PL1')).toBe('TaXw3mCphMo');
+    expect(videoIdOf('https://youtu.be/TaXw3mCphMo?si=x')).toBe('TaXw3mCphMo');
+    expect(videoIdOf('https://example.com/')).toBeNull();
+  });
+
+  it('checks a test and puts its questions in order', () => {
+    const { test, problems } = checkListeningTest(sample());
+    expect(problems).toEqual([]);
+    expect(test!.questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-1', '1-2', '4-1']);
+  });
+
+  it('says what is wrong in a hand-made file', () => {
+    const bad = { ...sample(), level: 'N9', questions: [{ part: 5, number: 1, start: 10, end: 5, options: 4, answer: 6, transcript: '' }] };
+    const { test, problems } = checkListeningTest(bad);
+    expect(test).toBeNull();
+    expect(problems).toEqual([
+      'test: level must be one of N5, N4, N3, N2, N1',
+      'test, question 1: part must be 1-4',
+      'test, question 1: end must come after start',
+      'test, question 1: answer must be one of the options, or null',
+    ]);
+  });
+
+  it('takes one test, a list, or { tests }', () => {
+    expect(parseListeningFile(JSON.stringify(sample())).tests).toHaveLength(1);
+    expect(parseListeningFile(JSON.stringify([sample(), sample({ videoId: 'ylaULLo6r0w' })])).tests).toHaveLength(2);
+    expect(parseListeningFile(JSON.stringify({ tests: [sample()] })).tests).toHaveLength(1);
+    expect(parseListeningFile('not json').problems).toEqual(['the file is not JSON']);
+  });
+
+  it('writes video times as m:ss', () => {
+    expect(clock(107.4)).toBe('1:47');
+    expect(clock(1548)).toBe('25:48');
+  });
+});
+
+describe('the listening streak', () => {
+  // Local times: the tests run in whatever zone the machine has, so build them locally.
+  const at = (day: number, hour = 20) => new Date(2026, 11, day, hour).toISOString();
+  const three = (day: number) => [at(day), at(day), at(day)];
+
+  it('counts days in a row with the day’s questions done', () => {
+    const answers = [...three(20), ...three(21), ...three(22)];
+    expect(listeningStreak(answers, new Date(2026, 11, 22, 21))).toBe(3);
+  });
+
+  it('keeps yesterday’s streak until today is done, and loses it after a missed day', () => {
+    const answers = [...three(20), ...three(21)];
+    expect(listeningStreak(answers, new Date(2026, 11, 22, 9))).toBe(2);
+    expect(listeningStreak([...answers, at(22)], new Date(2026, 11, 22, 21))).toBe(2);
+    expect(listeningStreak(answers, new Date(2026, 11, 23, 9))).toBe(0);
+  });
+
+  it('counts an answer after midnight to the day before, as review does', () => {
+    expect(studyDayKey(new Date(2026, 11, 23, 2))).toBe('2026-12-22');
+    expect(listeningStreak([at(22, 22), at(22, 23), at(23, 1)], new Date(2026, 11, 23, 2))).toBe(1);
+  });
+});
+
+describe('listening in the database', () => {
+  let db: D1Database;
+  beforeEach(() => {
+    db = createTestDb();
+  });
+
+  it('adds a test and lists it with what you have answered', async () => {
+    expect(await listening.saveTests(db, { tests: [sample()] }, now)).toEqual({ added: 1, updated: 0 });
+    const [t] = await listening.listTests(db);
+    expect(t).toMatchObject({ level: 'N5', title: 'N5 practice 1', videoId: 'TaXw3mCphMo', questions: 3, answered: 0, right: 0 });
+  });
+
+  it('refuses a broken file with its first problem', async () => {
+    await expect(listening.saveTests(db, { tests: [{ ...sample(), videoId: 'x' }] }, now)).rejects.toThrow('videoId must be a YouTube video id or address');
+    await expect(listening.saveTests(db, { tests: [sample(), sample()] }, now)).rejects.toThrow('the same video is in the file twice');
+  });
+
+  it('gives today’s questions in order, without answers, and the first answer counts', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const day = await listening.today(db, dayStart, now, 2);
+    expect(day.questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-1', '1-2']);
+    expect(day.questions[0]).not.toHaveProperty('answer');
+    expect(day.questions[0]).not.toHaveProperty('transcript');
+    expect(day.left).toBe(3);
+
+    const first = day.questions[0].id;
+    expect(await listening.answer(db, first, 1, now)).toEqual({ answer: 3, correct: false, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。' });
+    // A second try changes nothing.
+    expect((await listening.answer(db, first, 3, now)).correct).toBe(false);
+
+    const later = await listening.today(db, dayStart, now, 2);
+    expect(later.answeredToday).toBe(1);
+    expect(later.questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-2']);
+    expect(later.answeredAt).toEqual([now.toISOString()]);
+    // More after the day's are done.
+    expect((await listening.today(db, dayStart, now, 1, 2)).questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-2', '4-1']);
+  });
+
+  it('learns an answer the file didn’t have from you, once, and scores your pick by it', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const q = (await listening.today(db, dayStart, now, 3)).questions[1];
+    expect(await listening.answer(db, q.id, 2, now)).toMatchObject({ answer: null, correct: null });
+    expect(await listening.setAnswer(db, q.id, 2)).toMatchObject({ answer: 2, correct: true });
+    await expect(listening.setAnswer(db, q.id, 5)).rejects.toThrow('answer must be 1-4');
+    expect((await listening.listTests(db))[0]).toMatchObject({ answered: 1, right: 1 });
+  });
+
+  it('updates a test from a newer file, keeping your answers and answers you told it', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const [a, b] = (await listening.today(db, dayStart, now, 3)).questions;
+    await listening.answer(db, a.id, 3, now);
+    await listening.setAnswer(db, b.id, 1);
+    const fixed = sample({ title: 'N5 practice 1 (checked)' });
+    fixed.questions = fixed.questions.filter((q) => q.part === 1).map((q) => ({ ...q, end: q.end + 2, transcript: `${q.transcript}（直した）` }));
+    expect(await listening.saveTests(db, { tests: [fixed] }, now)).toEqual({ added: 0, updated: 1 });
+    const [t] = await listening.listTests(db);
+    expect(t).toMatchObject({ title: 'N5 practice 1 (checked)', questions: 2, answered: 1, right: 1 });
+    const left = await listening.today(db, dayStart, now, 3);
+    expect(left.questions).toEqual([expect.objectContaining({ id: b.id, end: 212 })]);
+    expect((await listening.answer(db, b.id, 1, now)).correct).toBe(true);
+  });
+
+  it('deletes a test with its answers', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const [q] = (await listening.today(db, dayStart, now, 1)).questions;
+    await listening.answer(db, q.id, 3, now);
+    await listening.deleteTest(db, q.testId);
+    expect(await listening.listTests(db)).toEqual([]);
+    expect((await listening.today(db, dayStart, now, 3)).answeredAt).toEqual([]);
+    await expect(listening.deleteTest(db, q.testId)).rejects.toThrow('test not found');
+  });
+});
+
+describe('a draft from captions', () => {
+  // Made up in the shape of YouTube's automatic captions of a practice test.
+  const captions = [
+    '0:18 問題1。問題1では初めに質問を聞いて',
+    '0:47 では練習しましょう。[ベル]',
+    '0:54 0',
+    '0:55 練習の話です。',
+    '1:42 では始めます。[ベル]',
+    '1:47 1番',
+    '1:49 店で女の人と店の人が話しています。',
+    '1:55 女の人は何を買いますか?',
+    '2:24 女の人は何を買いますか?',
+    '2:38 [ベル]',
+    '2:41 2',
+    '2:41 番',
+    '2:42 男の人は何時に行きますか?',
+    '2:50 3時です。',
+    '3:20 問題4は絵などがありません。',
+    '3:30 では始めます。[ベル]',
+    '3:34 1',
+    '3:34 番お国はどちらですか?',
+    '3:42 18',
+    '3:43 時です。',
+    '3:46 2',
+    '3:48 アメリカです。',
+    '3:51 3',
+    '3:52 部屋です。問題',
+    '3:59 [ベル]',
+    '4:02 4',
+  ].join('\n');
+
+  it('cuts the questions at their numbers and bells, leaving out the practice', () => {
+    const qs = draftQuestions(readCaptions(captions));
+    expect(qs.map((q) => [q.part, q.number, q.start, q.options])).toEqual([
+      [1, 1, 107, 4],
+      [1, 2, 161, 4],
+      [4, 1, 214, 3],
+    ]);
+    // Ends a little after the last line said: the question asked again.
+    expect(qs[0].end).toBeCloseTo(144 + 12 * 0.2 + 0.8);
+    expect(qs[0].transcript).toBe('店で女の人と店の人が話しています。\n女の人は何を買いますか?\n女の人は何を買いますか?');
+    // Each answer on its line, a glued number split off, the next part's header dropped.
+    expect(qs[2].transcript).toBe('お国はどちらですか?\n1. 8時です。\n2. アメリカです。\n3. 部屋です。');
+  });
+
+  it('reads WebVTT captions, dropping the repeated lines', () => {
+    const vtt = [
+      'WEBVTT',
+      '',
+      '00:01:47.000 --> 00:01:49.000',
+      '1番',
+      '',
+      '00:01:49.000 --> 00:01:52.000',
+      '1番',
+      '店で<00:01:50.000><c>女の人と</c>',
+      '',
+      '00:01:52.000 --> 00:01:55.000',
+      '店で女の人と',
+      '話しています。',
+    ].join('\n');
+    expect(readCaptions(vtt)).toEqual([
+      { at: 107, text: '1番' },
+      { at: 109, text: '店で女の人と' },
+      { at: 112, text: '話しています。' },
+    ]);
+  });
+});
