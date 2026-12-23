@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating, State } from '../shared/scheduler';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { createTestDb } from './d1';
 
 const words = parseRenshuuExport(readFileSync(join(import.meta.dirname, 'fixtures', 'renshuu_custom_sample.txt'), 'utf8')).words;

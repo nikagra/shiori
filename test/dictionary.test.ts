@@ -24,7 +24,7 @@ import {
 } from '../shared/dictionary';
 import { furigana, hiddenKanji, readingParts } from '../shared/furigana';
 import { parseRenshuuExport } from '../shared/renshuu';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { dictStatus, entryBySeq, lookUpWords, matchWords, searchDict } from '../worker/dict';
 import { createDictDb, createTestDb } from './d1';
 

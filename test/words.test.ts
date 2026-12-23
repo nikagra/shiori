@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating } from '../shared/scheduler';
 import { filterWords, matchScore, countStates, type Searchable, type WordState } from '../shared/wordSearch';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { createTestDb } from './d1';
 
 const imported = parseRenshuuExport(readFileSync(join(import.meta.dirname, 'fixtures', 'renshuu_custom_sample.txt'), 'utf8')).words;

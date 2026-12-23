@@ -18,7 +18,7 @@ import {
   type PairSide,
   type PairWord,
 } from '../shared/pairs';
-import { AppError, cleanText, isUniqueViolation, iso } from './db';
+import { AppError, cleanText, iso, isUniqueViolation } from './db';
 import { fields } from './kanjiCourses';
 
 // Pairs and pair sets (shared/pairs.ts; migration 0014_pairs). Each change is

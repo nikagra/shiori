@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { checkQuestions, usedReadings } from '../shared/kanjiCourse';
 import type { TestKanji, TestWord } from '../shared/kanjiTest';
 import { parseRenshuuExport } from '../shared/renshuu';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import * as courses from '../worker/kanjiCourses';
 import { batchData } from '../worker/kanjiBatch';
 import { createDictDb, createTestDb } from './d1';

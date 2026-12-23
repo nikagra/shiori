@@ -1036,7 +1036,7 @@ can join later without a third copy.
 | UI | `src/` (React 19, Vite) | Screens: Home (Today), Triage (Check), Pages (the Words tab), PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiCourses (the Kanji tab), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
 | Shared logic | `shared/` | Pure TypeScript used by both UI and worker; unit tested |
 | API | `worker/index.ts` (Hono on Cloudflare Workers) | Under `/api/*`; the rest is the single-page app. Also the nightly cron (`scheduled`) |
-| Data access | `worker/db.ts` | Multi-row changes run as one D1 batch, so a failed or repeated request can't leave half-done state |
+| Data access | `worker/`, a file per area: `words`, `wordDict`, `lists`, `pages`, `triage`, `review`, `cards`, `settings`, `kanji*`, `pairs`, `pairReview`; `db.ts` holds what they share | Multi-row changes run as one D1 batch, so a failed or repeated request can't leave half-done state |
 | Database | D1 (SQLite), `migrations/` | `0001_init.sql`, `0002_furigana.sql`, `0003_lists.sql`, `0004_dictionary.sql`, `0005_drill_misses.sql`, `0006_leeches.sql`, `0007_kanji.sql` |
 | Dictionary | D1 `shiori-dict`, `dict-migrations/` | JMdict with an FTS5 index, and KANJIDIC2 kanji; no study data (`worker/dict.ts`) |
 | Backups | R2 bucket `shiori-backups` | Nightly JSON copies, 30 days (`worker/backup.ts`) |

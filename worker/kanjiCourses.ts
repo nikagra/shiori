@@ -1,6 +1,8 @@
 import { isKanjiCharacter } from '../shared/furigana';
 import { lessonFor, lessonsUsing, nextBatch, MAX_COURSE_TEXT, MAX_LESSON_KANJI, MAX_LINKS, type CourseKanji, type CourseSummary, type LessonRef, type LessonSummary } from '../shared/kanjiCourse';
-import { AppError, cleanText, getListRow, inList, isUniqueViolation, iso, toWord, type KanjiWord, type Word, type WordRow } from './db';
+import { AppError, cleanText, inList, iso, isUniqueViolation, toWord, type Word, type WordRow } from './db';
+import type { KanjiWord } from './kanjiPages';
+import { getListRow } from './lists';
 
 // Kanji courses and their lessons (shared/kanjiCourse.ts; migration
 // 0009_kanji_courses). Each change here is one D1 batch; an import into a

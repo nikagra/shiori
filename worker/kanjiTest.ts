@@ -1,7 +1,7 @@
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
 import { neighbourFinder } from '../shared/confusables';
 import { lookalikeFinder, toTestWord, type KanjiTestData } from '../shared/kanjiTest';
-import * as db from './db';
+import { introducedKanji, kanjiPracticeStats, kanjiSpellings, kanjiTestSettings, kanjiTestWords, laterKanji } from './kanjiPractice';
 import { listCourses } from './kanjiCourses';
 import { listTests } from './kanjiTests';
 import { kanjiEntries, wrongOkurigana } from './dict';
@@ -11,19 +11,19 @@ import { kanjiEntries, wrongOkurigana } from './dict';
 // about them, and how each question went so far.
 
 export async function kanjiTestData(study: D1Database, dict: D1Database): Promise<KanjiTestData> {
-  const [settings, courses] = await Promise.all([db.kanjiTestSettings(study), listCourses(study)]);
+  const [settings, courses] = await Promise.all([kanjiTestSettings(study), listCourses(study)]);
   const course = courses.find((c) => c.id === settings.courseId);
   const courseKanji = (course?.lessons ?? []).flatMap((l) => [...l.kanji]);
   // Look-alikes are picked among the course's kanji and the N5 and N4 kanji: ones you have met.
   const lookalikePool = [...new Set([...courseKanji, ...N5_KANJI, ...N4_KANJI])];
   const [pool, later, introduced, words, stats, tests, spellings] = await Promise.all([
     kanjiEntries(dict, lookalikePool),
-    db.laterKanji(study),
-    db.introducedKanji(study, courseKanji),
-    db.kanjiTestWords(study, settings.listId, settings.courseId),
-    db.kanjiPracticeStats(study),
+    laterKanji(study),
+    introducedKanji(study, courseKanji),
+    kanjiTestWords(study, settings.listId, settings.courseId),
+    kanjiPracticeStats(study),
     course ? listTests(study, course.id) : Promise.resolve([]),
-    db.kanjiSpellings(study),
+    kanjiSpellings(study),
   ]);
   const entries = new Map(pool.map((k) => [k.literal, k]));
   const laterSet = new Set(later);

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { backupToSql, parseBackup, type Backup } from '../shared/backup';
 import { MY_PAIRS_SEED } from '../shared/pairSeed';
 import { pairKana, pairMeaning, pairText, sameWord, sentencesOf, type PairInput } from '../shared/pairs';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import * as pairs from '../worker/pairs';
 import { createTestDb } from './d1';
 
