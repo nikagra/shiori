@@ -6,7 +6,7 @@ import { effectiveWeight, FOCUS_BOOST, pickList, shareNewCards, type PageCandida
 import { buildQueue, type QueueCandidate } from '../shared/queue';
 import { parseRenshuuExport } from '../shared/renshuu';
 import { Rating, State } from '../shared/scheduler';
-import * as repo from '../worker/db';
+import * as repo from './repo';
 import { createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');

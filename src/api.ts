@@ -42,7 +42,7 @@ export interface Word {
   hook: string | null;
 }
 
-/** A word as its list shows it (worker/db.ts ListWord). */
+/** A word as its list shows it (worker/words.ts ListWord). */
 export interface ListWord extends Word {
   /** Every list it's in (listId is the one that paces it). */
   lists: number[];
@@ -113,11 +113,11 @@ export interface ListChanges {
 }
 
 export interface PageDetail extends PageSummary {
-  /** misses: drill misses by step and direction (worker/db.ts DrillMisses). */
+  /** misses: drill misses by step and direction (worker/pages.ts DrillMisses). */
   words: (Word & { position: number; misses: { step1: Record<Direction, number>; step2: Record<Direction, number> } })[];
 }
 
-/** A word missed (today, or lately), on its learned page (worker/db.ts MissedWord). */
+/** A word missed (today, or lately), on its learned page (worker/review.ts MissedWord). */
 export interface MissedWord {
   wordId: number;
   pageId: number;
@@ -159,7 +159,7 @@ export interface DictSearchResult {
   mine: MyEntryWord[];
 }
 
-/** One of your words written with a kanji (worker/db.ts KanjiWord). */
+/** One of your words written with a kanji (worker/kanjiPages.ts KanjiWord). */
 export interface KanjiWord extends Word {
   listName: string | null;
 }
@@ -340,7 +340,7 @@ export const api = {
   pages: () => call<PageSummary[]>('GET', '/pages'),
   page: (id: number) => call<PageDetail>('GET', `/pages/${id}`),
   missedLately: () => call<MissedWord[]>('GET', '/practise/lately'),
-  /** Words missed in review today, on learned pages, for "Practise today's misses" (worker/db.ts missedToday). */
+  /** Words missed in review today, on learned pages, for "Practise today's misses" (worker/review.ts missedToday). */
   missedToday: () => call<MissedWord[]>('GET', `/practise/missed?${dayQuery()}`),
   /** listId null lets the server pick the list furthest behind its pace. */
   createPage: (size: number, listId: number | null) => call<PageDetail>('POST', '/pages', { size, listId }),

@@ -19,7 +19,7 @@ export const newWordsReached = (today: number, perDay: number) => today >= perDa
 
 /**
  * A word review asks: learned, not set aside, not a leech. The server's
- * review queue and today's misses (worker/db.ts) filter the same way in SQL;
+ * review queue and today's misses (worker/review.ts) filter the same way in SQL;
  * Practise uses this so it leaves out what review leaves out.
  */
 export const inReview = (w: { status: string; leechAt: string | null }) => w.status === 'graduated' && w.leechAt === null;

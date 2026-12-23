@@ -2,7 +2,9 @@ import { batches, usedReadings, type BatchData } from '../shared/kanjiCourse';
 import { N4_KANJI, N5_KANJI } from '../shared/furigana';
 import { neighbourFinder } from '../shared/confusables';
 import { lessonWordsWith, lookalikeFinder, toTestWord } from '../shared/kanjiTest';
-import * as db from './db';
+import { AppError } from './db';
+import { kanjiHook } from './kanjiPages';
+import { introducedKanji, kanjiSpellings, kanjiTestWords } from './kanjiPractice';
 import { getLesson, listCourses } from './kanjiCourses';
 import { kanjiEntries, wrongOkurigana } from './dict';
 
@@ -14,16 +16,16 @@ export async function batchData(study: D1Database, dict: D1Database, lessonId: n
   const lesson = await getLesson(study, lessonId);
   const cut = batches([...lesson.kanji]);
   const batch = cut[number - 1];
-  if (!batch) throw new db.AppError(404, 'the lesson has no such batch');
+  if (!batch) throw new AppError(404, 'the lesson has no such batch');
   const course = (await listCourses(study)).find((c) => c.id === lesson.courseId)!;
   // Look-alikes are picked among the course's kanji and the N5 and N4 kanji: ones you have met.
   const pool = [...new Set([...course.lessons.flatMap((l) => [...l.kanji]), ...N5_KANJI, ...N4_KANJI])];
   const [entries, hooks, introduced, listWords, spellings] = await Promise.all([
     kanjiEntries(dict, pool),
-    Promise.all(batch.map((k) => db.kanjiHook(study, k))),
-    db.introducedKanji(study, batch),
-    db.kanjiTestWords(study, lesson.listId, lesson.courseId),
-    db.kanjiSpellings(study),
+    Promise.all(batch.map((k) => kanjiHook(study, k))),
+    introducedKanji(study, batch),
+    kanjiTestWords(study, lesson.listId, lesson.courseId),
+    kanjiSpellings(study),
   ]);
   const byLiteral = new Map(entries.map((e) => [e.literal, e]));
   const lookalikes = lookalikeFinder(entries);

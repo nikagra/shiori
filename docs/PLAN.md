@@ -132,8 +132,8 @@ order (Mikita chose safety and tidying first):
    wrong. Words missed over the last 30 days can be practised
    (#/practise/lately). Still to do: the same for pairs, and for kanji
    outside test practice's "weakest first".
-7. **Worker code by area**: `worker/db.ts` split as the kanji code already
-   is, alongside any step.
+7. **Worker code by area** (done): a file per area, as the kanji code
+   already was; `worker/db.ts` keeps what they share.
 
 ### Listening, JLPT style (22-23 Dec)
 
