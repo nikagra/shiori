@@ -91,9 +91,19 @@ test('test practice: five pairs as the school sheet, checked at once, misses fir
   await expect(cells.nth(1).getByRole('textbox')).toBeFocused();
 });
 
-test('a set without test sentences says how to add them', async ({ page }) => {
-  await page.goto('/#/pair-sets/1/test');
+test('a set without test sentences says how to add them', async ({ page, request }) => {
+  const set = (await (await request.post('/api/pair-sets', { data: { name: 'No sentences' } })).json()) as { id: number };
+  await page.goto(`/#/pair-sets/${set.id}/test`);
   await expect(page.getByTestId('pair-test-empty')).toContainText('No pair here has a test sentence on each side yet.');
+});
+
+test('My pairs comes with a sentence a side for every pair', async ({ page }, testInfo) => {
+  await page.goto('/#/pair-sets/1/test');
+  await expect(page.getByTestId('pair-test-about')).toContainText('5 of the 53 pairs with a sentence on each side.');
+  await expect(page.getByTestId('pair-test-cell')).toHaveCount(10);
+  await expect(page.locator('.pair-test')).not.toContainText('[');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '193-my-pairs-test');
 });
 
 test('test sentences: readings in brackets show as furigana over kanji you do not know yet', async ({ page, request }, testInfo) => {

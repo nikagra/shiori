@@ -1,6 +1,9 @@
 // The backup file: every table, row for row, as JSON. The download button and
 // the nightly copy write it; scripts/backup-to-sql.ts turns it back into SQL to
-// load into a fresh database. No imports, so Node can run that script directly.
+// load into a fresh database. Node runs that script directly, so an import here
+// names its file in full (.ts) and brings in no others.
+
+import { MY_PAIRS_SENTENCES } from './pairSentences.ts';
 
 /** Tables in an order that satisfies the foreign keys when loading. */
 export const BACKUP_TABLES = [
@@ -70,7 +73,7 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0017_pair_practice';
+export const BACKUP_SCHEMA = '0018_my_pairs_sentences';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes
@@ -251,5 +254,6 @@ export function backupToSql(backup: Backup, { replace = false } = {}): string {
   if (backup.schema < '0006_leeches') lines.push('-- From before leeches: flag the words that already are.', OLD_LEECHES);
   if (backup.schema < TABLE_SINCE.list_words) lines.push('-- From before a word could be in several lists: each in its own list.', LIST_MEMBERS);
   if (backup.schema < TABLE_SINCE.kanji_tests) lines.push('-- From before tests with a scope: the test date becomes a test of its course.', TESTS_FROM_DATE);
+  if (backup.schema < '0018_my_pairs_sentences') lines.push('-- From before the starting pairs had test sentences.', MY_PAIRS_SENTENCES);
   return lines.join('\n') + '\n';
 }
