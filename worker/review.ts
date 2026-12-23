@@ -247,7 +247,6 @@ export async function missedToday(db: D1Database, dayStart: Date): Promise<Misse
 
 /** How far back "missed lately" looks, and the most words it gives. */
 export const MISSED_DAYS = 30;
-
 export const MISSED_MOST = 30;
 
 /**
