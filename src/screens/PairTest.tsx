@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { bind, unbind } from 'wanakana';
 import { api } from '../api';
-import { BackLink, Notice, plural } from '../components/ui';
+import { BackLink, Notice, RubyText, plural } from '../components/ui';
 import { pairSetHref } from '../nav';
 import { BLANK, KIND_INFO, PAIR_SIDES, written, type PairSetDetail, type PairSide } from '../../shared/pairs';
 import { checkCell, drawTest, testable, type CellResult, type PairPracticeResult, type TestRow } from '../../shared/pairTest';
@@ -131,7 +131,7 @@ function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (
                 return (
                   <td key={side} className={result ? `pair-test__cell pair-test__cell--${result}` : 'pair-test__cell'} data-testid="pair-test-cell">
                     <span lang="ja" className="pair-test__sentence">
-                      {before}
+                      <RubyText text={before} />
                       {result ? (
                         // Checked: what you wrote, in place of the box, so all of it shows.
                         <span className="pair-test__typed" data-testid="pair-test-typed">
@@ -160,7 +160,7 @@ function TestSheet({ rows, onChecked, onAgain }: { rows: TestRow[]; onChecked: (
                           }}
                         />
                       )}
-                      {after.join(BLANK)}
+                      <RubyText text={after.join(BLANK)} />
                     </span>
                     {sentence.hint && <span className="pair-test__hint small muted">{sentence.hint}</span>}
                     {result && result !== 'right' && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignReading, furigana, hiddenKanji, knownKanjiSet, markLearning } from '../shared/furigana';
+import { alignReading, furigana, hiddenKanji, knownKanjiSet, markLearning, rubyText, withoutReadings, hasReadings } from '../shared/furigana';
 
 const n4 = knownKanjiSet({ kanjiLevel: 'n4', knownKanji: '', learningKanji: '' });
 
@@ -59,5 +59,34 @@ describe('furigana hints', () => {
 
   it('lines up readings around the long-vowel mark', () => {
     expect(alignReading('ビール瓶', 'びーるびん')).toEqual([{ text: 'ビール' }, { text: '瓶', reading: 'びん' }]);
+  });
+});
+
+describe('rubyText', () => {
+  const known = new Set('日本行');
+  it('puts a written reading over a run with an unknown kanji', () => {
+    expect(rubyText('授業[じゅぎょう]が＿＿。', known)).toEqual([{ text: '授業', ruby: 'じゅぎょう' }, { text: 'が＿＿。' }]);
+  });
+  it('leaves known kanji plain and drops their brackets', () => {
+    expect(rubyText('日本[にほん]に行[い]く', known)).toEqual([{ text: '日本' }, { text: 'に' }, { text: '行' }, { text: 'く' }]);
+  });
+  it('reads full-width brackets and one run at a time', () => {
+    expect(rubyText('住［す］んで、行[い]き先[さき]', known)).toEqual([
+      { text: '住', ruby: 'す' },
+      { text: 'んで、' },
+      { text: '行' },
+      { text: 'き' },
+      { text: '先', ruby: 'さき' },
+    ]);
+  });
+  it('keeps text with no readings and brackets with no kanji before them as written', () => {
+    expect(rubyText('ドアが＿＿。', known)).toEqual([{ text: 'ドアが＿＿。' }]);
+    expect(rubyText('[note] 授業', known)).toEqual([{ text: '[note] 授業' }]);
+    expect(rubyText('日本語[N5]と日本[注]', known)).toEqual([{ text: '日本語[N5]と日本[注]' }]);
+  });
+  it('strips readings and tells whether there are any', () => {
+    expect(withoutReadings('授業[じゅぎょう]が始[はじ]まった')).toBe('授業が始まった');
+    expect(hasReadings('授業[じゅぎょう]が')).toBe(true);
+    expect(hasReadings('授業が')).toBe(false);
   });
 });

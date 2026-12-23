@@ -26,7 +26,8 @@ export interface Segment {
   ruby?: string;
 }
 
-const KANJI = /[\p{Script=Han}々〆ヶ]/u;
+const KANJI_CLASS = '\\p{Script=Han}々〆ヶ';
+const KANJI = new RegExp(`[${KANJI_CLASS}]`, 'u');
 export const isKanji = (ch: string) => KANJI.test(ch);
 
 /** A kanji with an entry of its own: not 々, 〆 or ヶ, which only repeat or shorten (人々, 一ヶ月). */
@@ -107,10 +108,12 @@ export function readingParts(written: string, reading: string, ruby?: Ruby[] | n
 
 /** The written form split into segments, with furigana over runs that hold an unknown kanji. */
 export function furigana(written: string, reading: string, known: Set<string>, ruby?: Ruby[] | null): Segment[] {
-  return readingParts(written, reading, ruby).map(({ text, reading }) =>
-    reading !== undefined && [...text].some((ch) => isKanji(ch) && !known.has(ch)) ? { text, ruby: reading } : { text },
-  );
+  return readingParts(written, reading, ruby).map(({ text, reading }) => segment(text, reading, known));
 }
+
+/** A run with its reading shown only when it holds a kanji you don't know. */
+const segment = (text: string, reading: string | undefined, known: Set<string>): Segment =>
+  reading !== undefined && [...text].some((ch) => isKanji(ch) && !known.has(ch)) ? { text, ruby: reading } : { text };
 
 /**
  * The kanji a furigana hint would reveal: those in runs that show no reading
@@ -124,3 +127,33 @@ export function hiddenKanji(written: string, reading: string, known: Set<string>
       .join(''),
   );
 }
+
+/**
+ * Readings written into free text, like a test sentence: the reading in
+ * brackets after the kanji it reads, 授業[じゅぎょう]が＿＿。 Full-width
+ * brackets work too, as a Japanese keyboard types them. The brackets read
+ * the run of kanji right before them, so a word with kana in the middle
+ * takes one per run: 行[い]き先[さき]. Only kana count as a reading, so
+ * other brackets ([N5], [注]) stay as written.
+ */
+const WRITTEN_READING = new RegExp(`([${KANJI_CLASS}]+)[[［]\\s*([ぁ-ゖァ-ヺー・]+)\\s*[\\]］]`, 'gu');
+
+/** Free text split into segments, with furigana over runs that hold an unknown kanji. */
+export function rubyText(text: string, known: Set<string>): Segment[] {
+  const out: Segment[] = [];
+  let at = 0;
+  for (const m of text.matchAll(WRITTEN_READING)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index) });
+    const [, kanji, reading] = m;
+    out.push(segment(kanji, reading, known));
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at) });
+  return out;
+}
+
+/** Free text without its written readings: 授業[じゅぎょう]が → 授業が. */
+export const withoutReadings = (text: string) => text.replace(WRITTEN_READING, '$1');
+
+/** Whether free text has a written reading. */
+export const hasReadings = (text: string) => withoutReadings(text) !== text;

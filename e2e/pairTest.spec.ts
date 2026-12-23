@@ -95,3 +95,51 @@ test('a set without test sentences says how to add them', async ({ page }) => {
   await page.goto('/#/pair-sets/1/test');
   await expect(page.getByTestId('pair-test-empty')).toContainText('No pair here has a test sentence on each side yet.');
 });
+
+test('test sentences: readings in brackets show as furigana over kanji you do not know yet', async ({ page, request }, testInfo) => {
+  expect((await request.delete('/api/pair-sets/1')).ok()).toBeTruthy();
+  const set = (await (await request.post('/api/pair-sets', { data: { name: 'Furigana' } })).json()) as { id: number };
+  const r = await request.post('/api/pairs', {
+    data: {
+      kind: 'transitivity',
+      first: { kanji: '始まる', kana: 'はじまる', seq: null, meaning: 'start' },
+      second: { kanji: '始める', kana: 'はじめる', seq: null, meaning: 'start (something)' },
+      hook: null,
+      sentences: [
+        { side: 'first', sentence: '授業[じゅぎょう]が＿＿。', hint: 'started', answer: '始まった' },
+        { side: 'second', sentence: '日本[にほん]で仕事を＿＿予定[よてい]です。', hint: 'will start', answer: '始める' },
+      ],
+      sets: [set.id],
+    },
+  });
+  expect(r.ok()).toBeTruthy();
+  const { id } = (await r.json()) as { id: number };
+
+  // On the sheet: 授 and 予 aren't N5 or N4 kanji, so 授業 and 予定 (after the blank) get their readings; 日本 doesn't, and no bracket shows.
+  await page.goto(`/#/pair-sets/${set.id}/test`);
+  const cells = page.getByTestId('pair-test-cell');
+  await expect(cells).toHaveCount(2);
+  await expect(cells.nth(0).locator('ruby')).toHaveText('授業じゅぎょう');
+  await expect(cells.nth(0).locator('rt')).toHaveText('じゅぎょう');
+  await expect(cells.nth(1).locator('rt')).toHaveText(['よてい']);
+  await expect(cells.nth(1).locator('.pair-test__sentence')).not.toContainText('[');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '191-pair-test-furigana');
+
+  // On the group's notepad the sentences come with the verb filled in, readings and all.
+  await page.goto(`/#/pair-sets/${set.id}/groups/1`);
+  await expect(page.locator('rt')).toHaveText(['じゅぎょう', 'よてい']);
+  await expect(page.locator('p', { hasText: '仕事を始める予定' })).toHaveCount(1);
+
+  // In the editor, a preview shows how the sentence will look.
+  await page.goto(`/#/pairs/${id}`);
+  const preview = page.getByTestId('pair-sentence-preview');
+  await expect(preview).toHaveCount(2);
+  await expect(preview.first().locator('rt')).toHaveText('じゅぎょう');
+  await page.getByRole('textbox', { name: 'Jidoushi sentence 1' }).fill('ドアが＿＿。');
+  await expect(preview).toHaveCount(1);
+  await page.getByRole('textbox', { name: 'Jidoushi sentence 1' }).fill('洗濯[せんたく]が＿＿。');
+  await expect(preview.first().locator('rt')).toHaveText('せんたく');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '192-pair-sentence-preview');
+});
