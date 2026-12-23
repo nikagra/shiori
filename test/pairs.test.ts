@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { backupToSql, parseBackup, type Backup } from '../shared/backup';
 import { MY_PAIRS_SEED } from '../shared/pairSeed';
-import { pairKana, pairMeaning, pairText, sameWord, sentencesOf, type PairInput } from '../shared/pairs';
+import { MY_PAIRS_SENTENCES } from '../shared/pairSentences';
+import { rubyText } from '../shared/furigana';
+import { answerKana, checkCell, testable } from '../shared/pairTest';
+import { BLANK, pairKana, pairMeaning, pairText, sameWord, sentencesOf, type PairInput } from '../shared/pairs';
 import * as repo from './repo';
 import * as pairs from '../worker/pairs';
 import { createTestDb } from './d1';
@@ -23,6 +26,24 @@ const moriageru = (set: number): PairInput => ({
   ],
   sets: [set],
 });
+
+/** The forms the starting sentences ask for, from a verb's kana: as a godan verb, and as an ichidan one where it could be. */
+function forms(kana: string): string[] {
+  const all = (stem: string, nai: string, te: string) => [
+    kana, stem, te, te.replace(/て$/, 'た').replace(/で$/, 'だ'), `${te}くれた`, `${te}こない`, `${nai}ない`, `${nai}ないで`, `${stem}たい`, `${stem}ましょう`,
+  ];
+  const base = kana.slice(0, -1);
+  if (kana.endsWith('する')) {
+    const suru = kana.slice(0, -2) + 'し';
+    return all(suru, suru, `${suru}て`);
+  }
+  const godan: Record<string, [nai: string, stem: string, te: string]> = {
+    う: ['わ', 'い', 'って'], つ: ['た', 'ち', 'って'], る: ['ら', 'り', 'って'], む: ['ま', 'み', 'んで'], ぶ: ['ば', 'び', 'んで'], く: ['か', 'き', 'いて'], す: ['さ', 'し', 'して'],
+  };
+  const [nai, stem, te] = godan[kana.slice(-1)];
+  const list = all(base + stem, base + nai, base + te);
+  return /[いきしちにひみりぎじびえけせてねへめれげぜでべ]る$/.test(kana) ? [...list, ...all(base, base, `${base}て`)] : list;
+}
 
 describe('pairs', () => {
   let db: D1Database;
@@ -134,6 +155,45 @@ describe('pairs', () => {
       const target = createTestDb();
       await target.exec(backupToSql(parseBackup(JSON.stringify(old)), { replace }));
       expect(await pairs.listSets(target)).toEqual([{ id: 1, name: 'My pairs', count: 53 }]);
+    }
+  });
+
+  it('have a test sentence a side, whose answer is a form of its verb', async () => {
+    const migration = readFileSync(join(root, 'migrations', '0018_my_pairs_sentences.sql'), 'utf8');
+    expect(migration.trimEnd().endsWith(MY_PAIRS_SENTENCES)).toBe(true);
+    const mine = (await pairs.getSet(db, 1)).pairs;
+    expect(mine.filter(testable)).toHaveLength(53);
+    for (const p of mine) {
+      expect(p.sentences.map((s) => s.side)).toEqual(['first', 'second']);
+      for (const s of p.sentences) {
+        expect(s.sentence.split(BLANK)).toHaveLength(2);
+        const kana = answerKana(p[s.side], s.answer);
+        expect(forms(p[s.side].kana)).toContain(kana);
+        expect(checkCell(kana, p[s.side], s.answer)).toBe('right');
+        // Every bracket is a reading, so none shows.
+        expect(rubyText(s.sentence, new Set()).map((x) => x.text).join('')).not.toMatch(/[[\]]/);
+      }
+    }
+  });
+
+  it('keep sentences of your own when the starting ones are added', async () => {
+    await db.exec("DELETE FROM pair_sentences; INSERT INTO pair_sentences (pair_id, side, sentence, answer, position) VALUES (1, 'first', '人が＿＿。', '並ぶ', 1); UPDATE pairs SET first_kanji = '産まれる' WHERE id = 2;");
+    await db.exec(MY_PAIRS_SENTENCES);
+    await db.exec(MY_PAIRS_SENTENCES);
+    const mine = (await pairs.getSet(db, 1)).pairs;
+    expect(mine[0].sentences.map((s) => s.answer)).toEqual(['並ぶ', '並べて']);
+    expect(mine[1].sentences).toEqual([]);
+    expect(mine[2].sentences).toHaveLength(2);
+  });
+
+  it('get their sentences when a backup from before them is restored', async () => {
+    const old = structuredClone(await repo.exportAll(db, new Date())) as Backup;
+    old.schema = '0017_pair_practice';
+    old.tables.pair_sentences = [];
+    for (const replace of [false, true]) {
+      const target = createTestDb();
+      await target.exec(backupToSql(parseBackup(JSON.stringify(old)), { replace }));
+      expect((await pairs.getSet(target, 1)).pairs.filter(testable)).toHaveLength(53);
     }
   });
 
