@@ -572,7 +572,9 @@ covered).
   covers. A pair can be in several sets; deleting a set deletes the pairs
   that are in no other set. Mikita's own list of 53 pairs comes as "My pairs"
   (migration `0014_pairs`, `shared/pairSeed.ts`; each side's entry looked up
-  in the pinned JMdict: 止める is two, とめる and やめる).
+  in the pinned JMdict: 止める is two, とめる and やめる), each pair with a
+  test sentence a side (migration `0018_my_pairs_sentences`,
+  `shared/pairSentences.ts`); a side with a sentence of yours keeps it.
 - **A set's page** (`#/pair-sets/1`) is a notepad: each pair in its order
   with its kana, its two meanings beside it, one under the other. "Hide
   meanings" or "Hide pairs" covers a side (the page's `SelfTest`, with its

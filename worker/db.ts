@@ -26,6 +26,7 @@ import { dictInfo, entryCoreMeaning, pairs, posLabel, senseStrings, sensesFor, t
 import { isQuestionKey, type KanjiTestSettings, type QuestionStats } from '../shared/kanjiTest';
 import { SAKURA_N4_SEED } from '../shared/kanjiLessons';
 import { MY_PAIRS_SEED } from '../shared/pairSeed';
+import { MY_PAIRS_SENTENCES } from '../shared/pairSentences';
 
 export type { WordState as WordStatus } from '../shared/wordSearch';
 
@@ -2010,7 +2011,7 @@ export async function resetAll(db: D1Database): Promise<void> {
   // Children before parents, for the foreign keys. Then the starting lists,
   // the Sakura N4 course and the first pair set again, as after the migrations.
   await db.batch([...BACKUP_TABLES].reverse().map((t) => db.prepare(`DELETE FROM ${t}`)));
-  const seed = [LISTS_FROM_LABELS, SAKURA_N4_SEED, MY_PAIRS_SEED].join('\n').split(/;\s*$/m).filter((sql) => sql.trim());
+  const seed = [LISTS_FROM_LABELS, SAKURA_N4_SEED, MY_PAIRS_SEED, MY_PAIRS_SENTENCES].join('\n').split(/;\s*$/m).filter((sql) => sql.trim());
   await db.batch(seed.map((sql) => db.prepare(sql)));
 }
 
