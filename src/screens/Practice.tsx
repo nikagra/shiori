@@ -16,10 +16,20 @@ import { Drill } from './PageView';
 // (15 Nov), so a nudge shows while reviews are due, and today's review
 // misses can be practised on their own.
 // #/practise picks the pages; #/practise/3,5 practises pages 3 and 5 (by id);
-// #/practise/missed practises the words missed in review today.
+// #/practise/missed practises the words missed in review today, and
+// #/practise/lately the ones missed over the last month, most missed first
+// (Mikita, 8 Dec: misses kept over time, not only today).
 
-export function Practice({ ids, missed = false }: { ids: number[]; missed?: boolean }) {
-  if (missed) return <MissedPractice />;
+type Since = 'today' | 'lately';
+
+/** What each set of misses is called. */
+const MISSES: Record<Since, { title: string; none: string; left: string; load: () => Promise<MissedWord[]> }> = {
+  today: { title: 'Today’s misses', none: 'Nothing missed in review today.', left: 'missed today', load: api.missedToday },
+  lately: { title: 'Missed this month', none: 'Nothing missed in the last 30 days.', left: 'missed this month', load: api.missedLately },
+};
+
+export function Practice({ ids, missed = null }: { ids: number[]; missed?: Since | null }) {
+  if (missed) return <MissedPractice key={missed} since={missed} />;
   return ids.length === 0 ? <PracticePicker /> : <PracticeDrill ids={ids} />;
 }
 
@@ -29,11 +39,16 @@ function PracticePicker() {
   const [error, setError] = useState<string | null>(null);
 
   const [missed, setMissed] = useState(0);
+  const [lately, setLately] = useState(0);
 
   useEffect(() => {
     api.pages().then((p) => setPages(p.filter((x) => x.stage === 'graduated').sort((a, b) => a.number - b.number)), (e: Error) => setError(e.message));
     api.missedToday().then(
       (m) => setMissed(m.length),
+      () => undefined,
+    );
+    api.missedLately().then(
+      (m) => setLately(m.length),
       () => undefined,
     );
   }, []);
@@ -64,6 +79,17 @@ function PracticePicker() {
           </p>
           <a className="button button--primary button--wide" href="#/practise/missed">
             Practise today’s misses
+          </a>
+        </section>
+      )}
+      {/* Shown once it holds more than today's card does. */}
+      {lately > missed && (
+        <section className="card stack stack--tight" aria-label="Missed this month">
+          <p data-testid="missed-lately">
+            {plural(lately, 'word')} you missed in review in the last 30 days, or still get wrong more than right in kanji test practice.
+          </p>
+          <a className="button button--wide" href="#/practise/lately">
+            Practise {lately === 1 ? 'it' : 'them'}
           </a>
         </section>
       )}
@@ -114,32 +140,33 @@ function PracticePicker() {
   );
 }
 
-/** Today's review misses, on their pages: the pages are there for "Where is it on the page?". */
-function MissedPractice() {
+/** Missed words, on their pages: the pages are there for "Where is it on the page?". */
+function MissedPractice({ since }: { since: Since }) {
+  const { title, none, load } = MISSES[since];
   const [missed, setMissed] = useState<MissedWord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    api.missedToday().then(setMissed, (e: Error) => setError(e.message));
+    load().then(setMissed, (e: Error) => setError(e.message));
   }, []);
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!missed) return <p className="muted">Loading…</p>;
   if (missed.length === 0)
     return (
       <div className="stack">
-        <h1>Practise · Today’s misses</h1>
+        <h1>Practise · {title}</h1>
         <Notice>
-          <p data-testid="missed-none">Nothing missed in review today.</p>
+          <p data-testid="missed-none">{none}</p>
         </Notice>
         <a className="button button--wide" href="#/practise">
           Pick pages to practise
         </a>
       </div>
     );
-  return <PracticeDrill ids={[...new Set(missed.map((m) => m.pageId))]} only={missed.map((m) => m.wordId)} />;
+  return <PracticeDrill ids={[...new Set(missed.map((m) => m.pageId))]} only={missed.map((m) => m.wordId)} since={since} />;
 }
 
 /** Practises the words on pages `ids`, or only words `only` of them, leaving out what review leaves out. */
-function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
+function PracticeDrill({ ids, only, since = 'today' }: { ids: number[]; only?: number[]; since?: Since }) {
   const [pages, setPages] = useState<PageDetail[] | null>(null);
   const [drill, setDrill] = useState<DrillState | null>(null);
   const [finished, setFinished] = useState(false);
@@ -160,7 +187,7 @@ function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
         .sort((a, b) => a.number - b.number);
       if (p.length === 0) return setError('None of these pages is learned (or they were deleted). Pick learned pages to practise.');
       if (practised(p, only).length === 0)
-        return setError(`No word ${only ? 'missed today' : 'on these pages'} is in review now (leeches and words set aside are left out). Give a leech a new approach in its list first.`);
+        return setError(`No word ${only ? MISSES[since].left : 'on these pages'} is in review now (leeches and words set aside are left out). Give a leech a new approach in its list first.`);
       setPages(p);
       start(p);
     });
@@ -177,7 +204,7 @@ function PracticeDrill({ ids, only }: { ids: number[]; only?: number[] }) {
     );
   if (!pages || !drill) return <p className="muted">Loading…</p>;
 
-  const which = only ? 'Today’s misses' : pages.length === 1 ? `Page ${pages[0].number}` : `Pages ${pages.map((p) => p.number).join(', ')}`;
+  const which = only ? MISSES[since].title : pages.length === 1 ? `Page ${pages[0].number}` : `Pages ${pages.map((p) => p.number).join(', ')}`;
   const back = !only && pages.length === 1 ? `#/pages/${pages[0].id}` : '#/practise';
   const leeches = words(pages, only).filter((w) => w.leechAt !== null);
   const leechNote = leeches.length > 0 && (

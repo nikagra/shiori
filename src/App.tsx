@@ -29,7 +29,7 @@ import { PairEditor } from './screens/PairEditor';
 import { stopSpeaking } from './speech';
 
 // Hash routes: #/ (Today), #/review (#/review?then=kanji,pairs goes on to kanji, then pairs after; #/kanji-review?then=pairs the same), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
-// #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses),
+// #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses, #/practise/lately the last month's),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
@@ -158,7 +158,7 @@ export function App() {
       screen = (
         <Practice
           key={id ?? ''}
-          missed={id === 'missed'}
+          missed={id === 'missed' ? 'today' : id === 'lately' ? 'lately' : null}
           ids={(id ?? '')
             .split(',')
             .map(Number)

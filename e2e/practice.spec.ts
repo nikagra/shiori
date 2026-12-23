@@ -228,6 +228,15 @@ test('practise after review: a nudge while reviews are due, today’s misses on 
   }
   await expect(page.getByTestId('practice-done')).toHaveText('Done: 2 cards, all right first time. Nothing was counted.');
 
+  // Over the last month: the same word, and no card of its own while today's says it.
+  await page.goto('/#/practise');
+  await expect(page.getByTestId('missed-today')).toBeVisible();
+  await expect(page.getByTestId('missed-lately')).toHaveCount(0);
+  await page.goto('/#/practise/lately');
+  await expect(page.getByRole('heading', { name: 'Practise · Missed this month' })).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '2');
+  await shot(page, testInfo, '102-practise-missed-lately');
+
   // The whole page: the leech is left out and named, with a link to give it a new approach.
   await page.goto(`/#/practise/${learned.id}`);
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '4');

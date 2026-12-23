@@ -1434,6 +1434,39 @@ export async function missedToday(db: D1Database, dayStart: Date): Promise<Misse
   return rows.results.map(({ wordId, pageId }) => ({ wordId, pageId }));
 }
 
+/** How far back "missed lately" looks, and the most words it gives. */
+export const MISSED_DAYS = 30;
+export const MISSED_MOST = 30;
+
+/**
+ * Words missed lately: answered Again in review over the last MISSED_DAYS,
+ * or still more often wrong than right in kanji test practice (its word
+ * questions, last answered in that time; it keeps totals, not when each
+ * miss was, so such a question counts once). Only words review still asks,
+ * on their learned pages: at most MISSED_MOST, the most missed.
+ */
+export async function missedLately(db: D1Database, now: Date): Promise<MissedWord[]> {
+  const rows = await db
+    .prepare(
+      `WITH missed AS (
+         SELECT word_id AS id, COUNT(*) AS n FROM review_log
+         WHERE kind = 'review' AND rating = ?1 AND reviewed_at >= ?2 GROUP BY word_id
+         UNION ALL
+         SELECT CAST(substr(question, instr(question, ':') + 1) AS INTEGER), 1 FROM kanji_practice
+         WHERE question NOT LIKE 'meaning:%' AND misses > rights AND updated_at >= ?2
+       )
+       SELECT w.id AS wordId, pw.page_id AS pageId
+       FROM missed m JOIN words w ON w.id = m.id
+       JOIN page_words pw ON pw.word_id = w.id JOIN pages p ON p.id = pw.page_id
+       WHERE w.status = 'graduated' AND w.leech_at IS NULL AND p.stage = 'graduated'
+       GROUP BY w.id, pw.page_id
+       ORDER BY SUM(m.n) DESC, w.id LIMIT ?3`,
+    )
+    .bind(Rating.Again, iso(new Date(now.getTime() - MISSED_DAYS * 86_400_000)), MISSED_MOST)
+    .all<MissedWord>();
+  return rows.results;
+}
+
 /** Words on pages started since the study day began (pages you shape count what they hold now). */
 export async function newWordsToday(db: D1Database, dayStart: Date): Promise<number> {
   const row = await db
