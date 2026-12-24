@@ -394,6 +394,13 @@ and each kun stem (`kunBoxes`), since a bare reading is a random sound
 and a word is what anchors it (Mikita, 21 Dec: the goal is to recognise
 and read words).
 
+- **A side missed** (Again) comes back later in the session as practice,
+  as a word does, and first you go over it once while the answer shows
+  (Mikita, 24 Dec): a reading asked in a word is typed as the word
+  (`TypeItOnce`, shared with word review), a reading asked alone is typed
+  into its boxes again, and writing is traced once over a faint copy
+  (the batch introduction's pad). A missed meaning only comes back: there
+  is nothing to type for it.
 - **Readings asked** are the ones the kanji's lesson words use
   (`usedReadings`, the same words a batch introduction shows: the lesson's
   linked words and the course list's words in no lesson), unless one is

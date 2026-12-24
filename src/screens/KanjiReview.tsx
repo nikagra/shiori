@@ -8,7 +8,8 @@ import { KanjiFacts } from '../components/KanjiFacts';
 import { DailyNext, type ReviewKind } from '../components/dailyReview';
 import { WritingPrompt } from '../components/KanjiQuestion';
 import { StrokeOrder } from '../components/StrokeOrder';
-import { KanaInput, Notice, plural, SpeakButton } from '../components/ui';
+import { KanaInput, Notice, plural, SpeakButton, TypeItOnce } from '../components/ui';
+import { retryAt } from '../../shared/pageSession';
 import { checkReading } from '../../shared/kana';
 import { checkReadings, KANJI_PER_GO, readingBoxes, VECTOR_LABELS, type KanjiReviewCard, type KanjiReviewItem, type ReadingAnswer } from '../../shared/kanjiReview';
 import { writingPrompt } from '../../shared/kanjiTest';
@@ -20,14 +21,16 @@ import { kunReading } from '../../shared/kanjiEntry';
 // and its on and kun readings. Writing and the others come on different
 // days (oneKindToday; Mikita, 16 Dec), so neither gives the other away.
 // Each side is graded on its own. A side missed comes back later in the
-// session as practice (not graded), as word review does.
+// session as practice (not graded), as word review does, and first you go
+// over it once while it shows (Mikita, 24 Dec): type the reading you missed,
+// or trace the kanji you couldn't write. A missed meaning only comes back.
 
 /** A kanji in this session; `retry`: its sides missed earlier, asked again as practice. */
 type SessionKanji = KanjiReviewItem & { retry?: number };
 
 /** then: part of Today's daily review (#/kanji-review?then=pairs), so those due come next. */
 export function KanjiReview({ then = [] }: { then?: ReviewKind[] }) {
-  const { items, item, position, total, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
+  const { items, item, index, length, position, total, left, graded, error, setError, showIntervals, load, next } = useReviewSession<SessionKanji>(api.kanjiReview);
 
   if (error) return <Notice kind="error">{error}</Notice>;
   if (!items) return <p className="muted">Loading…</p>;
@@ -64,6 +67,7 @@ export function KanjiReview({ then = [] }: { then?: ReviewKind[] }) {
       item={item}
       position={position}
       total={total}
+      comesBackAfter={retryAt(index, length) - index - 1}
       showIntervals={showIntervals}
       onError={setError}
       onDone={(missed) => next(missed.length ? { ...item, cards: missed } : undefined)}
@@ -76,6 +80,7 @@ function KanjiReviewCardView({
   item,
   position,
   total,
+  comesBackAfter,
   showIntervals,
   onDone,
   onError,
@@ -83,6 +88,8 @@ function KanjiReviewCardView({
   item: SessionKanji;
   position: number;
   total: number;
+  /** Other kanji before a missed side comes back. */
+  comesBackAfter: number;
   showIntervals: boolean;
   /** Every side answered; `missed`: the ones to ask again later today. */
   onDone: (missed: KanjiReviewCard[]) => void;
@@ -111,6 +118,7 @@ function KanjiReviewCardView({
         item={item}
         card={card}
         retry={retry}
+        comesBackAfter={comesBackAfter}
         showIntervals={showIntervals}
         onRevealed={() => setWritten(true)}
         onError={onError}
@@ -144,6 +152,7 @@ function Side({
   item,
   card,
   retry,
+  comesBackAfter,
   showIntervals,
   onRevealed,
   onError,
@@ -152,6 +161,7 @@ function Side({
   item: SessionKanji;
   card: KanjiReviewCard;
   retry: boolean;
+  comesBackAfter: number;
   showIntervals: boolean;
   /** Writing's answer is showing: the kanji can show. */
   onRevealed: () => void;
@@ -163,6 +173,10 @@ function Side({
   const [shown, setShown] = useState(false);
   const [typed, setTyped] = useState<{ answers: ReadingAnswer[]; right: boolean; typo: boolean } | null>(null);
   const [gaveUp, setGaveUp] = useState(false);
+  // After Again: go over the side once while it shows, then it comes back.
+  const [copying, setCopying] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [copyTries, setCopyTries] = useState(0);
   const { sending, saveError, save } = useSaveGrade(onError);
   const started = useRef(Date.now());
   // A writing question gives one of your words in kana, a different one each time when there are several.
@@ -191,9 +205,12 @@ function Side({
     else reveal();
   };
 
+  // A missed meaning has nothing to type: it only comes back.
+  const missed = (again: boolean) => (again && card.vector !== 'meaning' ? setCopying(true) : onNext(again));
+
   const grade = async (rating: number) => {
-    if (sending) return;
-    if (retry) return onNext(rating === AGAIN);
+    if (sending || copying) return;
+    if (retry) return missed(rating === AGAIN);
     const sent = await save(() =>
       api.submitKanjiReview(card.cardId, {
         rating,
@@ -203,10 +220,11 @@ function Side({
         due: card.due,
       }),
     );
-    if (sent.ok) onNext(rating === AGAIN);
+    if (sent.ok) missed(rating === AGAIN);
   };
 
-  useReviewKeys({ answered, passed, retry, revealable: !reading, onReveal: reveal, onDontKnow: dontKnow, onGrade: grade });
+  useReviewKeys({ answered, passed, retry, revealable: !reading, onReveal: reveal, onDontKnow: dontKnow, onGrade: grade }, !copying);
+  const backText = comesBackAfter > 0 ? `It comes back after ${plural(comesBackAfter, 'other kanji', 'other kanji')}.` : 'Then it comes back.';
 
   const question =
     card.vector === 'writing' ? (
@@ -322,7 +340,43 @@ function Side({
         />
       )}
       {!answered && <RevealButtons onDontKnow={dontKnow} onReveal={reading ? undefined : reveal} />}
-      {answered && (
+      {copying &&
+        (inWord ? (
+          <TypeItOnce word={inWord} back={comesBackAfter} unit={['other kanji', 'other kanji']} inputKey="copy" copied={copied} onMiss={setCopied} onDone={() => onNext(true)} />
+        ) : reading ? (
+          <section className="stack stack--tight" aria-label="Type it once">
+            <p className="small" data-testid="encode-prompt">
+              Type <span lang="ja">{asked.join('、')}</span> once while you look at {asked.length === 1 ? 'it' : 'them'}. {backText}
+            </p>
+            <ReadingBoxes
+              key={copyTries}
+              literal={item.literal}
+              kind={card.vector as 'on' | 'kun'}
+              readings={asked}
+              onCheck={(values) => {
+                if (checkReadings(values, asked, card.vector as 'on' | 'kun').right) return onNext(true);
+                setCopied(values.join(', '));
+                setCopyTries((n) => n + 1);
+              }}
+            />
+            {copied !== null && (
+              <p className="result result--wrong" data-testid="copy-result">
+                Not quite: you typed “{copied || '—'}”. Type <span lang="ja">{asked.join('、')}</span>.
+              </p>
+            )}
+          </section>
+        ) : (
+          <section className="stack stack--tight" aria-label="Trace it once">
+            <p className="small" data-testid="encode-prompt">
+              Trace <span lang="ja">{item.literal}</span> once over the faint copy, in stroke order. {backText}
+            </p>
+            <DrawingPad count={1} ghost={[item.literal]} />
+            <button className="button button--primary button--wide" onClick={() => onNext(true)}>
+              Done
+            </button>
+          </section>
+        ))}
+      {answered && !copying && (
         <ReviewGrades
           retry={retry}
           passed={passed}

@@ -53,6 +53,19 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await shot(page, testInfo, '142b-kanji-review-kun-miss');
   await page.getByRole('button', { name: 'Continue' }).click();
 
+  // Missed: type the word once while it shows, as in word review (Mikita, 24 Dec), then it comes back.
+  await expect(page.getByTestId('encode-prompt')).toContainText('Type あかるい once');
+  await expect(page.getByTestId('encode-prompt')).toContainText('It comes back after 1 other kanji.');
+  await expect(page.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+  await page.getByLabel('Type the word').fill('akai');
+  await page.getByLabel('Type the word').press('Enter');
+  await expect(page.getByTestId('copy-result')).toContainText('you typed “あかい”');
+  await expect(card).toHaveAttribute('data-vector', 'kun');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '142c-kanji-review-type-it-once');
+  await page.getByLabel('Type the word').fill('akarui');
+  await page.getByLabel('Type the word').press('Enter');
+
   // 夜 (L10): meaning, then kun よる; no on side (no word reads it ヤ).
   await expect(card).toHaveAttribute('data-vector', 'meaning');
   await page.getByRole('button', { name: 'Show answer' }).click();
@@ -104,7 +117,16 @@ test('writing alone is asked from a word in kana, as the test asks', async ({ pa
   await page.getByRole('button', { name: 'Show answer' }).click();
   await expect(page.getByTestId('review-kanji')).toHaveText('明');
   await page.getByRole('button', { name: 'Good' }).click();
-  // 夜 from 夜 (よる), then done.
+  // 夜 from 夜 (よる): missed, so traced once over a faint copy before it comes back.
+  await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[よる]');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await page.getByRole('button', { name: 'Again' }).click();
+  await expect(page.getByTestId('encode-prompt')).toContainText('Trace 夜 once over the faint copy');
+  await expect(page.getByRole('button', { name: 'Again' })).toHaveCount(0);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '140b-kanji-review-trace-once');
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByTestId('retry-badge')).toBeVisible();
   await expect(page.getByTestId('writing-prompt')).toHaveAttribute('aria-label', '[よる]');
 });
 

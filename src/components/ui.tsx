@@ -328,12 +328,13 @@ export function useKeys(handlers: Record<string, () => void>, active = true) {
 
 /**
  * After a miss: type the word once while looking at it, then it comes back
- * after `back` other cards. Shared by the page drill and review.
+ * after `back` other cards. Shared by the page drill, review and kanji review.
  */
 export function TypeItOnce({
   word,
   back,
   where = '',
+  unit = ['other card', 'other cards'],
   inputKey,
   copied,
   onMiss,
@@ -343,6 +344,8 @@ export function TypeItOnce({
   back: number;
   /** Where to look, e.g. " in its spot" on the page. */
   where?: string;
+  /** What comes between it and its return: other cards, or other kanji in kanji review. */
+  unit?: [string, string];
   inputKey: string;
   /** What was typed last, when it wasn't the word. */
   copied: string | null;
@@ -353,7 +356,7 @@ export function TypeItOnce({
     <section className="stack stack--tight" aria-label="Type it once">
       <p className="small" data-testid="encode-prompt">
         Type <span lang="ja">{word.kana}</span> once while you look at it{where}.{' '}
-        {back > 0 ? `It comes back after ${plural(back, 'other card')}.` : 'Then it comes back.'}
+        {back > 0 ? `It comes back after ${plural(back, ...unit)}.` : 'Then it comes back.'}
       </p>
       <KanaInput
         key={inputKey}

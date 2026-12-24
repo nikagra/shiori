@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-22)
+## Status (2026-12-24)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -27,7 +27,8 @@ here (status notes and finished steps up to 17 Dec 2026), see
 - **Kanji**: courses with lessons built in the app (Sakura N4, 20 lessons),
   words linked to lessons, batches of three to learn, FSRS review of
   writing, meaning and each reading (a reading asked inside one of your
-  words), test practice, and lesson and summary tests with readiness.
+  words; a side missed is typed or traced once while it shows, as words
+  are), test practice, and lesson and summary tests with readiness.
 - **Pairs**: sets of pairs learned as one item (jidoushi first), Mikita's
   53 to start, learned a group at a time and reviewed both ways as part of
   the daily review, and a set's test practice in the school test's shape,
