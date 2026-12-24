@@ -13,6 +13,8 @@ export interface CaptionLine {
   /** Seconds into the video. */
   at: number;
   text: string;
+  /** When its last word starts, from WebVTT's word times, when it has them. */
+  last?: number;
 }
 
 const BELL = /\[ベル\]/;
@@ -44,7 +46,8 @@ export function readCaptions(text: string): CaptionLine[] {
     for (const row of rows.slice(timing + 1)) {
       const clean = row.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
       if (!clean || recent.includes(clean)) continue;
-      lines.push({ at, text: clean });
+      const words = [...row.matchAll(/<(\d+:\d{2}:\d{2}\.\d+)>/g)].map((w) => seconds(w[1]));
+      lines.push(words.length ? { at, text: clean, last: words[words.length - 1] } : { at, text: clean });
       recent.push(clean);
       if (recent.length > 3) recent.shift();
     }
@@ -54,6 +57,9 @@ export function readCaptions(text: string): CaptionLine[] {
 
 /** Roughly how long a line takes to say: a fifth of a second a character, and a little to finish. */
 const sayingTime = (text: string) => text.replace(/\s/g, '').length * 0.2 + 0.8;
+
+/** When a line has been said: a second after its last word when the captions time words, else as long as it takes to say. */
+const saidBy = (line: CaptionLine) => (line.last !== undefined ? line.last + 1 : line.at + sayingTime(line.text));
 
 /**
  * Parts 3 and 4 say their answers aloud: "1", then the answer. Each starts a
@@ -100,14 +106,16 @@ const KANJI_DIGITS = '一二三四五六七八九';
  * 九番 at a line's start written as digits.
  */
 function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
-  return captions.flatMap(({ at, text }) =>
-    text
+  return captions.flatMap((line) => {
+    const parts = line.text
       .normalize('NFKC')
       .split(/(\[ベル\])/)
       .map((t) => t.trim())
       .filter(Boolean)
-      .map((t) => ({ at, text: t.replace(new RegExp(`^([${KANJI_DIGITS}])番`), (_, k: string) => `${KANJI_DIGITS.indexOf(k) + 1}番`) })),
-  );
+      .map((t) => ({ at: line.at, text: t.replace(new RegExp(`^([${KANJI_DIGITS}])番`), (_, k: string) => `${KANJI_DIGITS.indexOf(k) + 1}番`) }));
+    // The word times belong to the line as a whole: kept when it isn't split.
+    return parts.length === 1 && line.last !== undefined ? [{ ...parts[0], last: line.last }] : parts;
+  });
 }
 
 /**
@@ -133,7 +141,7 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
     const end = said[said.length - 1];
     if (end) {
       const options = open.part <= 2 ? 4 : 3;
-      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round((end.at + sayingTime(end.text)) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
+      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round(saidBy(end) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
     } else missing.push(`${open.part}-${open.number}`);
     open = null;
   };

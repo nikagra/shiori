@@ -11,23 +11,32 @@ test.beforeEach(async ({ request, page }) => {
   await page.route('https://www.youtube.com/iframe_api', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_PLAYER }));
 });
 
+// window.ytLikeIphone: seeks before the first play are ignored and the video starts from its cued start (or 0:00), as on an iPhone.
 const FAKE_PLAYER = `
 window.ytCalls = [];
 window.YT = {
   Player: class {
     constructor(el, opts) {
       this.opts = opts;
-      this.t = 0;
+      this.t = window.ytLikeIphone ? (window.ytIgnoreCue ? 0 : opts.playerVars.start || 0) : 0;
+      this.played = false;
+      window.ytPlayer = this;
       const box = document.createElement('div');
       box.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font:14px sans-serif';
       box.textContent = 'YouTube video ' + opts.videoId;
+      box.addEventListener('click', () => this.playVideo());
       el.replaceWith(box);
       setTimeout(() => opts.events.onReady && opts.events.onReady(), 10);
     }
-    seekTo(s) { this.t = s; window.ytCalls.push('seek ' + s); }
+    seekTo(s) {
+      window.ytCalls.push('seek ' + s);
+      if (window.ytLikeIphone && !this.played) return;
+      this.t = s;
+    }
     setPlaybackRate(r) { window.ytCalls.push('rate ' + r); }
     playVideo() {
       window.ytCalls.push('play');
+      this.played = true;
       clearInterval(this.timer);
       this.timer = setInterval(() => { this.t += 5; }, 30);
       this.opts.events.onStateChange && this.opts.events.onStateChange({ data: 1 });
@@ -105,6 +114,9 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await page.getByTestId('listening-pick-1').click();
   await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
   await expect(page.getByTestId('listening-transcript')).toContainText('店の人は何をいくつ持ってきますか?');
+  // It stopped too early: two seconds later from now on.
+  await page.getByTestId('listening-end-later').click();
+  await expect(page.getByTestId('listening-end-now')).toHaveText('Now ends at 2:30.');
   // Again, slower.
   await page.getByTestId('listening-slower').click();
   await expect.poll(async () => (await calls(page)).includes('rate 0.75')).toBe(true);
@@ -152,6 +164,27 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await page.getByTestId('listening-next').click();
   await expect(page.getByTestId('listening-done')).toHaveText('Done: 1 of 1 question right.');
   await expect(page.getByTestId('listening-more')).toHaveCount(0);
+});
+
+test('Listening on an iPhone: a seek ignored before the first play, or a tap on the video, still plays just the question', async ({ page, request }) => {
+  expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE] } })).ok()).toBeTruthy();
+  // The video starts from 0:00 whatever was asked: it's put back at the question and stops at its end.
+  await page.addInitScript(() => Object.assign(window, { ytLikeIphone: true, ytIgnoreCue: true }));
+  await page.goto('/#/listening/go');
+  await listen(page);
+  const pauses = (await calls(page)).filter((c) => c.startsWith('pause'));
+  expect(pauses).toHaveLength(1);
+  expect(pauses[0]).toMatch(/^pause 1(4[89]|5\d)$/);
+  expect((await calls(page)).filter((c) => c === 'seek 107').length).toBeGreaterThan(1);
+  await page.getByTestId('listening-pick-3').click();
+  await page.getByTestId('listening-next').click();
+
+  // 2: a tap on the video itself, before Listen, plays the question too.
+  await expect(page.getByTestId('listening-position')).toHaveText('2 of 3');
+  await page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls.splice(0));
+  await page.getByTestId('video-frame').click();
+  await expect(page.getByTestId('listening-pick-1')).toBeVisible();
+  expect((await calls(page)).filter((c) => c.startsWith('pause'))[0]).toMatch(/^pause 2(0[6-9]|1\d)$/);
 });
 
 test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {

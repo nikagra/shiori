@@ -157,6 +157,14 @@ describe('listening in the database', () => {
     expect((await listening.today(db, dayStart, now, 0)).questions).toEqual([expect.objectContaining({ id: b.id, picked: 4 })]);
   });
 
+  it('moves where a question ends, within reason', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const [q] = (await listening.today(db, dayStart, now, 1)).questions;
+    expect(await listening.setEnd(db, q.id, 150.04)).toEqual({ end: 150 });
+    expect((await listening.today(db, dayStart, now, 1)).questions[0].end).toBe(150);
+    await expect(listening.setEnd(db, q.id, 100)).rejects.toThrow('end must come after the start');
+  });
+
   it('deletes a test with its answers', async () => {
     await listening.saveTests(db, { tests: [sample()] }, now);
     const [q] = (await listening.today(db, dayStart, now, 1)).questions;
@@ -257,8 +265,11 @@ describe('a draft from captions', () => {
     ].join('\n');
     expect(readCaptions(vtt)).toEqual([
       { at: 107, text: '1番' },
-      { at: 109, text: '店で女の人と' },
+      { at: 109, text: '店で女の人と', last: 110 },
       { at: 112, text: '話しています。' },
     ]);
+    // A question ends a second after its last word, when the captions time words.
+    const timed = ['WEBVTT', '', '00:00:18.000 --> 00:00:20.000', '問題1', '', '00:01:40.000 --> 00:01:41.000', '[ベル]', '', '00:01:47.000 --> 00:01:49.000', '1番', '', '00:02:24.600 --> 00:02:38.500', '店<00:02:24.840><c>の</c><00:02:28.720><c>?</c>', ''].join('\n');
+    expect(draftQuestions(readCaptions(timed)).questions[0]).toMatchObject({ start: 107, end: 149.7 });
   });
 });

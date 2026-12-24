@@ -398,6 +398,8 @@ export const api = {
   listeningToday: (more = 0) => call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}`),
   /** Your answer (the first one counts): the right one and what was said. */
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),
+  /** Moves where a question ends (seconds into the video). */
+  setListeningEnd: (questionId: number, end: number) => call<{ end: number }>('PUT', `/listening/questions/${questionId}/end`, { end }),
   /** The right answer as the video shows it, for a question whose file didn't have it. */
   setListeningAnswer: (questionId: number, answer: number) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, { answer }),
   pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
