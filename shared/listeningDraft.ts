@@ -58,7 +58,7 @@ export function readCaptions(text: string): CaptionLine[] {
 /** Roughly how long a line takes to say: a fifth of a second a character, and a little to finish. */
 const sayingTime = (text: string) => text.replace(/\s/g, '').length * 0.2 + 0.8;
 
-/** When a line has been said: a second after its last word when the captions time words, else as long as it takes to say. */
+/** When a line has been said: a second after its last word starts, when the captions time words, else as long as it takes to say. */
 const saidBy = (line: CaptionLine) => (line.last !== undefined ? line.last + 1 : line.at + sayingTime(line.text));
 
 /**

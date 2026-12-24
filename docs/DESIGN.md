@@ -658,8 +658,9 @@ practised as the exam asks it: once, then a look at what was said.
 - **Drafting a file** (`npm run listening:draft`, `draftQuestions`): from the
   video's automatic Japanese captions (yt-dlp, on the Mac). A question runs
   from its number, said right after a bell, to a moment after the last line
-  said before the next bell, part or question (a second after its last word,
-  as the captions time words), so it stops before the video shows the answer. A number counts only when it's the next one of its part,
+  said before the next bell, part or question (a second after its last
+  word starts, when the captions time words), so it stops before the video
+  shows the answer. A number counts only when it's the next one of its part,
   so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
   too, so one missed number doesn't lose the rest of the part; the script
   names the missing ones). In parts 3-4 each answer gets its line, and a
@@ -675,7 +676,7 @@ practised as the exam asks it: once, then a look at what was said.
   once it's done, so the streak isn't lost in the morning).
 - **A question** (`#/listening/go`): the video, without its controls, plays
   from start to end once (`useYouTubeSegment` stops it there, or where the
-  video ends or a tap pauses it); the answers appear only then. Your first answer is the one kept
+  video ends); the answers appear only then. Your first answer is the one kept
   (`listening_answers`), as in the exam. Then the right one, or, when the
   file doesn't know it, "Which answer does the video show?" (the pause after
   the question, played on "Show it in the video"), which saves it for the
@@ -686,9 +687,11 @@ practised as the exam asks it: once, then a look at what was said.
   the jump to the question before the video has played and start at 0:00,
   so the player watches the clock: well outside the question, it's put
   back at its start (Mikita, 24 Dec: it played on into the next question).
-  A pause by a tap waits; the video's own end ends it. "Too early / Too
-  late" moves the question's end by 2 s and keeps it (a newer file's times
-  replace it); too early, before you pick, plays the rest at once.
+  A pause by a tap waits; the video's own end ends it. Once heard, a tap on
+  the video just plays on, towards the answer it shows. "Too early / Too
+  late" moves the question's end by 2 s and keeps it (adding the test's
+  file again puts back the file's end); too early, before you pick, plays
+  the rest at once.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 

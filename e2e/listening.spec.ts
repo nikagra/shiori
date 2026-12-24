@@ -38,7 +38,7 @@ window.YT = {
       window.ytCalls.push('play');
       this.played = true;
       clearInterval(this.timer);
-      this.timer = setInterval(() => { this.t += 5; }, 30);
+      this.timer = setInterval(() => { this.t += 1; }, 30);
       this.opts.events.onStateChange && this.opts.events.onStateChange({ data: 1 });
     }
     pauseVideo() { clearInterval(this.timer); window.ytCalls.push('pause ' + Math.round(this.t)); }
@@ -117,9 +117,11 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   // It stopped too early: two seconds later from now on.
   await page.getByTestId('listening-end-later').click();
   await expect(page.getByTestId('listening-end-now')).toHaveText('Now ends at 2:30.');
-  // Again, slower.
+  // Again, slower, and stopped halfway.
   await page.getByTestId('listening-slower').click();
   await expect.poll(async () => (await calls(page)).includes('rate 0.75')).toBe(true);
+  await page.getByTestId('listening-stop').click();
+  await expect(page.getByTestId('listening-slower')).toBeEnabled();
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '194-listening-result');
   await page.getByTestId('listening-next').click();
@@ -185,6 +187,21 @@ test('Listening on an iPhone: a seek ignored before the first play, or a tap on 
   await page.getByTestId('video-frame').click();
   await expect(page.getByTestId('listening-pick-1')).toBeVisible();
   expect((await calls(page)).filter((c) => c.startsWith('pause'))[0]).toMatch(/^pause 2(0[6-9]|1\d)$/);
+
+  // It stopped too early: the rest plays at once, before you pick.
+  await page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls.splice(0));
+  await page.getByTestId('listening-end-later').click();
+  await expect(page.getByTestId('listening-end-now')).toHaveText('Now ends at 3:28.');
+  await expect.poll(async () => (await calls(page)).some((c) => c.startsWith('pause'))).toBe(true);
+  expect(await calls(page)).toEqual(expect.arrayContaining(['seek 206', 'play']));
+
+  // Once answered, a tap on the video plays on (to the answer it shows), not the question again.
+  await page.getByTestId('listening-pick-1').click();
+  await expect(page.getByTestId('listening-result')).toBeVisible();
+  await page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls.splice(0));
+  await page.getByTestId('video-frame').click();
+  await page.waitForTimeout(500);
+  expect(await calls(page)).toEqual(['play']);
 });
 
 test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {

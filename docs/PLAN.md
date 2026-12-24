@@ -154,6 +154,12 @@ only on screen.
    pulling**. Getting captions needs yt-dlp on the Mac
    (`--extractor-args youtube:player_client=android_vr`); the repository
    holds no transcripts (it's public).
+   Fixed after Mikita's first try on the iPhone (24 Dec): the video
+   didn't stop there and played on into the next question. It now stops
+   at the question's end even when the iPhone ignores the jump to it, a
+   tap on the video plays the question, and "Too early / Too late" moves
+   and keeps a question's end. Open: where the video shows each answer,
+   so "Show it in the video" starts there.
 2. Why the other answers are wrong (rejected, changed, another person or
    time), the key sentence again with its text, missed words to a list,
    and which trap catches you most.

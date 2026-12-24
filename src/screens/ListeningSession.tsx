@@ -97,9 +97,10 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
   const [result, setResult] = useState<ListeningResult | null>(null);
   const [sending, setSending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  /** Where the question ends: moved by "Ended too early / too late". */
+  /** Where the question ends: moved by "Too early / Too late". */
   const [end, setEnd] = useState(question.end);
-  const player = useYouTubeSegment(question.videoId, { start: question.start, end }, () => setStep((s) => (s === 'listen' ? 'pick' : s)));
+  // A tap on the video plays the question only before it's heard: after, it just plays on (to the answer the video shows).
+  const player = useYouTubeSegment(question.videoId, { start: question.start, end }, step === 'listen', () => setStep((s) => (s === 'listen' ? 'pick' : s)));
   const part = LISTENING_PARTS[question.part];
   const options = Array.from({ length: question.options }, (_, i) => i + 1);
 
@@ -279,7 +280,7 @@ function Result({
   );
 }
 
-/** How far "Ended too early / too late" moves a question's end. */
+/** How far "Too early / Too late" moves a question's end. */
 const NUDGE = 2;
 
 /**
@@ -288,23 +289,30 @@ const NUDGE = 2;
  */
 function EndNudge({ questionId, end, disabled, onMoved }: { questionId: number; end: number; disabled: boolean; onMoved: (to: number, from: number) => void }) {
   const [moved, setMoved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const move = (by: number) =>
-    api.setListeningEnd(questionId, end + by).then(
-      (r) => {
-        setMoved(true);
-        setError(null);
-        onMoved(r.end, end);
-      },
-      (e: Error) => setError(e.message),
-    );
+  const move = (by: number) => {
+    if (saving) return;
+    setSaving(true);
+    api
+      .setListeningEnd(questionId, end + by)
+      .then(
+        (r) => {
+          setMoved(true);
+          setError(null);
+          onMoved(r.end, end);
+        },
+        (e: Error) => setError(e.message),
+      )
+      .finally(() => setSaving(false));
+  };
   return (
     <p className="row small muted" data-testid="listening-end-nudge">
       <span>Stopped in the wrong place?</span>
-      <button className="link-button" onClick={() => move(NUDGE)} disabled={disabled} data-testid="listening-end-later">
+      <button className="link-button" onClick={() => move(NUDGE)} disabled={disabled || saving} data-testid="listening-end-later">
         Too early
       </button>
-      <button className="link-button" onClick={() => move(-NUDGE)} disabled={disabled} data-testid="listening-end-earlier">
+      <button className="link-button" onClick={() => move(-NUDGE)} disabled={disabled || saving} data-testid="listening-end-earlier">
         Too late
       </button>
       {moved && <span data-testid="listening-end-now">Now ends at {clock(end)}.</span>}

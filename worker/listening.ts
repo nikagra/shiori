@@ -198,12 +198,12 @@ export async function setAnswer(db: D1Database, questionId: number, value: unkno
   return result({ ...row, answer: value as number }, row.picked);
 }
 
-/** Moves where a question ends (it stopped too early or too late), in seconds into the video. A newer file's times replace it. */
+/** Moves where a question ends (it stopped too early or too late), in seconds into the video. Adding its test's file again puts back the file's end. */
 export async function setEnd(db: D1Database, questionId: number, value: unknown): Promise<{ end: number }> {
   const row = await db.prepare('SELECT start_s FROM listening_questions WHERE id = ?').bind(questionId).first<{ start_s: number }>();
   if (!row) throw new AppError(404, 'question not found');
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= row.start_s || value > row.start_s + 600) throw new AppError(400, 'end must come after the start, within 10 minutes');
-  const end = Math.round(value * 10) / 10;
+  const end = typeof value === 'number' && Number.isFinite(value) ? Math.round(value * 10) / 10 : NaN;
+  if (!(end > row.start_s && end <= row.start_s + 600)) throw new AppError(400, 'end must come after the start, within 10 minutes');
   await db.prepare('UPDATE listening_questions SET end_s = ? WHERE id = ?').bind(end, questionId).run();
   return { end };
 }
