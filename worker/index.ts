@@ -293,13 +293,14 @@ app.get('/kanji-review/count', async (c) => {
 });
 
 app.post('/kanji-review/:cardId', async (c) => {
-  const body = await c.req.json<{ rating?: unknown; answer?: unknown; correct?: unknown; durationMs?: unknown; due?: unknown }>();
+  const body = await c.req.json<{ rating?: unknown; hintUsed?: unknown; answer?: unknown; correct?: unknown; durationMs?: unknown; due?: unknown }>();
   return c.json(
     await submitKanjiReview(
       c.env.DB,
       {
         cardId: intParam(c.req.param('cardId'), 'cardId'),
         rating: gradeParam(body.rating),
+        hintUsed: body.hintUsed === true,
         answer: typeof body.answer === 'string' ? body.answer.slice(0, 200) : null,
         correct: typeof body.correct === 'boolean' ? body.correct : null,
         durationMs: typeof body.durationMs === 'number' ? Math.round(body.durationMs) : null,

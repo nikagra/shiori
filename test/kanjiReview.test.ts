@@ -214,12 +214,13 @@ describe('kanji review', () => {
     // The same answer again (a retry after a lost reply) changes nothing.
     expect(await submitKanjiReview(db, { cardId: meaning.cardId, rating: Rating.Again, answer: null, correct: null, durationMs: 900, due: meaning.due }, now)).toEqual(graded);
     await submitKanjiReview(db, { cardId: kun.cardId, rating: Rating.Good, answer: 'よあけ', correct: true, durationMs: 3000, due: kun.due }, now);
-    await submitKanjiReview(db, { cardId: kun2.cardId, rating: Rating.Good, answer: 'よる', correct: true, durationMs: 3000, due: kun2.due }, now);
+    // Easy after looking at the word's meaning counts as Hard.
+    expect((await submitKanjiReview(db, { cardId: kun2.cardId, rating: Rating.Easy, hintUsed: true, answer: 'よる', correct: true, durationMs: 3000, due: kun2.due }, now)).rating).toBe(Rating.Hard);
     const log = await db.prepare('SELECT vector, reading, rating, answer, correct FROM kanji_review_log ORDER BY id').all();
     expect(log.results).toEqual([
       { vector: 'meaning', reading: '', rating: Rating.Again, answer: null, correct: null },
       { vector: 'kun', reading: 'よ', rating: Rating.Good, answer: 'よあけ', correct: 1 },
-      { vector: 'kun', reading: 'よる', rating: Rating.Good, answer: 'よる', correct: 1 },
+      { vector: 'kun', reading: 'よる', rating: Rating.Hard, answer: 'よる', correct: 1 },
     ]);
     // Again brings the meaning back tomorrow, not today: today's retries are practice. Writing, still due, waits for a day of its own.
     expect((await kanjiReviewQueue(db, dict, dayStart, dayEnd, now)).total).toBe(0);

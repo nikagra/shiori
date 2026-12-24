@@ -394,6 +394,21 @@ and each kun stem (`kunBoxes`), since a bare reading is a random sound
 and a word is what anchors it (Mikita, 21 Dec: the goal is to recognise
 and read words).
 
+- **A side missed** (Again) comes back later in the session as practice,
+  as a word does, and first you go over it once while the answer shows
+  (Mikita, 24 Dec): a reading asked in a word is typed as the word
+  (`TypeItOnce`, shared with word review), a reading asked alone is typed
+  into its boxes again, and writing is traced once over a faint copy
+  (the batch introduction's pad; Done once a stroke is drawn). A reading
+  in a word is typed in kana, and one asked alone as its boxes take it
+  (あか for あか.るい). A missed meaning only comes back: there is nothing
+  to type for it.
+- **A reading's hint**: "What does the word mean?" (or the kanji's meaning
+  for a reading asked alone) caps the grade at Hard, as a word's page hint
+  does (the grade buttons on the screen, `capForHint` on the server). After a reading in a word, the
+  answer lists every kanji in the word (`KanjiStrip`), the one asked set
+  apart, so a neighbour you don't know yet (過 in 過去) is explained; the
+  asked kanji's readings stay hidden while one is still to be asked.
 - **Readings asked** are the ones the kanji's lesson words use
   (`usedReadings`, the same words a batch introduction shows: the lesson's
   linked words and the course list's words in no lesson), unless one is

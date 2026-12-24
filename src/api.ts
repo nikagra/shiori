@@ -315,7 +315,7 @@ export const api = {
   /** Kanji due today, and how many are introduced (in review at all). */
   kanjiReviewCount: () => call<{ due: number; introduced: number }>('GET', `/kanji-review/count?${dayQuery()}`),
   /** Grades one side of a kanji. `due`: as shown, so a retried answer that already got through isn't counted twice. */
-  submitKanjiReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
+  submitKanjiReview: (cardId: number, body: { rating: number; hintUsed?: boolean; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number }>('POST', `/kanji-review/${cardId}`, body),
   kanjiTest: () => call<KanjiTestData>('GET', '/kanji-test'),
   /** Every planned kanji test, the dated ones first by date. */

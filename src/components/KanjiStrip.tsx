@@ -54,6 +54,7 @@ export function KanjiStrip({
   reading,
   notes,
   marked,
+  noReadings,
 }: {
   /** A word's written form, or any text: its kanji are shown, each once. */
   text: string | null;
@@ -66,6 +67,8 @@ export function KanjiStrip({
   notes?: Record<string, string>;
   /** Kanji to set apart (the ones a question asks about). */
   marked?: readonly string[];
+  /** Kanji shown without their readings (one whose readings a question still asks). */
+  noReadings?: readonly string[];
 }) {
   const kanji = useKanji(text);
   if (kanji.length === 0) return null;
@@ -88,16 +91,18 @@ export function KanjiStrip({
               {entry && (
                 <span className="kanji-strip__text">
                   <span className="kanji-strip__meaning">{kanjiMeanings(entry)}</span>
-                  <span className="kanji-strip__readings" lang="ja">
-                    {readingsIn(entry, over.get(literal))
-                      .slice(0, 4)
-                      .map((r, i) => (
-                        <Fragment key={r.reading}>
-                          {i > 0 && '、'}
-                          {r.used ? <strong className="kanji-strip__used">{r.reading}</strong> : r.reading}
-                        </Fragment>
-                      ))}
-                  </span>
+                  {!noReadings?.includes(literal) && (
+                    <span className="kanji-strip__readings" lang="ja">
+                      {readingsIn(entry, over.get(literal))
+                        .slice(0, 4)
+                        .map((r, i) => (
+                          <Fragment key={r.reading}>
+                            {i > 0 && '、'}
+                            {r.used ? <strong className="kanji-strip__used">{r.reading}</strong> : r.reading}
+                          </Fragment>
+                        ))}
+                    </span>
+                  )}
                 </span>
               )}
               {notes?.[literal] && <span className="kanji-strip__note">{notes[literal]}</span>}
