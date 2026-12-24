@@ -21,7 +21,7 @@
     "hono": "^4.13.27",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "ts-fsrs": "^5.4.2",
+    "ts-fsrs": "^6.0.1",
     "wanakana": "^5.3.1"
   },
   "devDependencies": {
