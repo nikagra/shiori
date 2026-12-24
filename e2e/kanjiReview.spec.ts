@@ -123,6 +123,16 @@ test('writing alone is asked from a word in kana, as the test asks', async ({ pa
   await page.getByRole('button', { name: 'Again' }).click();
   await expect(page.getByTestId('encode-prompt')).toContainText('Trace 夜 once over the faint copy');
   await expect(page.getByRole('button', { name: 'Again' })).toHaveCount(0);
+  // Done once something is traced.
+  await expect(page.getByRole('button', { name: 'Done' })).toBeDisabled();
+  const square = page.getByRole('img', { name: /tracing 夜/ });
+  await square.scrollIntoViewIfNeeded();
+  const box = (await square.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.3);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(box.x + box.width * (0.2 + 0.12 * i), box.y + box.height * 0.3);
+  await page.mouse.up();
+  await expect(square).toHaveAccessibleName(/1 strokes/);
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '140b-kanji-review-trace-once');
   await page.getByRole('button', { name: 'Done' }).click();
@@ -157,4 +167,59 @@ test('a kanji’s page: the readings asked, switched on or off by hand', async (
   // In review, 夜 now asks no on reading.
   await page.goto('/#/kanji-review');
   await expect(page.getByTestId('kanji-review-card').getByLabel('Sides today')).toHaveText(/^Meaning\s*Kun reading$/);
+});
+
+test('a reading asked alone: its meaning as a hint caps the grade, and a miss is typed into its boxes once', async ({ page, request }, testInfo) => {
+  await introduced(request);
+  // 夜's on reading ヤ, which none of your words uses, switched on by hand: asked on its own.
+  const day = studyDay();
+  expect((await request.get('/api/kanji-review', { params: { dayStart: day.start.toISOString(), dayEnd: day.end.toISOString() } })).ok()).toBeTruthy();
+  expect((await request.put(`/api/kanji/${encodeURIComponent('夜')}/readings`, { data: { reading: 'ヤ', asked: true } })).ok()).toBeTruthy();
+  expect((await request.post('/api/test/kanji-due', { data: { vectors: ['on'] } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-review');
+  const card = page.getByTestId('kanji-review-card');
+  await expect(card).toHaveAttribute('data-vector', 'on');
+  await expect(page.getByTestId('review-kanji')).toHaveText('夜');
+
+  // The hint: the kanji's meaning, and the grade capped at Hard.
+  await page.getByRole('button', { name: 'What does it mean? (caps the grade at Hard)' }).click();
+  await expect(page.getByTestId('reading-hint')).toContainText('night');
+  await page.getByLabel(/On reading 1 of 1/).fill('yo');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByTestId('typed-result')).toContainText('Not quite');
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  // Missed: typed once into its box, as the box takes it.
+  await expect(page.getByTestId('encode-prompt')).toContainText('Type ヤ once');
+  await page.getByLabel(/On reading 1 of 1/).fill('yo');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByTestId('copy-result')).toContainText('you typed “よ”');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '146-kanji-review-type-reading-once');
+  await page.getByLabel(/On reading 1 of 1/).fill('ya');
+  await page.getByRole('button', { name: 'Check' }).click();
+
+  // Back as practice: right now, and the hint caps nothing there.
+  await expect(page.getByTestId('retry-badge')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'What does it mean?' })).toBeVisible();
+  await page.getByLabel(/On reading 1 of 1/).fill('ya');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByTestId('kanji-review-done')).toBeVisible();
+});
+
+test('a reading in a word: the word’s meaning as a hint caps the grade at Hard', async ({ page, request }) => {
+  await introduced(request);
+  const day = studyDay();
+  expect((await request.get('/api/kanji-review', { params: { dayStart: day.start.toISOString(), dayEnd: day.end.toISOString() } })).ok()).toBeTruthy();
+  expect((await request.post('/api/test/kanji-due', { data: { vectors: ['kun'] } })).ok()).toBeTruthy();
+  await page.goto('/#/kanji-review');
+  await expect(page.getByTestId('reading-word')).toHaveText('明るい');
+  await expect(page.getByTestId('reading-hint')).toHaveCount(0);
+  await page.getByRole('button', { name: 'What does the word mean? (caps the grade at Hard)' }).click();
+  await expect(page.getByTestId('reading-hint')).toHaveText('bright');
+  await page.getByLabel('Reading of 明るい').fill('akarui');
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.getByRole('button', { name: 'Hard' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Good' })).toBeDisabled();
 });

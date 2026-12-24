@@ -328,7 +328,8 @@ export function useKeys(handlers: Record<string, () => void>, active = true) {
 
 /**
  * After a miss: type the word once while looking at it, then it comes back
- * after `back` other cards. Shared by the page drill, review and kanji review.
+ * after `back` others. Shared by the page drill, review and kanji review,
+ * which gives its own boxes (`children`) for a kanji's readings.
  */
 export function TypeItOnce({
   word,
@@ -339,6 +340,7 @@ export function TypeItOnce({
   copied,
   onMiss,
   onDone,
+  children,
 }: {
   word: Pick<Word, 'kanji' | 'kana'>;
   back: number;
@@ -351,19 +353,22 @@ export function TypeItOnce({
   copied: string | null;
   onMiss: (typed: string) => void;
   onDone: () => void;
+  /** Its own input in place of one kana box; it checks the answer itself. */
+  children?: ReactNode;
 }) {
   return (
     <section className="stack stack--tight" aria-label="Type it once">
       <p className="small" data-testid="encode-prompt">
-        Type <span lang="ja">{word.kana}</span> once while you look at it{where}.{' '}
-        {back > 0 ? `It comes back after ${plural(back, ...unit)}.` : 'Then it comes back.'}
+        Type <span lang="ja">{word.kana}</span> once while you look at it{where}. <ComesBack back={back} unit={unit} />
       </p>
-      <KanaInput
-        key={inputKey}
-        label="Type the word"
-        placeholder="type it while you look (romaji works)"
-        onSubmit={(value) => (checkReading(value, word).correct ? onDone() : onMiss(value))}
-      />
+      {children ?? (
+        <KanaInput
+          key={inputKey}
+          label="Type the word"
+          placeholder="type it while you look (romaji works)"
+          onSubmit={(value) => (checkReading(value, word).correct ? onDone() : onMiss(value))}
+        />
+      )}
       {copied !== null && (
         <p className="result result--wrong" data-testid="copy-result">
           Not quite: you typed “{copied || '—'}”. Type <span lang="ja">{word.kana}</span>.
@@ -371,6 +376,11 @@ export function TypeItOnce({
       )}
     </section>
   );
+}
+
+/** When a missed card comes back: after `back` others, or next. */
+export function ComesBack({ back, unit = ['other card', 'other cards'] }: { back: number; unit?: [string, string] }) {
+  return <>{back > 0 ? `It comes back after ${plural(back, ...unit)}.` : 'Then it comes back.'}</>;
 }
 
 /**

@@ -16,7 +16,7 @@ import {
   type KanjiVector,
 } from '../shared/kanjiReview';
 import { lessonWordsWith, toTestWord, type TestWord } from '../shared/kanjiTest';
-import { graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
+import { capForHint, graduate, intervals, review, type Grade, type StoredCard } from '../shared/scheduler';
 import { AppError, iso, toWord, type WordRow } from './db';
 import { kanjiParam } from './kanjiPages';
 import { kanjiTestWords } from './kanjiPractice';
@@ -242,12 +242,15 @@ export interface KanjiReviewInput {
   answer: string | null;
   correct: boolean | null;
   durationMs: number | null;
+  /** A reading's hint (the word's meaning) was looked at: the grade is capped at Hard, as a word's page hint is. */
+  hintUsed?: boolean;
   /** The card's due date when it was shown: an answer that already got through changes nothing the second time. */
   due: string | null;
 }
 
 /** Grades one side of a kanji, as a word's card is graded (shared/scheduler.ts). */
-export async function submitKanjiReview(study: D1Database, input: KanjiReviewInput, now: Date): Promise<{ due: string; rating: Grade }> {
+export async function submitKanjiReview(study: D1Database, given: KanjiReviewInput, now: Date): Promise<{ due: string; rating: Grade }> {
+  const input = { ...given, rating: capForHint(given.rating, Boolean(given.hintUsed)) };
   const row = await study
     .prepare('SELECT id, literal, vector, reading, due, fsrs FROM kanji_cards WHERE id = ?')
     .bind(input.cardId)

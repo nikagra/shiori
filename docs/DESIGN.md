@@ -399,8 +399,15 @@ and read words).
   (Mikita, 24 Dec): a reading asked in a word is typed as the word
   (`TypeItOnce`, shared with word review), a reading asked alone is typed
   into its boxes again, and writing is traced once over a faint copy
-  (the batch introduction's pad). A missed meaning only comes back: there
-  is nothing to type for it.
+  (the batch introduction's pad; Done once a stroke is drawn). A reading
+  in a word is typed in kana, and one asked alone as its boxes take it
+  (あか for あか.るい). A missed meaning only comes back: there is nothing
+  to type for it.
+- **A reading's hint**: "What does the word mean?" (or the kanji's meaning
+  for a reading asked alone) caps the grade at Hard, as a word's page hint
+  does (`capForHint`, also on the server). After a reading in a word, the
+  answer lists every kanji in the word (`KanjiStrip`), the one asked set
+  apart, so a neighbour you don't know yet (過 in 過去) is explained.
 - **Readings asked** are the ones the kanji's lesson words use
   (`usedReadings`, the same words a batch introduction shows: the lesson's
   linked words and the course list's words in no lesson), unless one is

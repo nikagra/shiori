@@ -134,7 +134,8 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
 }
 
 /** `ghost`: a kanji per square shown faintly, to trace over (a batch introduction). */
-export function DrawingPad({ count, ghost }: { count: number; ghost?: readonly string[] }) {
+/** onDrawn: whether anything is drawn now, after each stroke, Undo or Clear. */
+export function DrawingPad({ count, ghost, onDrawn }: { count: number; ghost?: readonly string[]; onDrawn?: (drawn: boolean) => void }) {
   const empty = () => Array.from({ length: count }, (): Strokes => []);
   const [squares, setSquares] = useState<Strokes[]>(empty);
   // Undo takes back the last stroke drawn, in whichever square.
@@ -147,6 +148,8 @@ export function DrawingPad({ count, ghost }: { count: number; ghost?: readonly s
     setSquares(empty());
     setOrder([]);
   }
+  const drawn = order.length > 0;
+  useEffect(() => onDrawn?.(drawn), [drawn]);
   return (
     <section className="drawing-pad stack stack--tight" aria-label="Drawing pad" data-testid="drawing-pad">
       <div className={`drawing-pad__squares${count <= 2 ? ` drawing-pad__squares--${count}` : ''}`}>
