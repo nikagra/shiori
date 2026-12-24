@@ -26,15 +26,15 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.2",
-    "@cloudflare/workers-types": "^5.20261216.1",
-    "@playwright/test": "^1.63.0",
-    "@types/node": "^26.6.5",
-    "@types/react": "^19.3.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.1.2",
-    "typescript": "^7.0.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vitest": "^4.1.12",
-    "wrangler": "^4.171.0"
+    "wrangler": "^4.176.0"
   }
 }
