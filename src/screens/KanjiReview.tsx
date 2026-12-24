@@ -23,7 +23,7 @@ import { kunReading } from '../../shared/kanjiEntry';
 // days (oneKindToday; Mikita, 16 Dec), so neither gives the other away.
 // Each side is graded on its own. A side missed comes back later in the
 // session as practice (not graded), as word review does, and first you go
-// over it once while it shows (Mikita, 24 Dec): type the reading you missed,
+// over it once while it shows (Mikita, 24 Dec): type the word (or the reading asked alone) you missed,
 // or trace the kanji you couldn't write. A missed meaning only comes back.
 
 /** A kanji in this session; `retry`: its sides missed earlier, asked again as practice. */
@@ -309,7 +309,7 @@ function Side({
               </p>
               <p>{inWord.coreMeaning}</p>
               {/* Every kanji in the word, the one asked set apart: the others may be ones you don't know yet (過 in 過去; Mikita, 24 Dec). */}
-              <KanjiStrip text={inWord.kanji} reading={inWord} linked={false} label="Kanji in the word" marked={[item.literal]} />
+              <KanjiStrip text={inWord.kanji} reading={inWord} linked={false} label="Kanji in the word" marked={[item.literal]} noReadings={readingsNext ? [item.literal] : []} />
             </div>
           )}
           <p className="kanji-review__readings" lang="ja" data-testid="asked-readings">

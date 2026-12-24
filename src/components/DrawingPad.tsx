@@ -134,7 +134,7 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
 }
 
 /** `ghost`: a kanji per square shown faintly, to trace over (a batch introduction). */
-/** onDrawn: whether anything is drawn now, after each stroke, Undo or Clear. */
+/** onDrawn: whether anything is drawn, told when that changes (and once at first). */
 export function DrawingPad({ count, ghost, onDrawn }: { count: number; ghost?: readonly string[]; onDrawn?: (drawn: boolean) => void }) {
   const empty = () => Array.from({ length: count }, (): Strokes => []);
   const [squares, setSquares] = useState<Strokes[]>(empty);

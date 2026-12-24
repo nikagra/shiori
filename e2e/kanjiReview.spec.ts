@@ -201,7 +201,7 @@ test('a reading asked alone: its meaning as a hint caps the grade, and a miss is
 
   // Back as practice: right now, and the hint caps nothing there.
   await expect(page.getByTestId('retry-badge')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'What does it mean?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'What does it mean?', exact: true })).toBeVisible();
   await page.getByLabel(/On reading 1 of 1/).fill('ya');
   await page.getByRole('button', { name: 'Check' }).click();
   await page.getByRole('button', { name: 'Got it' }).click();
