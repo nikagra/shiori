@@ -11,6 +11,7 @@ import { nextGroup, pairGroups } from '../../shared/pairReview';
 import { pairText, type PairSetDetail } from '../../shared/pairs';
 import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
 import { STAGE_LABEL } from './Pages';
+import { ListeningCard, useListeningToday } from '../components/ListeningToday';
 
 // Today (#/; Mikita, 17 Dec 2026: Home and Review in one): the day's review
 // of every kind of practice behind one button, then what there is to learn
@@ -29,6 +30,8 @@ export function Home() {
   /** Kanji and pairs due today, once one is introduced; null leaves them out. */
   const kanji = useKanjiReviewCount();
   const pairs = usePairReviewCount();
+  /** Today's listening; left out until a test is added. */
+  const listening = useListeningToday();
   /** The first pair set with a group to learn, for "Learn new". */
   const [pairSet, setPairSet] = useState<PairSetDetail | null>(null);
 
@@ -78,6 +81,8 @@ export function Home() {
       )}
 
       <DailyReview words={stats.reviewsDue} kanji={kanji} pairs={pairs} />
+
+      {listening && listening.total > 0 && <ListeningCard day={listening} />}
 
       <section className="card stack stack--tight" aria-label="Learn new">
         <h2>Learn new</h2>

@@ -14,6 +14,7 @@
     "dict:download": "node --experimental-strip-types --no-warnings scripts/dict-download.ts",
     "dict:build": "node --experimental-strip-types --no-warnings scripts/dict-build.ts",
     "dict:load": "node --experimental-strip-types --no-warnings scripts/dict-load.ts",
+    "listening:draft": "node --experimental-strip-types --no-warnings scripts/listening-draft.ts",
     "deploy": "npm run build && wrangler d1 migrations apply shiori --remote && wrangler d1 migrations apply shiori-dict --remote && wrangler deploy"
   },
   "dependencies": {

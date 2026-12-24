@@ -1,0 +1,188 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectNoHorizontalScroll, resetDb, shot, tab } from './helpers';
+
+// JLPT-style listening (Mikita, 22 Dec 2026): practice tests from YouTube, a
+// question at a time, heard once; a few a day on Today, with a streak.
+// YouTube itself isn't reachable from the tests: a stand-in for its player
+// API plays a stretch in a moment and records what was asked of it.
+
+test.beforeEach(async ({ request, page }) => {
+  await resetDb(request);
+  await page.route('https://www.youtube.com/iframe_api', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_PLAYER }));
+});
+
+const FAKE_PLAYER = `
+window.ytCalls = [];
+window.YT = {
+  Player: class {
+    constructor(el, opts) {
+      this.opts = opts;
+      this.t = 0;
+      const box = document.createElement('div');
+      box.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;color:#bbb;font:14px sans-serif';
+      box.textContent = 'YouTube video ' + opts.videoId;
+      el.replaceWith(box);
+      setTimeout(() => opts.events.onReady && opts.events.onReady(), 10);
+    }
+    seekTo(s) { this.t = s; window.ytCalls.push('seek ' + s); }
+    setPlaybackRate(r) { window.ytCalls.push('rate ' + r); }
+    playVideo() {
+      window.ytCalls.push('play');
+      clearInterval(this.timer);
+      this.timer = setInterval(() => { this.t += 5; }, 30);
+      this.opts.events.onStateChange && this.opts.events.onStateChange({ data: 1 });
+    }
+    pauseVideo() { clearInterval(this.timer); window.ytCalls.push('pause ' + Math.round(this.t)); }
+    getCurrentTime() { return this.t; }
+    destroy() { clearInterval(this.timer); }
+  },
+};
+window.onYouTubeIframeAPIReady && window.onYouTubeIframeAPIReady();
+`;
+
+/** A test of four questions: three with their answers, one (part 3) without. */
+const TEST_FILE = {
+  level: 'N5',
+  title: 'N5 practice test 1',
+  videoId: 'https://www.youtube.com/watch?v=TaXw3mCphMo',
+  questions: [
+    { part: 1, number: 1, start: 107, end: 148, options: 4, answer: 3, transcript: 'レストランで女の人と店の人が話しています。\n店の人は何をいくつ持ってきますか?' },
+    { part: 1, number: 2, start: 161, end: 206, options: 4, answer: 1, transcript: 'じゃあ緑をください。' },
+    { part: 3, number: 1, start: 1124, end: 1150, options: 3, answer: null, transcript: '友達に何と言いますか?\n1. 今何時?\n2. 今時間がある。\n3. 今10時だよ。' },
+    { part: 4, number: 1, start: 1354, end: 1374, options: 3, answer: 2, transcript: '山田さんは毎日学校まで何で来ますか?' },
+  ],
+};
+
+const calls = (page: Page) => page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls);
+
+/** Plays the question once and waits for the answers. */
+async function listen(page: Page) {
+  await expect(page.getByTestId('listening-pick-1')).toHaveCount(0);
+  await page.getByTestId('listening-play').click();
+  await expect(page.getByTestId('listening-pick-1')).toBeVisible();
+}
+
+test('Listening: add a test, hear three questions once each, and keep a streak', async ({ page }, testInfo) => {
+  await page.goto('/#/listening');
+  await expect(tab(page, 'Listening')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('listening-empty')).toBeVisible();
+  // Nothing on Today until a test is added.
+  await page.goto('/');
+  await expect(page.getByTestId('daily-review')).toBeVisible();
+  await expect(page.getByTestId('listening-card')).toHaveCount(0);
+
+  // A broken file says what's wrong; a good one adds the test.
+  await tab(page, 'Listening').click();
+  const file = page.getByTestId('listening-file');
+  await file.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...TEST_FILE, level: 'N9' })) });
+  await expect(page.getByTestId('listening-problems')).toContainText('level must be one of N5, N4, N3, N2, N1');
+  await file.setInputFiles({ name: 'n5-1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(TEST_FILE)) });
+  await expect(page.getByTestId('listening-added')).toHaveText('1 test added.');
+  await expect(page.getByTestId('listening-test')).toContainText('N5 practice test 1');
+  await expect(page.getByTestId('listening-test')).toContainText('0 of 4 questions answered');
+  await expect(page.getByTestId('listening-start')).toHaveText('Listen: 3 questions');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '190-listening-tab');
+
+  // Today has the day's questions behind one button.
+  await tab(page, 'Today').click();
+  await expect(page.getByTestId('listening-card').getByTestId('listening-start')).toHaveText('Listen: 3 questions');
+  await expect(page.getByTestId('listening-streak')).toHaveText('Do 3 a day to start a streak');
+  await shot(page, testInfo, '191-today-listening');
+  await page.getByTestId('listening-start').click();
+
+  // 1: heard once (no answers before it ends), then a wrong pick.
+  await expect(page.getByTestId('listening-position')).toHaveText('1 of 3');
+  await expect(page.getByTestId('listening-question')).toContainText('Task');
+  await expect(page.getByTestId('video-frame')).toContainText('YouTube video TaXw3mCphMo');
+  await shot(page, testInfo, '192-listening-question');
+  await listen(page);
+  // It played from the question's start and stopped at its end.
+  expect(await calls(page)).toEqual(expect.arrayContaining(['rate 1', 'seek 107', 'play']));
+  expect((await calls(page)).find((c) => c.startsWith('pause'))).toMatch(/^pause 1(4[89]|5\d)$/);
+  await expect(page.getByTestId('listening-play')).toHaveCount(0);
+  await shot(page, testInfo, '193-listening-pick');
+  await page.getByTestId('listening-pick-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
+  await expect(page.getByTestId('listening-transcript')).toContainText('店の人は何をいくつ持ってきますか?');
+  // Again, slower.
+  await page.getByTestId('listening-slower').click();
+  await expect.poll(async () => (await calls(page)).includes('rate 0.75')).toBe(true);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '194-listening-result');
+  await page.getByTestId('listening-next').click();
+
+  // 2: right.
+  await expect(page.getByTestId('listening-position')).toHaveText('2 of 3');
+  await listen(page);
+  await page.keyboard.press('1');
+  await expect(page.getByTestId('listening-result')).toHaveText('Right: 1.');
+  await page.getByTestId('listening-next').click();
+
+  // 3: the file doesn't know the answer, so you tell it from the video, once.
+  await expect(page.getByTestId('listening-question')).toContainText('What do you say');
+  await listen(page);
+  await expect(page.getByTestId('listening-pick-4')).toHaveCount(0);
+  await page.getByTestId('listening-pick-2').click();
+  await expect(page.getByTestId('listening-ask-answer')).toHaveText('You picked 2. Which answer does the video show?');
+  await expect(page.getByTestId('listening-next')).toHaveCount(0);
+  await shot(page, testInfo, '195-listening-tell-answer');
+  await page.getByTestId('listening-tell-2').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('Right: 2.');
+  await page.getByTestId('listening-next').click();
+
+  // Done for today: two right of three, and a one-day streak; one more question is left.
+  await expect(page.getByTestId('listening-done')).toHaveText('Done: 2 of 3 questions right.');
+  await expect(page.getByTestId('listening-streak')).toHaveText('1 day in a row');
+  await shot(page, testInfo, '196-listening-done');
+  await expect(page.getByTestId('listening-more')).toHaveText('3 more');
+
+  await page.getByRole('link', { name: 'Back to Today' }).click();
+  await expect(page.getByTestId('listening-today-done')).toHaveText('Done for today.');
+  await expect(page.getByTestId('listening-streak')).toHaveText('1 day in a row');
+  await tab(page, 'Listening').click();
+  await expect(page.getByTestId('listening-test')).toContainText('3 of 4 questions answered, 2 right');
+
+  // "3 more" gives the one left, and once it's answered there are no more.
+  await page.getByTestId('listening-more').click();
+  await expect(page.getByTestId('listening-position')).toHaveText('1 of 1');
+  await expect(page.getByTestId('listening-question')).toContainText('Quick reply');
+  await listen(page);
+  await page.getByTestId('listening-pick-2').click();
+  await page.getByTestId('listening-next').click();
+  await expect(page.getByTestId('listening-done')).toHaveText('Done: 1 of 1 question right.');
+  await expect(page.getByTestId('listening-more')).toHaveCount(0);
+});
+
+test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {
+  const one = { ...TEST_FILE, questions: [TEST_FILE.questions[2], TEST_FILE.questions[3]] };
+  expect((await request.post('/api/listening/tests', { data: { tests: [one] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-3').click();
+  await expect(page.getByTestId('listening-ask-answer')).toBeVisible();
+  await tab(page, 'Today').click();
+  await page.getByTestId('listening-start').click();
+  // Straight to telling it: your pick was kept.
+  await expect(page.getByTestId('listening-ask-answer')).toHaveText('You picked 3. Which answer does the video show?');
+  await expect(page.getByTestId('listening-transcript')).toContainText('今10時だよ');
+  await page.getByTestId('listening-tell-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 3. The answer is 1.');
+});
+
+test('Listening: a test added again is updated, keeping your answers; deleting it takes them too', async ({ page, request }) => {
+  expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE] } })).ok()).toBeTruthy();
+  const today = await (await request.get(`/api/listening/today?dayStart=${encodeURIComponent(new Date(Date.now() - 3600_000).toISOString())}`)).json();
+  expect((await request.post(`/api/listening/questions/${today.questions[0].id}/answer`, { data: { picked: 3 } })).ok()).toBeTruthy();
+
+  await page.goto('/#/listening');
+  const file = page.getByTestId('listening-file');
+  await file.setInputFiles({ name: 'n5-1.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...TEST_FILE, title: 'N5 practice test 1 (checked)' })) });
+  await expect(page.getByTestId('listening-added')).toHaveText('1 test updated.');
+  await expect(page.getByTestId('listening-test')).toContainText('N5 practice test 1 (checked)');
+  await expect(page.getByTestId('listening-test')).toContainText('1 of 4 questions answered, 1 right');
+
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Delete test' }).click();
+  await expect(page.getByTestId('listening-empty')).toBeVisible();
+});

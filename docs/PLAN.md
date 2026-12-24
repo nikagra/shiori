@@ -33,6 +33,10 @@ here (status notes and finished steps up to 17 Dec 2026), see
   53 to start, learned a group at a time and reviewed both ways as part of
   the daily review, and a set's test practice in the school test's shape,
   its sentences with furigana from readings you write in.
+- **Listening**: JLPT practice tests from YouTube, a question at a time,
+  heard once; three a day on Today with a streak, the answer and what was
+  said after you pick, again slower. Tests come in as a file drafted from a
+  video's captions (`npm run listening:draft`).
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -132,6 +136,30 @@ order (Mikita chose safety and tidying first):
 7. **Worker code by area** (done): a file per area, as the kanji code
    already was; `worker/db.ts` keeps what they share.
 
+### Listening, JLPT style (22-23 Dec)
+
+Mikita, 22 Dec: listening is his weakest skill (N5 passed, N4 not yet;
+even N5 is hard on one listen), and he wants a regular habit so the next N4
+isn't a gamble. Plan agreed: try one video first, build after pairs. The
+trial (one N5 test of The Nihongo Nook's 59 N5 and 51 N4) showed YouTube's
+automatic captions mark every question (問題, [ベル], 1番), so the times
+can be drafted; the text needs a short check by ear, and the answers are
+only on screen.
+
+1. ~~Listening on Today~~ Done (23 Dec): a Listening tab and a card on
+   Today, three questions a day heard once (the player has no controls),
+   the answer (or, when the file lacks it, you tell it from the video,
+   once), what was said, Listen again and Slower, and days in a row.
+   Migration `0019_listening`: **run `npm run db:migrate:local` after
+   pulling**. Getting captions needs yt-dlp on the Mac
+   (`--extractor-args youtube:player_client=android_vr`); the repository
+   holds no transcripts (it's public).
+2. Why the other answers are wrong (rejected, changed, another person or
+   time), the key sentence again with its text, missed words to a list,
+   and which trap catches you most.
+3. N4 tests and a whole section timed, every two weeks or so. Later,
+   maybe: dialogues written from your words and read by a voice.
+
 ### Kanji readings through words (21 Dec)
 
 Mikita: bare kun readings were hard to hold, and words anchor readings; the
@@ -185,7 +213,6 @@ added later starts fresh.
 
 ### Later
 
-- **Listening** from YouTube clips, if feasible; otherwise keep it separate.
 - **Grammar map**: one structure that ties grammar points together. It needs
   its own design pass before any code.
 

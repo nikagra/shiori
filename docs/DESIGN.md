@@ -632,6 +632,50 @@ covered).
   (`WordPairs`, `GET /api/pairs/of-word`), matched by dictionary entry, or by
   spelling and kana when either side has none.
 
+### Listening (`shared/listening.ts`, `shared/listeningDraft.ts`, `worker/listening.ts`, Listening, ListeningSession, ListeningToday, YouTubeSegment)
+
+Mikita, 22 Dec 2026: listening is his weakest skill, and in the JLPT every
+wrong answer is said in the talk too, while the right one often has to be
+worked out (明日, the day after 火曜日: 水曜日, which nobody says). So it's
+practised as the exam asks it: once, then a look at what was said.
+
+- **A test** is one practice video on YouTube (The Nihongo Nook's N5 and N4
+  playlists to start), with its questions: part (問題1-4), number, where it
+  starts and ends in the video, how many answers (4 in parts 1-2, 3 in 3-4),
+  the right one when known, and what was said. Tests come in as a JSON file
+  (one test, a list, or `{ tests }`; `parseListeningFile` says what's wrong
+  in a broken one) on the Listening tab; the same video again updates its
+  test and keeps your answers. No transcripts are in the repository: it's
+  public.
+- **Drafting a file** (`npm run listening:draft`, `draftQuestions`): from the
+  video's automatic Japanese captions (yt-dlp, on the Mac). A question runs
+  from its number, said right after a bell, to a moment after the last line
+  said before the next bell, part or question, so it stops before the video
+  shows the answer. A number counts only when it's the next one of its part,
+  so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
+  too, so one missed number doesn't lose the rest of the part; the script
+  names the missing ones). In parts 3-4 each answer gets its line, and a
+  number the recognizer glued to it, when that number is a caption line of
+  its own ("18", "時に来ます" is "1. 8時に来ます"), is split off. The answers are left out (only the video shows
+  them); times and text want a check by ear.
+- **A day** is three questions (`LISTENING_PER_DAY`): the next not yet
+  answered, in the order tests were added and each test's order; then "3
+  more" if you like (three beyond the day's each time). One you answered
+  but left before telling its right answer comes first next time, to tell it. Today shows them behind one button once a test is
+  added, and the days in a row with the day's three done
+  (`listeningStreak`; a study day starts at 4 am, as review's; today counts
+  once it's done, so the streak isn't lost in the morning).
+- **A question** (`#/listening/go`): the video, without its controls, plays
+  from start to end once (`useYouTubeSegment` stops it there, or where the
+  video ends or a tap pauses it); the answers appear only then. Your first answer is the one kept
+  (`listening_answers`), as in the exam. Then the right one, or, when the
+  file doesn't know it, "Which answer does the video show?" (the pause after
+  the question, played on "Show it in the video"), which saves it for the
+  question, once (a known answer changes only with a new file; one that no
+  longer fits a new file's number of answers is dropped and asked again); what was said; Listen again and Slower (0.75×). A phone can
+  want a tap on the video before the first play: it says so when nothing
+  starts.
+
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
 - A new page takes 10, 12 or 15 words (`PAGE_SIZES`), all from one list
@@ -1017,7 +1061,7 @@ can join later without a third copy.
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
-  practice): the bottom bar is Today · Words · Kanji · Pairs, each
+  practice): the bottom bar is Today · Words · Kanji · Pairs · Listening, each
   tab the home of its kind: Words has pages, practice and lists; Kanji
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test
@@ -1026,7 +1070,7 @@ can join later without a third copy.
   due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
   each review ends on the next kind still to come with some due:
   `DailyNext` in `components/dailyReview.tsx`), with Only words / Only
-  kanji / Only pairs when more than one kind is due; Learn new, a row per kind with the next thing to learn; then the
+  kanji / Only pairs when more than one kind is due; today's listening once a test is added; Learn new, a row per kind with the next thing to learn; then the
   test coming up, leeches and a stopped backup.
 - **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
   page: "‹ Words"; a kanji's page: "‹ Back", a step back in history).
@@ -1103,6 +1147,10 @@ can join later without a third copy.
   `meaning` or `pair`) and `pair_review_log` (migration `0016_pair_cards`):
   pair review; `pair_practice` (migration `0017_pair_practice`): each
   side's last test practice answer (Pairs above).
+- `listening_tests`, `listening_questions` and `listening_answers`
+  (migration `0019_listening`): each test's video, level and title, its
+  questions (part, number, `start_s`/`end_s`, options, answer, transcript),
+  and your first answer to each (Listening above).
 
 ## Development and testing
 

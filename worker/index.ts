@@ -20,6 +20,8 @@ import { kanjiTestData } from './kanjiTest';
 import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
+import * as listening from './listening';
+import { LISTENING_PER_DAY } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
@@ -470,6 +472,30 @@ app.put('/pairs/:id', async (c) => c.json(await pairs.updatePair(c.env.DB, intPa
 app.delete('/pairs/:id', async (c) => {
   await pairs.deletePair(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
+});
+
+// JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions and answering one.
+app.get('/listening/tests', async (c) => c.json(await listening.listTests(c.env.DB)));
+app.post('/listening/tests', async (c) => c.json(await listening.saveTests(c.env.DB, await c.req.json(), new Date())));
+app.delete('/listening/tests/:id', async (c) => {
+  await listening.deleteTest(c.env.DB, intParam(c.req.param('id'), 'id'));
+  return c.json({ ok: true });
+});
+// ?more=3: that many more beyond the day's questions.
+app.get('/listening/today', async (c) => {
+  const more = c.req.query('more');
+  const extra = more ? intParam(more, 'more') : 0;
+  if (extra < 0 || extra > 20) throw new AppError(400, 'more must be 0–20');
+  return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra));
+});
+app.post('/listening/questions/:id/answer', async (c) => {
+  const body = await c.req.json<{ picked?: unknown } | null>();
+  return c.json(await listening.answer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.picked, new Date()));
+});
+// The right answer, as the video shows it, for a question whose file didn't say.
+app.put('/listening/questions/:id/answer', async (c) => {
+  const body = await c.req.json<{ answer?: unknown } | null>();
+  return c.json(await listening.setAnswer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.answer));
 });
 
 app.get('/study', async (c) => c.json(await getStudy(c.env.DB)));

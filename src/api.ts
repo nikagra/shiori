@@ -11,6 +11,7 @@ import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shar
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
+import type { ListeningResult, ListeningTestInput, ListeningTestSummary, ListeningToday } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -255,15 +256,8 @@ async function call<T>(method: string, path: string, body?: unknown, timeoutMs =
   }
 }
 
-/** The study day starts at 04:00 local time, like Anki, so late-night sessions count for "today". */
-export function studyDay(now = new Date()) {
-  const start = new Date(now);
-  start.setHours(4, 0, 0, 0);
-  if (now < start) start.setDate(start.getDate() - 1);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-  return { start, end };
-}
+export { studyDay } from '../shared/study';
+import { studyDay } from '../shared/study';
 
 const dayQuery = () => {
   const { start, end } = studyDay();
@@ -396,6 +390,16 @@ export const api = {
   pairReviewCount: () => call<PairReviewCount>('GET', `/pair-review/count?${dayQuery()}`),
   submitPairReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number }>('POST', `/pair-review/${cardId}`, body),
+  listeningTests: () => call<ListeningTestSummary[]>('GET', '/listening/tests'),
+  /** Adds the tests, or updates one with the same video (your answers stay). */
+  saveListeningTests: (tests: ListeningTestInput[]) => call<{ added: number; updated: number }>('POST', '/listening/tests', { tests }),
+  deleteListeningTest: (id: number) => call<{ ok: true }>('DELETE', `/listening/tests/${id}`),
+  /** Today's questions still to do; `more` asks for that many beyond the day's. */
+  listeningToday: (more = 0) => call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}`),
+  /** Your answer (the first one counts): the right one and what was said. */
+  answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),
+  /** The right answer as the video shows it, for a question whose file didn't have it. */
+  setListeningAnswer: (questionId: number, answer: number) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, { answer }),
   pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
   pairSet: (id: number) => call<PairSetDetail>('GET', `/pair-sets/${id}`),
   createPairSet: (name: string) => call<{ id: number }>('POST', '/pair-sets', { name }),
