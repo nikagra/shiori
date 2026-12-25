@@ -272,4 +272,32 @@ describe('a draft from captions', () => {
     const timed = ['WEBVTT', '', '00:00:18.000 --> 00:00:20.000', '問題1', '', '00:01:40.000 --> 00:01:41.000', '[ベル]', '', '00:01:47.000 --> 00:01:49.000', '1番', '', '00:02:24.600 --> 00:02:38.500', '店<00:02:24.840><c>の</c><00:02:28.720><c>?</c>', ''].join('\n');
     expect(draftQuestions(readCaptions(timed)).questions[0]).toMatchObject({ start: 107, end: 149.7 });
   });
+
+  it('runs an N4 question through its bells to the question asked again, and keeps a bell said again soon', () => {
+    // N4 part 2: the question, time to read, a bell, the talk, a bell, the question again, a bell, the next one.
+    const cue = (at: string, ...rows: string[]) => [`00:${at}.000 --> 00:${at}.500`, ...rows, ''];
+    const vtt = [
+      'WEBVTT',
+      '',
+      ...cue('10:31', '問題2では'),
+      ...cue('11:06', '[音楽][ベル]'),
+      ...cue('11:08', '1<00:11:09.000><c>番</c>'),
+      ...cue('11:14', '1番', '女の人はいつ返しますか?'),
+      ...cue('11:40', '[ベル]'),
+      ...cue('11:43', 'うん。何?'),
+      ...cue('12:28', '[ベル]'),
+      ...cue('12:32', '女の人はいつ返しますか?'),
+      ...cue('12:49', '[ベル]'),
+      ...cue('12:52', '2<00:12:52.839><c>番</c>'),
+      ...cue('12:54', '2番', 'ケーキはいくらですか?'),
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(vtt));
+    expect(missing).toEqual([]);
+    expect(questions.map((q) => [q.number, q.start])).toEqual([
+      [1, 668],
+      [2, 772],
+    ]);
+    expect(questions[0].end).toBeGreaterThan(752);
+    expect(questions[0].transcript).toBe('女の人はいつ返しますか?\nうん。\n何?\n女の人はいつ返しますか?');
+  });
 });

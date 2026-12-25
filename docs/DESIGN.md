@@ -658,9 +658,14 @@ practised as the exam asks it: once, then a look at what was said.
 - **Drafting a file** (`npm run listening:draft`, `draftQuestions`): from the
   video's automatic Japanese captions (yt-dlp, on the Mac). A question runs
   from its number, said right after a bell, to a moment after the last line
-  said before the next bell, part or question (a second after its last
-  word starts, when the captions time words), so it stops before the video
-  shows the answer. A number counts only when it's the next one of its part,
+  said before the next question or part (a second after its last word
+  starts, when the captions time words): through the bells inside it, as
+  N4 rings one between the question, the talk and the question asked
+  again, so it stops once the question is asked again, before the video
+  shows the answer (Mikita, 24 Dec: it stopped before the question came
+  again). Sounds ([音楽]) are passed over, and only the lines YouTube
+  repeats from the cue before are dropped, so a bell rung again soon
+  still counts. A number counts only when it's the next one of its part,
   so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
   too, so one missed number doesn't lose the rest of the part; the script
   names the missing ones). In parts 3-4 each answer gets its line, and a

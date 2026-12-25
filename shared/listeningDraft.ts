@@ -18,6 +18,8 @@ export interface CaptionLine {
 }
 
 const BELL = /\[ベル\]/;
+/** A sound, not speech: [音楽], [拍手]. */
+const SOUND = /^\[[^\]]*\]$/;
 
 /** "00:01:47.320" or "1:47" in seconds. */
 function seconds(stamp: string): number {
@@ -26,7 +28,9 @@ function seconds(stamp: string): number {
 
 /**
  * Caption lines from a WebVTT file (YouTube's automatic captions repeat each
- * line in the next cue; the copies are dropped) or from lines like "1:47 text".
+ * line in the next cue; the copies are dropped, but only those: a bell or an
+ * answer's number said again a little later is a line of its own) or from
+ * lines like "1:47 text".
  */
 export function readCaptions(text: string): CaptionLine[] {
   const lines: CaptionLine[] = [];
@@ -37,20 +41,23 @@ export function readCaptions(text: string): CaptionLine[] {
     }
     return lines;
   }
-  const recent: string[] = [];
+  /** The rows of the last cue that had any, as the next cue repeats them. */
+  let before: string[] = [];
   for (const block of text.split(/\r?\n\r?\n/)) {
     const rows = block.split(/\r?\n/);
     const timing = rows.findIndex((r) => r.includes('-->'));
     if (timing < 0) continue;
     const at = seconds(rows[timing].split('-->')[0].trim());
+    const cue: string[] = [];
     for (const row of rows.slice(timing + 1)) {
       const clean = row.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-      if (!clean || recent.includes(clean)) continue;
+      if (!clean) continue;
+      cue.push(clean);
+      if (before.includes(clean)) continue;
       const words = [...row.matchAll(/<(\d+:\d{2}:\d{2}\.\d+)>/g)].map((w) => seconds(w[1]));
       lines.push(words.length ? { at, text: clean, last: words[words.length - 1] } : { at, text: clean });
-      recent.push(clean);
-      if (recent.length > 3) recent.shift();
     }
+    if (cue.length) before = cue;
   }
   return lines;
 }
@@ -120,7 +127,10 @@ function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
 
 /**
  * The questions of a test: each from its number to the last line said before
- * the next bell, part or question. Practice examples (例, 0) are left out.
+ * the next question or part, through the bells inside it (N4 rings one
+ * between the question, the talk and the question asked again), so it ends
+ * once the question has been asked again. Practice examples (例, 0) are
+ * left out. Sounds ([音楽]) are passed over.
  * A number counts as a question only right after a bell and next in its
  * part (or the one after, so one missed number doesn't lose the rest), so
  * answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
@@ -137,7 +147,7 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
 
   const close = () => {
     if (!open) return;
-    const said = open.lines.filter((l) => l.text.replace(BELL, '').trim());
+    const said = open.lines.filter((l) => l.text.replace(BELL, '').trim() && !SOUND.test(l.text));
     const end = said[said.length - 1];
     if (end) {
       const options = open.part <= 2 ? 4 : 3;
@@ -168,10 +178,10 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       continue;
     }
     if (BELL.test(line.text)) {
-      close();
       afterBell = true;
       continue;
     }
+    if (SOUND.test(line.text)) continue;
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
     let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);
     let rest: string | null = m ? m[2] : null;
@@ -189,6 +199,8 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       afterBell = false;
       continue;
     }
+    // A number after a bell that isn't the next question's: a number misheard, not said in the question.
+    if (afterBell && /^\d+$/.test(line.text)) continue;
     afterBell = false;
     open?.lines.push(line);
   }
