@@ -658,8 +658,14 @@ practised as the exam asks it: once, then a look at what was said.
 - **Drafting a file** (`npm run listening:draft`, `draftQuestions`): from the
   video's automatic Japanese captions (yt-dlp, on the Mac). A question runs
   from its number, said right after a bell, to a moment after the last line
-  said before the next bell, part or question, so it stops before the video
-  shows the answer. A number counts only when it's the next one of its part,
+  said before the next question or part (a second after its last word
+  starts, when the captions time words): through the bells inside it, as
+  N4 rings one between the question, the talk and the question asked
+  again, so it stops once the question is asked again, before the video
+  shows the answer (Mikita, 24 Dec: it stopped before the question came
+  again). Sounds ([音楽]) are passed over, and only the lines YouTube
+  repeats from the cue before are dropped, so a bell rung again soon
+  still counts. A number counts only when it's the next one of its part,
   so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
   too, so one missed number doesn't lose the rest of the part; the script
   names the missing ones). In parts 3-4 each answer gets its line, and a
@@ -675,14 +681,22 @@ practised as the exam asks it: once, then a look at what was said.
   once it's done, so the streak isn't lost in the morning).
 - **A question** (`#/listening/go`): the video, without its controls, plays
   from start to end once (`useYouTubeSegment` stops it there, or where the
-  video ends or a tap pauses it); the answers appear only then. Your first answer is the one kept
+  video ends); the answers appear only then. Your first answer is the one kept
   (`listening_answers`), as in the exam. Then the right one, or, when the
   file doesn't know it, "Which answer does the video show?" (the pause after
   the question, played on "Show it in the video"), which saves it for the
   question, once (a known answer changes only with a new file; one that no
   longer fits a new file's number of answers is dropped and asked again); what was said; Listen again and Slower (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing
-  starts.
+  starts, and a tap on the video plays the question. An iPhone can ignore
+  the jump to the question before the video has played and start at 0:00,
+  so the player watches the clock: well outside the question, it's put
+  back at its start (Mikita, 24 Dec: it played on into the next question).
+  A pause by a tap waits; the video's own end ends it. Once heard, a tap on
+  the video just plays on, towards the answer it shows. "Too early / Too
+  late" moves the question's end by 2 s and keeps it (adding the test's
+  file again puts back the file's end); too early, before you pick, plays
+  the rest at once.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 

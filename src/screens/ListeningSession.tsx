@@ -3,7 +3,7 @@ import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
+import { clock, LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
 // the practice tests, each played once, as in the exam (Mikita, 22 Dec: even
@@ -11,7 +11,7 @@ import { LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type Listen
 // what was said, and listen again, slower if you like.
 
 /** How long the video goes on after a question: it shows the answer in that pause. */
-const ANSWER_SHOWN_FOR = 12;
+const ANSWER_SHOWN_FOR = 20;
 /** "Slower": three quarters of the speed. */
 const SLOWER = 0.75;
 
@@ -97,11 +97,14 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
   const [result, setResult] = useState<ListeningResult | null>(null);
   const [sending, setSending] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const player = useYouTubeSegment(question.videoId, () => setStep((s) => (s === 'listen' ? 'pick' : s)));
+  /** Where the question ends: moved by "Too early / Too late". */
+  const [end, setEnd] = useState(question.end);
+  // A tap on the video plays the question only before it's heard: after, it just plays on (to the answer the video shows).
+  const player = useYouTubeSegment(question.videoId, { start: question.start, end }, step === 'listen', () => setStep((s) => (s === 'listen' ? 'pick' : s)));
   const part = LISTENING_PARTS[question.part];
   const options = Array.from({ length: question.options }, (_, i) => i + 1);
 
-  const listen = () => player.play(question.start, question.end);
+  const listen = () => player.play(question.start, end);
   const send = async (call: () => Promise<ListeningResult>) => {
     if (sending) return;
     setSending(true);
@@ -146,11 +149,22 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
             {player.status === 'loading' ? 'Loading the video…' : player.status === 'playing' ? 'Listening…' : 'Listen'}
           </button>
           {player.stalled && <p className="muted small">If nothing plays, tap the video once.</p>}
+          {player.paused && <p className="muted small" data-testid="listening-paused">Paused. Tap the video to go on: it stops by itself at the end of the question.</p>}
         </>
       )}
 
       {step === 'pick' && (
         <>
+          <EndNudge
+            questionId={question.id}
+            end={end}
+            disabled={player.status === 'playing'}
+            // Cut short: hear the rest now, as part of the one listen.
+            onMoved={(to, from) => {
+              setEnd(to);
+              if (to > from) player.play(from, to);
+            }}
+          />
           <p>Your answer:</p>
           <div className="listening-options" role="group" aria-label="Answers">
             {options.map((n) => (
@@ -168,11 +182,13 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
           result={result}
           onTell={tell}
           sending={sending}
-          onShowAnswer={() => player.play(question.end, question.end + ANSWER_SHOWN_FOR)}
-          onAgain={(rate) => player.play(question.start, question.end, rate)}
+          onShowAnswer={() => player.play(end, end + ANSWER_SHOWN_FOR)}
+          onAgain={(rate) => player.play(question.start, end, rate)}
+          onStop={player.stop}
           playing={player.status === 'playing'}
         />
       )}
+      {step === 'result' && result && <EndNudge questionId={question.id} end={end} disabled={player.status === 'playing'} onMoved={setEnd} />}
       <SaveStatus sending={sending} error={saveError} />
 
       {step === 'result' && result && result.answer !== null && (
@@ -192,6 +208,7 @@ function Result({
   onTell,
   onShowAnswer,
   onAgain,
+  onStop,
 }: {
   question: ListeningQuestion;
   result: ListeningResult;
@@ -200,6 +217,7 @@ function Result({
   onTell: (n: number) => void;
   onShowAnswer: () => void;
   onAgain: (rate: number) => void;
+  onStop: () => void;
 }) {
   const options = Array.from({ length: question.options }, (_, i) => i + 1);
   return (
@@ -231,6 +249,11 @@ function Result({
       )}
 
       <div className="row">
+        {playing && (
+          <button className="button" onClick={onStop} data-testid="listening-stop">
+            Stop
+          </button>
+        )}
         <button className="button" onClick={() => onAgain(1)} disabled={playing} data-testid="listening-again">
           Listen again
         </button>
@@ -254,5 +277,46 @@ function Result({
         <p className="muted small">No transcript for this question.</p>
       )}
     </div>
+  );
+}
+
+/** How far "Too early / Too late" moves a question's end. */
+const NUDGE = 2;
+
+/**
+ * The question's times come from captions and can be a little off: moves its
+ * end by two seconds and keeps it, for every later listen.
+ */
+function EndNudge({ questionId, end, disabled, onMoved }: { questionId: number; end: number; disabled: boolean; onMoved: (to: number, from: number) => void }) {
+  const [moved, setMoved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const move = (by: number) => {
+    if (saving) return;
+    setSaving(true);
+    api
+      .setListeningEnd(questionId, end + by)
+      .then(
+        (r) => {
+          setMoved(true);
+          setError(null);
+          onMoved(r.end, end);
+        },
+        (e: Error) => setError(e.message),
+      )
+      .finally(() => setSaving(false));
+  };
+  return (
+    <p className="row small muted" data-testid="listening-end-nudge">
+      <span>Stopped in the wrong place?</span>
+      <button className="link-button" onClick={() => move(NUDGE)} disabled={disabled || saving} data-testid="listening-end-later">
+        Too early
+      </button>
+      <button className="link-button" onClick={() => move(-NUDGE)} disabled={disabled || saving} data-testid="listening-end-earlier">
+        Too late
+      </button>
+      {moved && <span data-testid="listening-end-now">Now ends at {clock(end)}.</span>}
+      {error && <span role="alert">{error}</span>}
+    </p>
   );
 }

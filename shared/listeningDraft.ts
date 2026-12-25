@@ -13,9 +13,13 @@ export interface CaptionLine {
   /** Seconds into the video. */
   at: number;
   text: string;
+  /** When its last word starts, from WebVTT's word times, when it has them. */
+  last?: number;
 }
 
 const BELL = /\[ベル\]/;
+/** A sound, not speech: [音楽], [拍手]. */
+const SOUND = /^\[[^\]]*\]$/;
 
 /** "00:01:47.320" or "1:47" in seconds. */
 function seconds(stamp: string): number {
@@ -24,7 +28,9 @@ function seconds(stamp: string): number {
 
 /**
  * Caption lines from a WebVTT file (YouTube's automatic captions repeat each
- * line in the next cue; the copies are dropped) or from lines like "1:47 text".
+ * line in the next cue; the copies are dropped, but only those: a bell or an
+ * answer's number said again a little later is a line of its own) or from
+ * lines like "1:47 text".
  */
 export function readCaptions(text: string): CaptionLine[] {
   const lines: CaptionLine[] = [];
@@ -35,25 +41,32 @@ export function readCaptions(text: string): CaptionLine[] {
     }
     return lines;
   }
-  const recent: string[] = [];
+  /** The rows of the last cue that had any, as the next cue repeats them. */
+  let before: string[] = [];
   for (const block of text.split(/\r?\n\r?\n/)) {
     const rows = block.split(/\r?\n/);
     const timing = rows.findIndex((r) => r.includes('-->'));
     if (timing < 0) continue;
     const at = seconds(rows[timing].split('-->')[0].trim());
+    const cue: string[] = [];
     for (const row of rows.slice(timing + 1)) {
       const clean = row.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim();
-      if (!clean || recent.includes(clean)) continue;
-      lines.push({ at, text: clean });
-      recent.push(clean);
-      if (recent.length > 3) recent.shift();
+      if (!clean) continue;
+      cue.push(clean);
+      if (before.includes(clean)) continue;
+      const words = [...row.matchAll(/<(\d+:\d{2}:\d{2}\.\d+)>/g)].map((w) => seconds(w[1]));
+      lines.push(words.length ? { at, text: clean, last: words[words.length - 1] } : { at, text: clean });
     }
+    if (cue.length) before = cue;
   }
   return lines;
 }
 
 /** Roughly how long a line takes to say: a fifth of a second a character, and a little to finish. */
 const sayingTime = (text: string) => text.replace(/\s/g, '').length * 0.2 + 0.8;
+
+/** When a line has been said: a second after its last word starts, when the captions time words, else as long as it takes to say. */
+const saidBy = (line: CaptionLine) => (line.last !== undefined ? line.last + 1 : line.at + sayingTime(line.text));
 
 /**
  * Parts 3 and 4 say their answers aloud: "1", then the answer. Each starts a
@@ -100,19 +113,24 @@ const KANJI_DIGITS = '一二三四五六七八九';
  * 九番 at a line's start written as digits.
  */
 function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
-  return captions.flatMap(({ at, text }) =>
-    text
+  return captions.flatMap((line) => {
+    const parts = line.text
       .normalize('NFKC')
       .split(/(\[ベル\])/)
       .map((t) => t.trim())
       .filter(Boolean)
-      .map((t) => ({ at, text: t.replace(new RegExp(`^([${KANJI_DIGITS}])番`), (_, k: string) => `${KANJI_DIGITS.indexOf(k) + 1}番`) })),
-  );
+      .map((t) => ({ at: line.at, text: t.replace(new RegExp(`^([${KANJI_DIGITS}])番`), (_, k: string) => `${KANJI_DIGITS.indexOf(k) + 1}番`) }));
+    // The word times belong to the line as a whole: kept when it isn't split.
+    return parts.length === 1 && line.last !== undefined ? [{ ...parts[0], last: line.last }] : parts;
+  });
 }
 
 /**
  * The questions of a test: each from its number to the last line said before
- * the next bell, part or question. Practice examples (例, 0) are left out.
+ * the next question or part, through the bells inside it (N4 rings one
+ * between the question, the talk and the question asked again), so it ends
+ * once the question has been asked again. Practice examples (例, 0) are
+ * left out. Sounds ([音楽]) are passed over.
  * A number counts as a question only right after a bell and next in its
  * part (or the one after, so one missed number doesn't lose the rest), so
  * answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
@@ -129,11 +147,11 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
 
   const close = () => {
     if (!open) return;
-    const said = open.lines.filter((l) => l.text.replace(BELL, '').trim());
+    const said = open.lines.filter((l) => l.text.replace(BELL, '').trim() && !SOUND.test(l.text));
     const end = said[said.length - 1];
     if (end) {
       const options = open.part <= 2 ? 4 : 3;
-      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round((end.at + sayingTime(end.text)) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
+      questions.push({ part: open.part, number: open.number, start: open.start, end: Math.round(saidBy(end) * 10) / 10, options, answer: null, transcript: sentences(said, open.part) });
     } else missing.push(`${open.part}-${open.number}`);
     open = null;
   };
@@ -160,10 +178,10 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       continue;
     }
     if (BELL.test(line.text)) {
-      close();
       afterBell = true;
       continue;
     }
+    if (SOUND.test(line.text)) continue;
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
     let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);
     let rest: string | null = m ? m[2] : null;
@@ -181,6 +199,8 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       afterBell = false;
       continue;
     }
+    // A number after a bell that isn't the next question's: a number misheard, not said in the question.
+    if (afterBell && /^\d+$/.test(line.text)) continue;
     afterBell = false;
     open?.lines.push(line);
   }
