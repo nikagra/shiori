@@ -6,8 +6,8 @@ import { KANJI_PER_LOOKUP, readingsIn, type KanjiEntry } from '../../shared/kanj
 
 // The kanji a word is written with, each with its first meanings and
 // readings, as jisho shows them beside a word. A tap opens the kanji's page
-// (Mikita, 2 Dec); where leaving would lose something (in the middle of a
-// review), the same rows show without links.
+// (Mikita, 2 Dec), in the dictionary sheet over a review or a test, which
+// waits underneath (Mikita, 26 Dec); `linked` off shows the rows without links.
 
 /** Kanji entries already fetched, so a word seen again shows its kanji at once. */
 const known = new Map<string, KanjiEntry | null>();

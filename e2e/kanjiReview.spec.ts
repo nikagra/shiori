@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalScroll, introduced, resetDb, shot, studyDay } from './helpers';
 
@@ -45,6 +47,12 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await expect(page.getByTestId('typed-result')).toHaveText('Not quite: you typed “あかい”');
   await expect(page.getByTestId('reading-word-answer')).toContainText('あかるい');
   await expect(page.getByTestId('reading-word-answer')).toContainText('bright');
+  // Its kanji open in the dictionary sheet, the card waiting underneath (Mikita, 26 Dec).
+  await page.getByTestId('reading-word-answer').getByRole('link', { name: /^Kanji 明/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Dictionary' })).toContainText('bright');
+  await expect(page).toHaveURL(/#\/kanji-review$/);
+  await page.getByRole('button', { name: 'Close the dictionary' }).click();
+  await expect(page.getByTestId('typed-result')).toHaveText('Not quite: you typed “あかい”');
   await expect(page.getByTestId('asked-readings')).toContainText('あか.るい');
   await expect(page.getByTestId('again-note')).toBeVisible();
   // The word just read isn't listed again under it (明 has no other word here).
@@ -101,6 +109,9 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
 test('writing alone is asked from a word in kana, as the test asks', async ({ page, request }, testInfo) => {
   await introduced(request);
+  // KanjiVG strokes for the faint copy to trace over (a fixture: 序's strokes stand in for any kanji).
+  const svg = readFileSync(join(import.meta.dirname, '..', 'test', 'fixtures', 'kanjivg_05de5.svg'), 'utf8');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
   // The cards are made as the queue loads; then only the writing sides are due.
   const day = studyDay();
   expect((await request.get('/api/kanji-review', { params: { dayStart: day.start.toISOString(), dayEnd: day.end.toISOString() } })).ok()).toBeTruthy();

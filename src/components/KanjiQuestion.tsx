@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useOnSheetClosed } from './DictSheet';
 import { checkReading } from '../../shared/kana';
 import { kanjiToWrite, readingTraps, TRAP_LABELS, writingPrompt, type PromptPart, type Question } from '../../shared/kanjiTest';
 import { KanjiStrip } from './KanjiStrip';
@@ -14,7 +15,8 @@ import { useFurigana } from '../furigana';
 // or recall a kanji's meaning. After the answer, every kanji in the word
 // with its meanings and readings, the asked ones set apart and the test
 // ones with their lesson (Mikita, 3 Dec: a word's other kanji are often on
-// the test too), without links: leaving would end the practice.
+// the test too); a tap opens a kanji in the dictionary sheet, the question
+// waiting underneath (Mikita, 26 Dec).
 
 /** Where a test kanji is, as its note after an answer says it ("Test L2"), and whether it's for later. */
 export type TestKanjiPlace = ReadonlyMap<string, { note: string; later: boolean }>;
@@ -24,9 +26,12 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   const [shown, setShown] = useState(false);
   const { known } = useFurigana();
   const answer = (right: boolean, note?: string) => setResult({ right, note });
+  // Next takes Enter again after a kanji looked up in the dictionary sheet.
+  const nextButton = useRef<HTMLButtonElement>(null);
+  useOnSheetClosed(() => nextButton.current?.focus());
 
   const next = result && (
-    <button type="button" className={`button button--wide ${result.right ? 'button--good' : 'button--again'}`} onClick={() => onAnswer(result.right)} autoFocus>
+    <button type="button" className={`button button--wide ${result.right ? 'button--good' : 'button--again'}`} onClick={() => onAnswer(result.right)} ref={nextButton} autoFocus>
       Next
     </button>
   );
@@ -49,7 +54,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   const strip = (text: string, label = 'Kanji in the answer', extra: Record<string, string> = {}) => {
     const notes: Record<string, string> = {};
     for (const [literal, place] of test) notes[literal] = `${place.note}${place.later ? ', later' : ''}`;
-    return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
+    return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
   };
   const kanjiAfter = (result || shown) && strip(question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji);
 
