@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { fitSquare } from '../../shared/drawingPad';
+import type { Strokes as KanjiStrokes } from '../../shared/strokes';
+import { strokesOf } from './StrokeOrder';
 
 // Squares to write kanji in with a finger (Mikita, 3 Dec: practising in bed
 // with only the phone). One square per kanji to write, with a dashed cross
@@ -18,12 +20,31 @@ const LINE = 0.04;
 /** How strong a kanji to trace over shows. */
 const GHOST = 0.16;
 
-function draw(canvas: HTMLCanvasElement, strokes: Strokes, ghost?: string) {
+/** KanjiVG's square, and the width its strokes are drawn at. */
+const KANJIVG_SIDE = 109;
+const KANJIVG_LINE = 3;
+
+/**
+ * `ghost`: a kanji to trace over, drawn from its KanjiVG strokes, the same
+ * shapes the stroke order shows (Mikita, 26 Dec: a font's kanji differs
+ * from them); in the font only until they load, or without a connection.
+ */
+function draw(canvas: HTMLCanvasElement, strokes: Strokes, ghost?: string, ghostStrokes?: KanjiStrokes | null) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const side = canvas.width;
   ctx.clearRect(0, 0, side, side);
-  if (ghost) {
+  if (ghost && ghostStrokes) {
+    ctx.save();
+    ctx.globalAlpha = GHOST;
+    ctx.strokeStyle = getComputedStyle(canvas).color;
+    ctx.scale(side / KANJIVG_SIDE, side / KANJIVG_SIDE);
+    ctx.lineWidth = KANJIVG_LINE * 1.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const d of ghostStrokes.paths) ctx.stroke(new Path2D(d));
+    ctx.restore();
+  } else if (ghost) {
     const style = getComputedStyle(canvas);
     ctx.save();
     ctx.globalAlpha = GHOST;
@@ -67,13 +88,26 @@ function strokeEnded() {
 function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChange: (s: Strokes) => void; label: string; ghost?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const current = useRef<Point[] | null>(null);
+  const [ghostStrokes, setGhostStrokes] = useState<KanjiStrokes | null>(null);
+  useEffect(() => {
+    setGhostStrokes(null);
+    if (!ghost) return;
+    let live = true;
+    strokesOf(ghost).then(
+      (s) => live && setGhostStrokes(s),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [ghost]);
 
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
     const size = () => {
       fitSquare(c, c.clientWidth, window.devicePixelRatio);
-      draw(c, strokes, ghost);
+      draw(c, strokes, ghost, ghostStrokes);
     };
     size();
     const observer = new ResizeObserver(size);
@@ -84,7 +118,7 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
       observer.disconnect();
       window.removeEventListener('resize', size);
     };
-  }, [strokes, ghost]);
+  }, [strokes, ghost, ghostStrokes]);
 
   const point = (e: PointerEvent<HTMLCanvasElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -114,12 +148,12 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
         if (!current.current) strokeStarted();
         e.currentTarget.setPointerCapture(e.pointerId);
         current.current = [point(e)];
-        draw(e.currentTarget, [...strokes, current.current], ghost);
+        draw(e.currentTarget, [...strokes, current.current], ghost, ghostStrokes);
       }}
       onPointerMove={(e) => {
         if (!current.current) return;
         current.current.push(point(e));
-        draw(e.currentTarget, [...strokes, current.current], ghost);
+        draw(e.currentTarget, [...strokes, current.current], ghost, ghostStrokes);
       }}
       onPointerUp={() => {
         if (current.current) onChange([...strokes, current.current]);
@@ -127,7 +161,7 @@ function Square({ strokes, onChange, label, ghost }: { strokes: Strokes; onChang
       }}
       onPointerCancel={() => {
         end();
-        if (canvas.current) draw(canvas.current, strokes, ghost);
+        if (canvas.current) draw(canvas.current, strokes, ghost, ghostStrokes);
       }}
     />
   );

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { expectNoHorizontalScroll, introduced, resetDb, shot, studyDay } from './helpers';
 
@@ -107,6 +109,9 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
 
 test('writing alone is asked from a word in kana, as the test asks', async ({ page, request }, testInfo) => {
   await introduced(request);
+  // KanjiVG strokes for the faint copy to trace over (a fixture: 序's strokes stand in for any kanji).
+  const svg = readFileSync(join(import.meta.dirname, '..', 'test', 'fixtures', 'kanjivg_05de5.svg'), 'utf8');
+  await page.route('https://cdn.jsdelivr.net/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
   // The cards are made as the queue loads; then only the writing sides are due.
   const day = studyDay();
   expect((await request.get('/api/kanji-review', { params: { dayStart: day.start.toISOString(), dayEnd: day.end.toISOString() } })).ok()).toBeTruthy();

@@ -400,7 +400,9 @@ and read words).
   (Mikita, 24 Dec): a reading asked in a word is typed as the word
   (`TypeItOnce`, shared with word review), a reading asked alone is typed
   into its boxes again, and writing is traced once over a faint copy
-  (the batch introduction's pad; Done once a stroke is drawn). A reading
+  (the batch introduction's pad; Done once a stroke is drawn). The faint
+  copy is drawn from the kanji's KanjiVG strokes, the shapes the stroke
+  order shows, not a font (Mikita, 26 Dec; the font only until they load). A reading
   in a word is typed in kana, and one asked alone as its boxes take it
   (あか for あか.るい). A missed meaning only comes back: there is nothing
   to type for it.
