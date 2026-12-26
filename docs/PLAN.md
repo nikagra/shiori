@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-24)
+## Status (2026-12-26)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -85,7 +85,9 @@ order (Mikita chose safety and tidying first):
    current screen (a side panel on the laptop); a review waits underneath
    on the same card, and its keys rest while the sheet is open. Add to list
    works in it; a link out of it (a word in its list) closes it and goes
-   there. Review cards' kanji and a hook's parts are links again. Later:
+   there. Review cards' kanji and a hook's parts are links again, and so
+   are the kanji panels in kanji review, test practice and batch checks
+   (26 Dec); in test practice, closing the sheet gives Next its focus back. Later:
    dictionary links from the page grid, and the phone's Back closing the
    sheet (now it leaves the screen underneath).
 5. **Pairs** (Mikita, 28 Oct, 17-19 Dec;

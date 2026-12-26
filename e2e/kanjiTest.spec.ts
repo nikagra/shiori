@@ -102,8 +102,10 @@ test('the lessons, kanji for later, and reading practice that names the detail y
   // A kanji in the answer opens in the dictionary sheet; the question waits underneath.
   await question.getByTestId('kanji-strip').getByRole('link', { name: /^Kanji 明/ }).click();
   await expect(page.getByRole('dialog', { name: 'Dictionary' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Dictionary' })).toContainText('bright');
   await page.getByRole('button', { name: 'Close the dictionary' }).click();
   await expect(page.getByTestId('kanji-result')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next' })).toBeFocused();
   await page.getByRole('button', { name: 'Next' }).click();
 
   // The miss comes back until it's right.

@@ -47,7 +47,7 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await expect(page.getByTestId('reading-word-answer')).toContainText('bright');
   // Its kanji open in the dictionary sheet, the card waiting underneath (Mikita, 26 Dec).
   await page.getByTestId('reading-word-answer').getByRole('link', { name: /^Kanji 明/ }).click();
-  await expect(page.getByRole('dialog', { name: 'Dictionary' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Dictionary' })).toContainText('bright');
   await expect(page).toHaveURL(/#\/kanji-review$/);
   await page.getByRole('button', { name: 'Close the dictionary' }).click();
   await expect(page.getByTestId('typed-result')).toHaveText('Not quite: you typed “あかい”');

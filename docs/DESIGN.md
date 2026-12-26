@@ -199,8 +199,8 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   ending a compound (入れず → 入れる), without the part of speech check.
 - **The dictionary sheet** (`src/components/DictSheet.tsx`; Mikita, 3 and
   17 Dec): a link to the dictionary or a kanji's page (the search icon, a
-  kanji on a review card, a kanji panel in kanji review and test
-  practice (Mikita, 26 Dec), a hook's parts) opens it in a sheet over the
+  kanji on a review card, a kanji panel in kanji review, test
+  practice and a batch check (Mikita, 26 Dec), a hook's parts) opens it in a sheet over the
   screen you're on, a side panel on the laptop, so a review or a drill
   waits underneath on the same card. The sheet keeps its own trail of
   places (`Place`: the search keeps what you typed with `replace`, a
@@ -534,7 +534,7 @@ FSRS (kanji cards come after the test).
   readings are only asked through your words, readings you don't need stay
   out.
 - **After an answer**, every kanji in the word shows with its meanings and
-  readings (`KanjiStrip`, no links), not only the one asked: the asked ones
+  readings (`KanjiStrip`; a tap opens the kanji in the dictionary sheet), not only the one asked: the asked ones
   are outlined, and each test kanji says its lesson ("Test L2", ", later"),
   since a word's other kanji are often on the test too (Mikita, 3 Dec). A
   missed look-alike adds the kanji you picked ("Your pick").
