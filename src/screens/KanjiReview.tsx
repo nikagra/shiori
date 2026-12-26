@@ -309,7 +309,7 @@ function Side({
               </p>
               <p>{inWord.coreMeaning}</p>
               {/* Every kanji in the word, the one asked set apart: the others may be ones you don't know yet (過 in 過去; Mikita, 24 Dec). */}
-              <KanjiStrip text={inWord.kanji} reading={inWord} linked={false} label="Kanji in the word" marked={[item.literal]} noReadings={readingsNext ? [item.literal] : []} />
+              <KanjiStrip text={inWord.kanji} reading={inWord} label="Kanji in the word" marked={[item.literal]} noReadings={readingsNext ? [item.literal] : []} />
             </div>
           )}
           <p className="kanji-review__readings" lang="ja" data-testid="asked-readings">

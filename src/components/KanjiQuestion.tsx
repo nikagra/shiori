@@ -49,7 +49,7 @@ export function KanjiQuestion({ question, test, onAnswer }: { question: Question
   const strip = (text: string, label = 'Kanji in the answer', extra: Record<string, string> = {}) => {
     const notes: Record<string, string> = {};
     for (const [literal, place] of test) notes[literal] = `${place.note}${place.later ? ', later' : ''}`;
-    return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} linked={false} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
+    return <KanjiStrip text={text} reading={question.kind === 'meaning' ? undefined : question.word} label={label} notes={{ ...notes, ...extra }} marked={question.kanji} />;
   };
   const kanjiAfter = (result || shown) && strip(question.kind === 'meaning' ? question.kanji.join('') : question.word.kanji);
 
