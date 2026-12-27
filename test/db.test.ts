@@ -266,7 +266,9 @@ describe('leeches', () => {
   it('a near miss is an Again that doesn’t count towards a leech', async () => {
     const { wordId, cardId } = await learnedWord();
     const almost = (at: Date) => repo.submitReview(db, { cardId, rating: Rating.Again, hintUsed: false, answer: 'あせば', correct: false, almost: true, durationMs: null }, at);
-    for (let i = 1; i <= 3; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
+    for (let i = 1; i <= 2; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
+    // Almost without a wrong typed answer (a give-up) is a plain Again.
+    await repo.submitReview(db, { cardId, rating: Rating.Again, hintUsed: false, answer: null, correct: false, almost: true, durationMs: null }, nextDay(now, 9));
     expect((await almost(nextDay(now, 12))).leech).toBe(false);
     const card = await db.prepare('SELECT lapses, due FROM cards WHERE id = ?').bind(cardId).first<{ lapses: number; due: string }>();
     // Still a lapse for FSRS: it comes back soon.

@@ -137,7 +137,8 @@ export async function submitReview(db: D1Database, input: ReviewInput, now: Date
   // Already graded since it was shown: the first try got through but its answer was lost.
   if (input.due && row.due !== input.due) return repeated(db, row, rating);
   const after = review(before, rating, now);
-  const almost = rating === Rating.Again && Boolean(input.almost);
+  // Only a typed answer that was checked wrong can be a near miss, not a give-up or a self-graded card.
+  const almost = rating === Rating.Again && Boolean(input.almost) && input.correct === false && input.answer !== null;
   const lapseBase = almost
     ? row.lapse_base + after.lapses - before.lapses
     : keepsStreak(rating, input.hintUsed) && (await rightInARow(db, row.id))
