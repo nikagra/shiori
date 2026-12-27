@@ -7,7 +7,8 @@ import { kanjiVGUrl, parseKanjiVG, type Strokes } from '../../shared/strokes';
 
 const loaded = new Map<string, Promise<Strokes | null>>();
 
-function strokesOf(literal: string): Promise<Strokes | null> {
+/** A kanji's KanjiVG strokes, fetched once (also the faint copy to trace over in DrawingPad). */
+export function strokesOf(literal: string): Promise<Strokes | null> {
   let p = loaded.get(literal);
   if (!p) {
     p = fetch(kanjiVGUrl(literal)).then((r) => (r.ok ? r.text().then(parseKanjiVG) : null));
