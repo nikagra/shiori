@@ -219,8 +219,8 @@ describe('leeches', () => {
     const card = await db.prepare(`SELECT id FROM cards WHERE word_id = ? AND direction = 'jp_en'`).bind(page.words[0].id).first<{ id: number }>();
     return { wordId: page.words[0].id, cardId: card!.id, pageId: page.id };
   }
-  const grade = (cardId: number, rating: number, at: Date) =>
-    repo.submitReview(db, { cardId, rating: rating as never, hintUsed: false, answer: null, correct: null, durationMs: null }, at);
+  const grade = (cardId: number, rating: number, at: Date, hintUsed = false) =>
+    repo.submitReview(db, { cardId, rating: rating as never, hintUsed, answer: null, correct: null, durationMs: null }, at);
   const word = (id: number) => repo.getListWord(db, id);
   const inQueue = async (wordId: number, day: number) =>
     (await repo.reviewQueue(db, nextDay(dayStart, day), nextDay(dayEnd, day), 50)).items.some((i) => i.word.id === wordId);
@@ -238,11 +238,21 @@ describe('leeches', () => {
   it('three right answers in a row count the lapses afresh; a peek or a miss breaks the run', async () => {
     const { wordId, cardId } = await learnedWord();
     let day = 0;
-    const next = (rating: number, hintUsed = false) =>
-      repo.submitReview(db, { cardId, rating: rating as never, hintUsed, answer: null, correct: null, durationMs: null }, nextDay(now, (day += 3)));
-    for (let i = 0; i < 3; i++) await next(Rating.Again);
-    // Two right, a peek, two right, a miss: no run of three, so this miss is the fourth.
-    for (const [rating, hint] of [[Rating.Good, false], [Rating.Hard, false], [Rating.Good, true], [Rating.Easy, false], [Rating.Good, false]] as const) await next(rating, hint);
+    const next = (rating: number, hintUsed = false) => grade(cardId, rating, nextDay(now, (day += 3)), hintUsed);
+    await next(Rating.Again);
+    // Two right, a miss, two right, a peek, two right: no run of three, so the next two misses make four.
+    for (const [rating, hint] of [
+      [Rating.Good, false],
+      [Rating.Hard, false],
+      [Rating.Again, false],
+      [Rating.Good, false],
+      [Rating.Good, false],
+      [Rating.Good, true],
+      [Rating.Easy, false],
+      [Rating.Good, false],
+    ] as const)
+      await next(rating, hint);
+    expect((await next(Rating.Again)).leech).toBe(false);
     expect((await next(Rating.Again)).leech).toBe(true);
     await repo.updateWord(db, wordId, { hook: 'a new way in' }, now);
     for (let i = 0; i < 3; i++) await next(Rating.Again);

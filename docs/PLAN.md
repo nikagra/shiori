@@ -168,9 +168,10 @@ only on screen.
 
 ### Fairer leeches (27 Dec)
 
-Mikita: misses weeks apart added up, so any word could end as a leech.
-Three right answers in a row on a card (Hard, Good or Easy, without a page
-peek) now count its lapses afresh, as letting a leech back in does.
+Mikita: misses never stopped adding up, so any word could end as a leech;
+reset the count after a few right answers. Three right answers in a row on
+a card (Hard, Good or Easy, without a page peek; three is Claude's pick)
+now count its lapses afresh, as letting a leech back in does.
 Migration `0020_review_log_card` (an index): **run `npm run
 db:migrate:local` after pulling**. Open: a near miss ("aseba" for "esaba",
 syllables swapped) is neither a typo nor a plain miss; how to grade it is

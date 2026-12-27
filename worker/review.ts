@@ -118,10 +118,10 @@ export interface ReviewInput {
 
 /**
  * Grades a card. An Again that brings the card to LEECH_LAPSES lapses since
- * the word was last let back in (lapse_base) makes the word a leech: it
- * leaves review until you act on it (`leech` in the answer). The answer
- * that makes LEECH_RESET_STREAK right ones in a row counts the card's lapses
- * afresh from there.
+ * lapse_base makes the word a leech: it leaves review until you act on it
+ * (`leech` in the answer). lapse_base moves up to the card's lapses when the
+ * word is let back in, and when this answer makes LEECH_RESET_STREAK right
+ * ones in a row.
  */
 export async function submitReview(db: D1Database, input: ReviewInput, now: Date): Promise<{ due: string; rating: Grade; leech: boolean }> {
   const row = await db
@@ -171,7 +171,7 @@ export async function submitReview(db: D1Database, input: ReviewInput, now: Date
   return { due: after.due, rating, leech: leech && Boolean(results[1].meta.changes) };
 }
 
-/** Whether the card's last reviews, with the one being graded, make LEECH_RESET_STREAK right answers in a row. */
+/** Whether the card's last LEECH_RESET_STREAK - 1 reviews were all right: with a right answer being graded, that makes a run. */
 async function rightInARow(db: D1Database, cardId: number): Promise<boolean> {
   const { results } = await db
     .prepare(`SELECT rating, hint_used FROM review_log WHERE card_id = ? AND kind = 'review' ORDER BY id DESC LIMIT ?`)
