@@ -379,7 +379,7 @@ export const api = {
     return { backup: parseBackup(text), text };
   },
   /** `due`: the card's due date as it was shown, so a retried answer that already got through isn't counted twice. */
-  submitReview: (cardId: number, body: { rating: number; hintUsed: boolean; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
+  submitReview: (cardId: number, body: { rating: number; hintUsed: boolean; answer?: string; correct?: boolean; almost?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number; leech: boolean }>('POST', `/review/${cardId}`, body),
   /** After a group's check, or "I know these". */
   setPairsIntroduced: (pairs: number[], introduced: boolean) => call<{ ok: true }>('PUT', '/pairs/introduced', { pairs, introduced }),

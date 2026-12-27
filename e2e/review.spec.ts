@@ -220,6 +220,17 @@ test('a typo can be counted as correct', async ({ page, request }) => {
   await expect(page.getByRole('button', { name: 'Good' })).toBeEnabled();
 });
 
+test('a near miss is sent as Again that doesn’t count towards a leech, then typed once', async ({ page, request }) => {
+  await makeDue(request, 'en_jp');
+  await page.goto('/#/review');
+  await page.getByLabel('Answer in kana').fill('x');
+  await page.getByRole('button', { name: 'Check' }).click();
+  const sent = page.waitForRequest('**/api/review/*');
+  await page.getByTestId('almost').click();
+  expect((await sent).postDataJSON()).toMatchObject({ rating: 1, almost: true });
+  await expect(page.getByTestId('encode-prompt')).toBeVisible();
+});
+
 test('a slow save says so, and a failed one keeps the answer to send again', async ({ page, request }, testInfo) => {
   await makeDue(request, 'jp_en');
   await page.goto('/#/review');

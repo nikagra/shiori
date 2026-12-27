@@ -993,6 +993,11 @@ The app limits some choices:
   session as practice until you get it right once (unless that Again made
   it a leech: it leaves review instead).
 - **Wrong typed answer:** the same, Continue counted as Again. "It was a typo — count it as correct" unlocks the other grades.
+  "Almost — Again, but not towards a leech" is for a near miss that isn't
+  a typo (aseba for esaba: the word is there, its sounds slipped): it is
+  sent as Again (`almost`), so the word comes back soon and is typed once,
+  but `lapse_base` moves past its lapse, so it doesn't count towards a
+  leech (Mikita, 27 Dec). Word review only, as only words have leeches.
 - **"Where did I learn this?" (page hint):** caps the grade at Hard.
 - **"Show furigana" (F):** doesn't limit the grade. The peek counts against the kanji instead.
 

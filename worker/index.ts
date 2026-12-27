@@ -178,7 +178,7 @@ app.get('/review', async (c) => {
 });
 
 app.post('/review/:cardId', async (c) => {
-  const body = await c.req.json<{ rating: number; hintUsed?: boolean; answer?: string; correct?: boolean; durationMs?: number; due?: string }>();
+  const body = await c.req.json<{ rating: number; hintUsed?: boolean; answer?: string; correct?: boolean; almost?: boolean; durationMs?: number; due?: string }>();
   const result = await submitReview(
     c.env.DB,
     {
@@ -187,6 +187,7 @@ app.post('/review/:cardId', async (c) => {
       hintUsed: Boolean(body.hintUsed),
       answer: body.answer ?? null,
       correct: body.correct ?? null,
+      almost: body.almost === true,
       durationMs: typeof body.durationMs === 'number' ? Math.round(body.durationMs) : null,
       due: typeof body.due === 'string' ? body.due : null,
     },
