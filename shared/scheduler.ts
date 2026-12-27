@@ -122,3 +122,14 @@ export function capForHint(rating: Grade, hintUsed: boolean): Grade {
 
 /** Lapses (since it was last let back in) that make a word a leech: it leaves review until you act on it. */
 export const LEECH_LAPSES = 4;
+
+/**
+ * Right answers in a row (Hard, Good or Easy, no peek at the page) after
+ * which a card's lapses count afresh, as when a leech is let back in: a word
+ * you keep getting is rooted, so old misses no longer push it towards being
+ * a leech (Mikita, 27 Dec).
+ */
+export const LEECH_RESET_STREAK = 3;
+
+/** Whether a graded review counts towards LEECH_RESET_STREAK. */
+export const keepsStreak = (rating: Grade, hintUsed: boolean) => rating !== Rating.Again && !hintUsed;

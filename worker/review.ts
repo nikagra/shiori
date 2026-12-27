@@ -1,6 +1,6 @@
 import { buildQueue, type QueueCandidate } from '../shared/queue';
 import { effectiveWeight, TYPING_CARDS_PER_DAY } from '../shared/lists';
-import { capForHint, LEECH_LAPSES, intervals, Rating, review, State, type Direction, type Grade, type StoredCard } from '../shared/scheduler';
+import { capForHint, keepsStreak, LEECH_LAPSES, LEECH_RESET_STREAK, intervals, Rating, review, State, type Direction, type Grade, type StoredCard } from '../shared/scheduler';
 import { type WordState as WordStatus } from '../shared/wordSearch';
 import type { GradeIntervals } from '../shared/study';
 import { logReview } from './cards';
@@ -119,7 +119,9 @@ export interface ReviewInput {
 /**
  * Grades a card. An Again that brings the card to LEECH_LAPSES lapses since
  * the word was last let back in (lapse_base) makes the word a leech: it
- * leaves review until you act on it (`leech` in the answer).
+ * leaves review until you act on it (`leech` in the answer). The answer
+ * that makes LEECH_RESET_STREAK right ones in a row counts the card's lapses
+ * afresh from there.
  */
 export async function submitReview(db: D1Database, input: ReviewInput, now: Date): Promise<{ due: string; rating: Grade; leech: boolean }> {
   const row = await db
@@ -133,6 +135,7 @@ export async function submitReview(db: D1Database, input: ReviewInput, now: Date
   if (input.due && row.due !== input.due) return repeated(db, row, rating);
   const after = review(before, rating, now);
   const leech = rating === Rating.Again && after.lapses - row.lapse_base >= LEECH_LAPSES;
+  const lapseBase = keepsStreak(rating, input.hintUsed) && (await rightInARow(db, row.id)) ? after.lapses : row.lapse_base;
   // Every write holds only while the card is as read above, so two tries
   // racing each other (a retry while the first is still running) grade once.
   const unchanged = { sql: 'EXISTS (SELECT 1 FROM cards WHERE id = ? AND due = ?)', bind: [row.id, row.due] };
@@ -161,11 +164,20 @@ export async function submitReview(db: D1Database, input: ReviewInput, now: Date
         ]
       : []),
     db
-      .prepare('UPDATE cards SET due = ?, state = ?, lapses = ?, fsrs = ? WHERE id = ? AND due = ?')
-      .bind(after.due, after.state, after.lapses, JSON.stringify(after), row.id, row.due),
+      .prepare('UPDATE cards SET due = ?, state = ?, lapses = ?, lapse_base = ?, fsrs = ? WHERE id = ? AND due = ?')
+      .bind(after.due, after.state, after.lapses, lapseBase, JSON.stringify(after), row.id, row.due),
   ]);
   if (!results[0].meta.changes) return repeated(db, row, rating);
   return { due: after.due, rating, leech: leech && Boolean(results[1].meta.changes) };
+}
+
+/** Whether the card's last reviews, with the one being graded, make LEECH_RESET_STREAK right answers in a row. */
+async function rightInARow(db: D1Database, cardId: number): Promise<boolean> {
+  const { results } = await db
+    .prepare(`SELECT rating, hint_used FROM review_log WHERE card_id = ? AND kind = 'review' ORDER BY id DESC LIMIT ?`)
+    .bind(cardId, LEECH_RESET_STREAK - 1)
+    .all<{ rating: Grade; hint_used: number }>();
+  return results.length === LEECH_RESET_STREAK - 1 && results.every((r) => keepsStreak(r.rating, Boolean(r.hint_used)));
 }
 
 /** The answer to a grade that was already counted: the card as it is now, and whether its word left review as a leech. */

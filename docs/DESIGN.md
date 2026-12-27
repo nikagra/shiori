@@ -865,7 +865,11 @@ touching misses, grades or the schedule.
     bringing it back puts it in review.
   Whenever a word is let back in, each card's `lapse_base` becomes its
   lapse count, so each card takes `LEECH_LAPSES` more lapses of its own to
-  make the word a leech again. Words in review that already had that many
+  make the word a leech again. Three right answers in a row on a card
+  (`LEECH_RESET_STREAK`: Hard, Good or Easy, without a page peek) count its
+  lapses afresh the same way, read from its latest `review_log` rows
+  (index `review_log_card`): a word you keep getting is rooted, and misses
+  weeks apart shouldn't add up to a leech (Mikita, 27 Dec). Words in review that already had that many
   lapses became leeches with migration `0006_leeches` (at once, not when
   next due); loading an older backup does the same.
 - **New words a day** (`shared/study.ts`, Settings › New words): the words you
@@ -968,7 +972,7 @@ it off in Settings:
 
 | Grade | Choose it when | Effect on the card |
 |---|---|---|
-| **Again** (1) | You didn't recall it, or you recalled it wrongly | Counts as a lapse (four make a leech, which leaves review for a new approach). Stability drops sharply, so the word comes back soon (a day for a new word, a few days for a well-known one), and difficulty rises a lot. |
+| **Again** (1) | You didn't recall it, or you recalled it wrongly | Counts as a lapse (four make a leech, which leaves review for a new approach; three right answers in a row wipe the lapses so far). Stability drops sharply, so the word comes back soon (a day for a new word, a few days for a well-known one), and difficulty rises a lot. |
 | **Hard** (2) | You recalled it, but slowly, with effort, or unsure | A pass. The interval is shorter than Good, and difficulty rises a little. |
 | **Good** (3) | You recalled it normally | The normal choice for a correct answer. The interval grows, and difficulty eases slightly. |
 | **Easy** (4) | Instant and effortless, and you'd be fine seeing it much later | A pass with a much longer interval. Difficulty drops a lot. |

@@ -235,6 +235,24 @@ describe('leeches', () => {
     expect((await repo.stats(db, dayStart, dayEnd)).leeches).toEqual([{ listId: MANGA, listName: 'Manga', count: 1 }]);
   });
 
+  it('three right answers in a row count the lapses afresh; a peek or a miss breaks the run', async () => {
+    const { wordId, cardId } = await learnedWord();
+    let day = 0;
+    const next = (rating: number, hintUsed = false) =>
+      repo.submitReview(db, { cardId, rating: rating as never, hintUsed, answer: null, correct: null, durationMs: null }, nextDay(now, (day += 3)));
+    for (let i = 0; i < 3; i++) await next(Rating.Again);
+    // Two right, a peek, two right, a miss: no run of three, so this miss is the fourth.
+    for (const [rating, hint] of [[Rating.Good, false], [Rating.Hard, false], [Rating.Good, true], [Rating.Easy, false], [Rating.Good, false]] as const) await next(rating, hint);
+    expect((await next(Rating.Again)).leech).toBe(true);
+    await repo.updateWord(db, wordId, { hook: 'a new way in' }, now);
+    for (let i = 0; i < 3; i++) await next(Rating.Again);
+    for (const rating of [Rating.Hard, Rating.Good, Rating.Good]) await next(rating);
+    // Counted afresh: three more misses aren't a leech, the fourth is.
+    const misses = [];
+    for (let i = 0; i < 4; i++) misses.push((await next(Rating.Again)).leech);
+    expect(misses).toEqual([false, false, false, true]);
+  });
+
   it('showing it a new way lets it back in, and each card then takes four more lapses of its own', async () => {
     const { wordId, cardId } = await learnedWord();
     const other = (await db.prepare(`SELECT id FROM cards WHERE word_id = ? AND direction = 'en_jp'`).bind(wordId).first<{ id: number }>())!.id;

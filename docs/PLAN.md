@@ -166,6 +166,16 @@ only on screen.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 
+### Fairer leeches (27 Dec)
+
+Mikita: misses weeks apart added up, so any word could end as a leech.
+Three right answers in a row on a card (Hard, Good or Easy, without a page
+peek) now count its lapses afresh, as letting a leech back in does.
+Migration `0020_review_log_card` (an index): **run `npm run
+db:migrate:local` after pulling**. Open: a near miss ("aseba" for "esaba",
+syllables swapped) is neither a typo nor a plain miss; how to grade it is
+Mikita's call.
+
 ### Kanji readings through words (21 Dec)
 
 Mikita: bare kun readings were hard to hold, and words anchor readings; the
