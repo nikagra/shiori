@@ -170,7 +170,8 @@ function ReviewCard({
     }
   };
 
-  const grade = async (rating: number) => {
+  /** `almost`: a near miss (syllables swapped, say), graded Again without counting towards a leech. */
+  const grade = async (rating: number, almost = false) => {
     if (sending || copying) return;
     // A retry is practice: only whether it's right now matters.
     if (retry) return rating === AGAIN ? setCopying(true) : onGraded(false, false, word);
@@ -182,6 +183,7 @@ function ReviewCard({
         // A give-up on a typing card is logged with no answer, unlike an empty one.
         answer: gaveUp ? undefined : typed?.value,
         correct: typed ? typed.correct || typed.typo : undefined,
+        almost: almost || undefined,
         durationMs: Date.now() - started.current,
         due: item.due,
       }),
@@ -304,6 +306,7 @@ function ReviewCard({
           capped={hintUsed}
           onGrade={grade}
           onTypo={!passed && !reading && !gaveUp ? () => setTyped({ ...typed!, typo: true }) : undefined}
+          onAlmost={!retry && !passed && !reading && !gaveUp ? () => grade(AGAIN, true) : undefined}
         />
       )}
 

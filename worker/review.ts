@@ -112,6 +112,8 @@ export interface ReviewInput {
   answer: string | null;
   correct: boolean | null;
   durationMs: number | null;
+  /** A near miss graded Again: the card comes back as after any Again, but the lapse doesn't count towards a leech. */
+  almost?: boolean;
   /** The card's due date when it was shown. Set, it makes a retried answer that already got through change nothing. */
   due?: string | null;
 }
@@ -121,7 +123,8 @@ export interface ReviewInput {
  * lapse_base makes the word a leech: it leaves review until you act on it
  * (`leech` in the answer). lapse_base moves up to the card's lapses when the
  * word is let back in, and when this answer makes LEECH_RESET_STREAK right
- * ones in a row.
+ * ones in a row, and past the lapse of a near miss (`almost`), which so
+ * doesn't count.
  */
 export async function submitReview(db: D1Database, input: ReviewInput, now: Date): Promise<{ due: string; rating: Grade; leech: boolean }> {
   const row = await db
@@ -134,8 +137,13 @@ export async function submitReview(db: D1Database, input: ReviewInput, now: Date
   // Already graded since it was shown: the first try got through but its answer was lost.
   if (input.due && row.due !== input.due) return repeated(db, row, rating);
   const after = review(before, rating, now);
-  const leech = rating === Rating.Again && after.lapses - row.lapse_base >= LEECH_LAPSES;
-  const lapseBase = keepsStreak(rating, input.hintUsed) && (await rightInARow(db, row.id)) ? after.lapses : row.lapse_base;
+  const almost = rating === Rating.Again && Boolean(input.almost);
+  const lapseBase = almost
+    ? row.lapse_base + after.lapses - before.lapses
+    : keepsStreak(rating, input.hintUsed) && (await rightInARow(db, row.id))
+      ? after.lapses
+      : row.lapse_base;
+  const leech = rating === Rating.Again && after.lapses - lapseBase >= LEECH_LAPSES;
   // Every write holds only while the card is as read above, so two tries
   // racing each other (a retry while the first is still running) grade once.
   const unchanged = { sql: 'EXISTS (SELECT 1 FROM cards WHERE id = ? AND due = ?)', bind: [row.id, row.due] };
