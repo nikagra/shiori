@@ -209,13 +209,18 @@ test('a missed card does not use up the cards still to load', async ({ page, req
   await expect(page.getByRole('button', { name: 'Continue with the next 2' })).toBeVisible();
 });
 
-test('a typo can be counted as correct', async ({ page, request }) => {
+test('a typo can be counted as correct, from the menu beside Continue', async ({ page, request }, testInfo) => {
   await makeDue(request, 'en_jp');
   await page.goto('/#/review');
   await expect(page.getByTestId('review-card')).toHaveAttribute('data-direction', 'en_jp');
   await page.getByLabel('Answer in kana').fill('x');
   await page.getByRole('button', { name: 'Check' }).click();
-  await page.getByRole('button', { name: /It was a typo/ }).click();
+  // Continue is one tap; the rarer ways to count it sit behind the arrow beside it.
+  await expect(page.getByRole('menuitem')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Other ways to count it' }).click();
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '200-continue-menu');
+  await page.getByRole('menuitem', { name: /It was a typo/ }).click();
   await expect(page.getByTestId('typed-result')).toHaveText('Counted as correct');
   await expect(page.getByRole('button', { name: 'Good' })).toBeEnabled();
 });
@@ -226,6 +231,7 @@ test('a near miss is sent as Again that doesn’t count towards a leech, then ty
   await page.getByLabel('Answer in kana').fill('x');
   await page.getByRole('button', { name: 'Check' }).click();
   const sent = page.waitForRequest('**/api/review/*');
+  await page.getByRole('button', { name: 'Other ways to count it' }).click();
   await page.getByTestId('almost').click();
   expect((await sent).postDataJSON()).toMatchObject({ rating: 1, almost: true });
   await expect(page.getByTestId('encode-prompt')).toBeVisible();

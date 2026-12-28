@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api';
 import { retryAt } from '../../shared/pageSession';
-import { AGAIN, AgainButton, EASY, GOOD, GradeButtons, HARD } from './Grades';
+import { AGAIN, AgainButton, EASY, GOOD, GradeButtons, HARD, SplitButton, type OtherWay } from './Grades';
 import { Progress, SaveStatus, useKeys } from './ui';
 import type { GradeIntervals } from '../../shared/study';
 
@@ -194,7 +194,8 @@ export function RevealButtons({ onDontKnow, onReveal, dontKnow = 'Don’t know' 
 /**
  * After the answer: the grades. A right answer gets Again to Easy; a wrong
  * one only Continue (counted as Again); a retry Got it or Missed, as it's
- * practice. A typed answer marked wrong can be counted as a typo.
+ * practice. A typed answer marked wrong can be counted as a typo, or in
+ * word review as almost right, from the menu beside Continue.
  */
 export function ReviewGrades({
   retry,
@@ -225,6 +226,10 @@ export function ReviewGrades({
   /** Offered with onTypo where misses make leeches: an Again that doesn't count towards one. */
   onAlmost?: () => void;
 }) {
+  const others: OtherWay[] = [
+    ...(onTypo ? [{ label: 'It was a typo — count it as correct', onPick: onTypo, testId: 'typo' }] : []),
+    ...(onAlmost ? [{ label: 'Almost — Again, but not towards a leech', onPick: onAlmost, testId: 'almost' }] : []),
+  ];
   return (
     <div className="stack stack--tight review-grades">
       {retry ? (
@@ -238,24 +243,18 @@ export function ReviewGrades({
             </button>
           </div>
         ) : (
-          <button className={`button button--wide ${passed ? 'button--good' : 'button--again'}`} onClick={() => onGrade(passed ? GOOD : AGAIN)}>
-            {passed ? 'Got it' : 'Continue'}
-          </button>
+          <SplitButton
+            className={passed ? 'button--good' : 'button--again'}
+            label={passed ? 'Got it' : 'Continue'}
+            disabled={false}
+            onClick={() => onGrade(passed ? GOOD : AGAIN)}
+            others={passed ? [] : others}
+          />
         )
       ) : passed ? (
         <GradeButtons intervals={intervals} showIntervals={showIntervals} sending={sending} capped={capped} what={what} onGrade={onGrade} />
       ) : (
-        <AgainButton intervals={intervals} showIntervals={showIntervals} sending={sending} onAgain={() => onGrade(AGAIN)} />
-      )}
-      {onTypo && (
-        <button className="link-button" onClick={onTypo}>
-          It was a typo — count it as correct
-        </button>
-      )}
-      {onAlmost && (
-        <button className="link-button" onClick={onAlmost} disabled={sending} data-testid="almost">
-          Almost — Again, but not towards a leech
-        </button>
+        <AgainButton intervals={intervals} showIntervals={showIntervals} sending={sending} onAgain={() => onGrade(AGAIN)} others={others} />
       )}
       <SaveStatus sending={sending} error={saveError} />
     </div>
