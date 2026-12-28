@@ -992,7 +992,11 @@ The app limits some choices:
   an Again you type the word once, and it comes back later in the same
   session as practice until you get it right once (unless that Again made
   it a leech: it leaves review instead).
-- **Wrong typed answer:** the same, Continue counted as Again. "It was a typo — count it as correct" unlocks the other grades.
+- **Wrong typed answer:** the same, Continue counted as Again. The arrow
+  beside Continue opens a menu of rarer ways to count it, as GitHub's merge
+  button does, so they make no noise under it (`SplitButton`; Mikita,
+  28 Dec). It's a disclosure (`aria-expanded`), not an ARIA menu, and a
+  focused button takes Enter and Space itself, before the review keys. "It was a typo — count it as correct" unlocks the other grades.
   "Almost — Again, but not towards a leech" is for a near miss that isn't
   a typo (aseba for esaba: the word is there, its sounds slipped): it is
   sent as Again (`almost`), so the word comes back soon and is typed once,
@@ -1093,7 +1097,8 @@ can join later without a third copy.
   answer, its box takes the keys). The card is followed, outside it, by the same controls:
   `RevealButtons` (Don't know beside Show answer, or Don't know alone under a
   typed answer's box) and `ReviewGrades` (Again to Easy, Continue after a
-  wrong answer, Got it or Missed on a retry, a typo link, Saving…). Word
+  wrong answer with a menu beside it for a typo (and Almost in word review),
+  Got it or Missed on a retry, Saving…). Word
   review (Review) and kanji review (KanjiReview) use them all; the page
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.

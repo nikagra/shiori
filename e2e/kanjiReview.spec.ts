@@ -55,6 +55,11 @@ test('a kanji’s due sides asked together, each graded on its own, a miss pract
   await expect(page.getByTestId('typed-result')).toHaveText('Not quite: you typed “あかい”');
   await expect(page.getByTestId('asked-readings')).toContainText('あか.るい');
   await expect(page.getByTestId('again-note')).toBeVisible();
+  // Kanji have no leeches: the menu beside Continue offers the typo, not Almost.
+  await page.getByRole('button', { name: 'Other ways to count it' }).click();
+  await expect(page.getByTestId('typo')).toBeVisible();
+  await expect(page.getByTestId('almost')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Other ways to count it' }).click();
   // The word just read isn't listed again under it (明 has no other word here).
   await expect(page.getByTestId('kanji-review-words')).toHaveCount(0);
   await expectNoHorizontalScroll(page);

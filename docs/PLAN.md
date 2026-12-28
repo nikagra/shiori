@@ -176,9 +176,10 @@ a card (Hard, Good or Easy, without a page peek; three is Claude's pick)
 now count its lapses afresh, as letting a leech back in does.
 Migration `0020_review_log_card` (an index): **run `npm run
 db:migrate:local` after pulling**. A near miss ("aseba" for "esaba",
-syllables swapped) is neither a typo nor a plain miss: "Almost" under a
-wrong typed answer grades it Again without counting towards a leech
-(Mikita's pick).
+syllables swapped) is neither a typo nor a plain miss: "Almost" grades it
+Again without counting towards a leech (Mikita's pick). Since 28 Dec it
+and "It was a typo" sit behind an arrow beside Continue, as GitHub's merge
+button, instead of as links under it.
 
 ### Kanji readings through words (21 Dec)
 
