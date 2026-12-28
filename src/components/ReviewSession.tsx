@@ -208,6 +208,7 @@ export function ReviewGrades({
   what,
   onGrade,
   onTypo,
+  onAlmost,
 }: {
   retry: boolean;
   passed: boolean;
@@ -221,6 +222,8 @@ export function ReviewGrades({
   onGrade: (rating: number) => void;
   /** Offered when a typed answer was marked wrong. */
   onTypo?: () => void;
+  /** Offered with onTypo where misses make leeches: an Again that doesn't count towards one. */
+  onAlmost?: () => void;
 }) {
   return (
     <div className="stack stack--tight review-grades">
@@ -247,6 +250,11 @@ export function ReviewGrades({
       {onTypo && (
         <button className="link-button" onClick={onTypo}>
           It was a typo — count it as correct
+        </button>
+      )}
+      {onAlmost && (
+        <button className="link-button" onClick={onAlmost} disabled={sending} data-testid="almost">
+          Almost — Again, but not towards a leech
         </button>
       )}
       <SaveStatus sending={sending} error={saveError} />

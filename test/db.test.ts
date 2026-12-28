@@ -263,6 +263,21 @@ describe('leeches', () => {
     expect(misses).toEqual([false, false, false, true]);
   });
 
+  it('a near miss is an Again that doesn’t count towards a leech', async () => {
+    const { wordId, cardId } = await learnedWord();
+    const almost = (at: Date) => repo.submitReview(db, { cardId, rating: Rating.Again, hintUsed: false, answer: 'あせば', correct: false, almost: true, durationMs: null }, at);
+    for (let i = 1; i <= 2; i++) await grade(cardId, Rating.Again, nextDay(now, i * 3));
+    // Almost without a wrong typed answer (a give-up) is a plain Again.
+    await repo.submitReview(db, { cardId, rating: Rating.Again, hintUsed: false, answer: null, correct: false, almost: true, durationMs: null }, nextDay(now, 9));
+    expect((await almost(nextDay(now, 12))).leech).toBe(false);
+    const card = await db.prepare('SELECT lapses, due FROM cards WHERE id = ?').bind(cardId).first<{ lapses: number; due: string }>();
+    // Still a lapse for FSRS: it comes back soon.
+    expect(card!.lapses).toBe(4);
+    expect(new Date(card!.due).getTime()).toBeLessThan(nextDay(now, 16).getTime());
+    expect((await word(wordId)).leechAt).toBeNull();
+    expect((await grade(cardId, Rating.Again, nextDay(now, 15))).leech).toBe(true);
+  });
+
   it('showing it a new way lets it back in, and each card then takes four more lapses of its own', async () => {
     const { wordId, cardId } = await learnedWord();
     const other = (await db.prepare(`SELECT id FROM cards WHERE word_id = ? AND direction = 'en_jp'`).bind(wordId).first<{ id: number }>())!.id;
