@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { formatInterval, type GradeIntervals } from '../../shared/study';
 
 // The grade buttons of a review, shared by word review and kanji review:
@@ -79,6 +79,7 @@ export interface OtherWay {
  */
 export function SplitButton({ className, label, disabled, onClick, others }: { className: string; label: string; disabled: boolean; onClick: () => void; others: OtherWay[] }) {
   const [open, setOpen] = useState(false);
+  const menuId = useId();
   if (others.length === 0) {
     return (
       <button className={`button button--wide ${className}`} onClick={onClick} disabled={disabled}>
@@ -95,7 +96,7 @@ export function SplitButton({ className, label, disabled, onClick, others }: { c
         <button
           className={`button split-button__toggle ${className}`}
           aria-label="Other ways to count it"
-          aria-haspopup="menu"
+          aria-controls={menuId}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
           disabled={disabled}
@@ -104,12 +105,12 @@ export function SplitButton({ className, label, disabled, onClick, others }: { c
         </button>
       </div>
       {open && (
-        <div className="split-button__menu" role="menu">
+        // A disclosure, not an ARIA menu: plain buttons that Tab reaches, shown under the arrow.
+        <div className="split-button__menu" id={menuId}>
           {others.map((o) => (
             <button
               key={o.label}
-              role="menuitem"
-              className="split-button__item"
+              className="button split-button__item"
               data-testid={o.testId}
               disabled={disabled}
               onClick={() => {

@@ -312,6 +312,8 @@ export function useKeys(handlers: Record<string, () => void>, active = true) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      // A focused button takes Enter and Space itself (the arrow beside Continue, its menu).
+      if (target?.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // The dictionary sheet is over this screen: its keys aren't this screen's.
       if (sheetIsOpen()) return;

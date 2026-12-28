@@ -2180,24 +2180,15 @@ body.sheet-open {
   overflow: hidden;
 }
 
+/* A .button, laid flat as a row of the menu. */
 .split-button__item {
-  appearance: none;
-  background: none;
   border: none;
   border-top: 1px solid var(--line);
-  color: var(--ink);
-  font: inherit;
+  border-radius: 0;
+  font-weight: normal;
   text-align: left;
-  padding: 12px 16px;
-  min-height: 48px;
-  cursor: pointer;
 }
 
 .split-button__item:first-child {
   border-top: none;
-}
-
-.split-button__item:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

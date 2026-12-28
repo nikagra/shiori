@@ -216,11 +216,14 @@ test('a typo can be counted as correct, from the menu beside Continue', async ({
   await page.getByLabel('Answer in kana').fill('x');
   await page.getByRole('button', { name: 'Check' }).click();
   // Continue is one tap; the rarer ways to count it sit behind the arrow beside it.
-  await expect(page.getByRole('menuitem')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Other ways to count it' }).click();
+  const arrow = page.getByRole('button', { name: 'Other ways to count it' });
+  await expect(arrow).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: /It was a typo/ })).toHaveCount(0);
+  await arrow.click();
+  await expect(arrow).toHaveAttribute('aria-expanded', 'true');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '200-continue-menu');
-  await page.getByRole('menuitem', { name: /It was a typo/ }).click();
+  await page.getByRole('button', { name: /It was a typo/ }).click();
   await expect(page.getByTestId('typed-result')).toHaveText('Counted as correct');
   await expect(page.getByRole('button', { name: 'Good' })).toBeEnabled();
 });
@@ -231,7 +234,10 @@ test('a near miss is sent as Again that doesn’t count towards a leech, then ty
   await page.getByLabel('Answer in kana').fill('x');
   await page.getByRole('button', { name: 'Check' }).click();
   const sent = page.waitForRequest('**/api/review/*');
-  await page.getByRole('button', { name: 'Other ways to count it' }).click();
+  await expect(page.getByTestId('almost')).toHaveCount(0);
+  // From the keyboard too: Enter on the focused arrow opens the menu.
+  await page.getByRole('button', { name: 'Other ways to count it' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByTestId('almost').click();
   expect((await sent).postDataJSON()).toMatchObject({ rating: 1, almost: true });
   await expect(page.getByTestId('encode-prompt')).toBeVisible();

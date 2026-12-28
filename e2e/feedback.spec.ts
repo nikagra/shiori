@@ -142,6 +142,7 @@ test.describe('review', () => {
     await page.getByRole('button', { name: 'Don’t know' }).click();
     await expect(page.getByTestId('typed-result')).toHaveText('Here it is');
     await expect(page.getByRole('button', { name: /typo/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Other ways to count it' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   });
 });
