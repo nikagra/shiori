@@ -9,7 +9,6 @@
 // transcripts are kept in it.
 
 import { studyDay } from './study.ts';
-import { isKanaOnly } from './renshuu.ts';
 
 /** The four parts (問題) of a JLPT N5 or N4 listening section. */
 export const LISTENING_PARTS: Record<ListeningPart, { ja: string; en: string; hint: string }> = {
@@ -84,12 +83,17 @@ export const LISTENING_LIST = 'Listening';
 export const MAX_WORDS = 20;
 const MAX_WORD = 30;
 
+/** A reading: kana, with at least one kana letter (not ー alone). */
+const READING = /^(?=.*[ぁ-ゖァ-ヺ])[ぁ-ゖァ-ヺー]+$/u;
+
 /**
- * Whether you have a question's word: the same reading, and the same
- * spelling, or one of them in kana only (a word you learn in kana).
+ * Whether a word of yours is a question's word: the same reading and
+ * spelling, as Shiori tells words apart (a word in kana has no kanji). One
+ * you learn in kana only isn't the kanji word: the dictionary entry, opened,
+ * says you have it.
  */
 export const haveWord = (w: ListeningWord, mine: { kana: string; kanji: string | null }) =>
-  mine.kana === w.reading && (mine.kanji === w.word || mine.kanji === null || w.word === w.reading);
+  mine.kana === w.reading && (mine.kanji ?? mine.kana) === w.word;
 
 /**
  * The ways a wrong answer catches you: every answer is said in the talk, and
@@ -263,7 +267,7 @@ function checkWords(raw: unknown, where: string, problems: string[]): ListeningW
     const word = typeof w?.word === 'string' ? w.word.trim() : '';
     const reading = typeof w?.reading === 'string' ? w.reading.trim() : '';
     if (!word || word.length > MAX_WORD) problems.push(`${at}: word ${i + 1} must be 1–${MAX_WORD} characters`);
-    else if (!isKanaOnly(reading) || reading.length > MAX_WORD) problems.push(`${at}: word ${i + 1} reading must be kana, at most ${MAX_WORD}`);
+    else if (!READING.test(reading) || reading.length > MAX_WORD) problems.push(`${at}: word ${i + 1} reading must be kana, at most ${MAX_WORD}`);
     else if (words.some((x) => x.word === word && x.reading === reading)) problems.push(`${at}: ${word} is there twice`);
     else words.push({ word, reading });
   });

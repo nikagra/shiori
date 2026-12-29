@@ -16,7 +16,8 @@ import { LISTENING_LIST, type ListeningWordShown } from '../../shared/listening'
  * needed. null when it's archived: the dictionary then offers your last list.
  */
 async function listeningList(): Promise<number | null> {
-  const find = async () => (await api.lists()).find((l) => l.name === LISTENING_LIST);
+  // Names are told apart without case, as the database does.
+  const find = async () => (await api.lists()).find((l) => l.name.toLowerCase() === LISTENING_LIST.toLowerCase());
   const found = await find();
   if (found) return found.archived ? null : found.id;
   try {
@@ -35,11 +36,15 @@ export function ListeningWords({ questionId }: { questionId: number }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    (async () => {
-      const found = await api.listeningWords(questionId);
-      if (found.some((w) => !w.mine)) setList(await listeningList());
-      setWords(found);
-    })().catch((e: Error) => setError(e.message));
+    api.listeningWords(questionId).then(
+      (found) => {
+        setError(null);
+        setWords(found);
+        // Without the list, a word still opens in the dictionary, which offers your last list.
+        if (found.some((w) => !w.mine)) listeningList().then(setList, () => setList(null));
+      },
+      (e: Error) => setError(e.message),
+    );
   }, [questionId]);
   useEffect(load, [load]);
   // A word added in the sheet shows as yours once it closes.

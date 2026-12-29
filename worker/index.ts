@@ -499,8 +499,9 @@ app.post('/listening/questions/:id/answer', async (c) => {
   const body = await c.req.json<{ picked?: unknown } | null>();
   return c.json(await listening.answer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.picked, new Date()));
 });
-// Where a question ends, moved when it stopped too early or too late.
+// A question's words, once answered, with the ones you have.
 app.get('/listening/questions/:id/words', async (c) => c.json(await listening.questionWords(c.env.DB, intParam(c.req.param('id'), 'id'))));
+// Where a question ends, moved when it stopped too early or too late.
 app.put('/listening/questions/:id/end', async (c) => {
   const body = await c.req.json<{ end?: unknown } | null>();
   return c.json(await listening.setEnd(c.env.DB, intParam(c.req.param('id'), 'id'), body?.end));

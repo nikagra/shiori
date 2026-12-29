@@ -2,6 +2,7 @@ import {
   checkListeningTest,
   haveWord,
   LISTENING_LEVELS,
+  LISTENING_LIST,
   type ListeningLevel,
   type ListeningNotes,
   type ListeningPart,
@@ -280,17 +281,25 @@ export async function setEnd(db: D1Database, questionId: number, value: unknown)
 }
 
 /**
- * A question's words (from its file), each with the word you have for it
- * and its list, so you add only the ones you don't have.
+ * A question's words (from its file), once you've answered it, each with
+ * the word you have for it (whatever its status) and a list it's in:
+ * Listening when it's there, else the first by name.
  */
 export async function questionWords(db: D1Database, questionId: number): Promise<ListeningWordShown[]> {
-  const row = await db.prepare('SELECT words FROM listening_questions WHERE id = ?').bind(questionId).first<{ words: string | null }>();
+  const row = await db
+    .prepare('SELECT q.words, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
+    .bind(questionId)
+    .first<{ words: string | null; picked: number | null }>();
   if (!row) throw new AppError(404, 'question not found');
+  if (row.picked === null) throw new AppError(409, 'answer the question first');
   const words = row.words ? (JSON.parse(row.words) as ListeningWord[]) : [];
   if (!words.length) return [];
   const mine = await db
-    .prepare('SELECT w.kana, w.kanji, l.name FROM words w LEFT JOIN lists l ON l.id = w.list_id WHERE w.kana IN (SELECT value FROM json_each(?))')
-    .bind(JSON.stringify(words.map((w) => w.reading)))
+    .prepare(
+      `SELECT w.kana, w.kanji, l.name FROM words w LEFT JOIN list_words lw ON lw.word_id = w.id LEFT JOIN lists l ON l.id = lw.list_id
+       WHERE w.kana IN (SELECT value FROM json_each(?1)) ORDER BY w.id, l.name = ?2 COLLATE NOCASE DESC, l.name`,
+    )
+    .bind(JSON.stringify(words.map((w) => w.reading)), LISTENING_LIST)
     .all<{ kana: string; kanji: string | null; name: string | null }>();
   return words.map((w) => {
     const have = mine.results.find((m) => haveWord(w, m));
