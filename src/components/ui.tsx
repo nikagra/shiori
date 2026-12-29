@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { bind, unbind } from 'wanakana';
 import { shortPos, writtenForm, type Word } from '../api';
 import { checkReading } from '../../shared/kana';
@@ -430,40 +430,5 @@ export function BackLink({ href, onClick, testId, children }: { href?: string; o
     <a href={href} className="link-button link-button--back" data-testid={testId}>
       ‹ {children}
     </a>
-  );
-}
-
-/**
- * After the iPhone's file picker closes, the tab bar can stay where the
- * picker's top was, over the page (Mikita, 30 Dec, on the Listening tab):
- * a one-pixel scroll and back puts fixed bars back at the screen's bottom,
- * once the picker has slid away.
- */
-const SHEET_GONE_MS = 400;
-function settleFixedBars() {
-  setTimeout(() => {
-    window.scrollBy(0, 1);
-    window.scrollBy(0, -1);
-  }, SHEET_GONE_MS);
-}
-
-/** A file input that puts the tab bar back once its picker closes, whether a file was chosen or not. */
-export function FileInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const input = ref.current;
-    input?.addEventListener('cancel', settleFixedBars);
-    return () => input?.removeEventListener('cancel', settleFixedBars);
-  }, []);
-  return (
-    <input
-      {...props}
-      ref={ref}
-      type="file"
-      onChange={(e) => {
-        settleFixedBars();
-        props.onChange?.(e);
-      }}
-    />
   );
 }

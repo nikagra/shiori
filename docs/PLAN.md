@@ -213,6 +213,13 @@ the project's files, never in the repository (it's public).
    as its source (with v0.3 sentences per word); the grammar met while
    reading gathered by level, towards the grammar map.
 
+### The tab bar on the iPhone (30 Dec)
+
+Mikita: on the Listening tab and in a listening session the bottom bar sat
+mid-screen and moved up as the page scrolled. Not seen in Chromium; the
+bar is now sticky at the end of the page instead of fixed, and its labels
+fit six tabs. **To check on the iPhone** after the next deploy.
+
 ### Fairer leeches (27 Dec)
 
 Mikita: misses never stopped adding up, so any word could end as a leech;

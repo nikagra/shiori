@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { FileInput, Notice } from './ui';
+import { Notice } from './ui';
 
 // Adding what was prepared outside Shiori from a JSON file (listening tests,
 // chapters to read): the file is checked here first, so a hand-made one can
@@ -48,7 +48,8 @@ export function AddFromFile<T>({
       <p className="muted small">{children}</p>
       <label className="field">
         <span>{label}</span>
-        <FileInput
+        <input
+          type="file"
           accept=".json,application/json"
           disabled={sending}
           data-testid={`${testId}-file`}
