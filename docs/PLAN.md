@@ -174,7 +174,10 @@ only on screen.
    list). Part 1 (29 Dec): notes in the file, what decides it with "Hear it
    again", why not the others, "The video shows another answer". Migration
    `0021_listening_notes`: **run `npm run db:migrate:local` after
-   pulling**. Next: words to a list, then trap stats.
+   pulling**. Part 3 (29 Dec): "What catches you" on the Listening tab,
+   your first answers by part and the traps your wrong ones fell into,
+   with a round of questions with the trap that catches you most
+   (#/listening/go?trap=…). Next: words to a list.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 

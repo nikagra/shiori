@@ -258,6 +258,34 @@ test('Listening: an answer the file got wrong is put right from the video', asyn
   await expect(page.getByTestId('listening-result')).toHaveText('Right: 1.');
 });
 
+test('Listening: what catches you, by part and by trap, and a round of the trap that catches you most', async ({ page, request }, testInfo) => {
+  const changed = { key: { text: 'じゃあ緑をください。', why: 'She picks green.' }, traps: [{ kind: 'changed', text: '箱の色は4つ。' }] };
+  const file = { ...TEST_FILE, questions: [TEST_FILE.questions[0], { ...TEST_FILE.questions[1], notes: changed }, TEST_FILE.questions[3]] };
+  expect((await request.post('/api/listening/tests', { data: { tests: [file] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening');
+  await expect(page.getByTestId('listening-stats')).toHaveCount(0);
+
+  // A wrong answer to the first question: its trap is "Changed later".
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
+
+  await page.goto('/#/listening');
+  const stats = page.getByTestId('listening-stats');
+  await expect(stats).toContainText('From your first answers (1). The numbers say more after about 30.');
+  await expect(page.getByTestId('listening-stats-parts').locator('li')).toHaveText(['問題1 Task0% 0 of 1']);
+  await expect(page.getByTestId('listening-stats-traps').locator('li')).toHaveText(['Changed later1 time']);
+  await shot(page, testInfo, '331-listening-stats');
+
+  // The round: the other question with that trap, not the day's next one.
+  await page.getByTestId('listening-practise-trap').click();
+  await expect(page).toHaveURL(/#\/listening\/go\?trap=changed$/);
+  await expect(page.getByRole('heading', { name: 'Listening: Changed later' })).toBeVisible();
+  await expect(page.getByTestId('listening-position')).toHaveText('1 of 1');
+  await expect(page.getByText(/問題1 \(Task\) · 2$/)).toBeVisible();
+});
+
 test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {
   const one = { ...TEST_FILE, questions: [TEST_FILE.questions[2], TEST_FILE.questions[3]] };
   expect((await request.post('/api/listening/tests', { data: { tests: [one] } })).ok()).toBeTruthy();

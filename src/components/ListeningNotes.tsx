@@ -5,12 +5,6 @@ import { SLOWER, TRAP_KINDS, type ListeningNotes } from '../../shared/listening'
 // the answer and why each other answer is a trap (step 2 of "Listening, JLPT
 // style"), from the notes in the test's file.
 
-/**
- * Whether a question's notes explain its answer: drafted for another one
- * (you put the answer right from the video), a trap would name it.
- */
-export const notesFit = (notes: ListeningNotes, answer: number) => !notes.traps.some((t) => t.option === answer);
-
 /** The sentence that decides it, with why, a way to hear just it again, and the traps. */
 export function ListeningNotesView({ notes, playing, onHearKey }: { notes: ListeningNotes; playing: boolean; onHearKey: (start: number, end: number, rate: number) => void }) {
   const { key, traps } = notes;

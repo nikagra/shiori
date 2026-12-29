@@ -708,7 +708,15 @@ practised as the exam asks it: once, then a look at what was said.
   once). Notes drafted for another answer than the one you put right are
   left out (a trap would name it). Claude drafts the notes and, in parts
   3-4 where the answers are said aloud, the answers, and a second agent
-  checks them (Mikita, 29 Dec). What was said; Listen again and Slower
+  checks them (Mikita, 29 Dec). "What catches you" on the Listening tab
+  (`listeningStats`): your first answers whose right answer is known, by
+  part, and the trap each wrong one fell into (`trapOf`: in parts 3-4 the
+  picked answer's trap; in 1-2 the question's first, its main one; none
+  when the notes don't fit the answer), most often first, the numbers
+  saying more after about `STATS_FROM` answers. "Practise" opens a round
+  (#/listening/go?trap=…) of `LISTENING_PER_DAY` questions not yet
+  answered with the trap that catches you most, at any level. What was
+  said; Listen again and Slower
   (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing
   starts, and a tap on the video plays the question. An iPhone can ignore

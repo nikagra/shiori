@@ -11,7 +11,7 @@ import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shar
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
-import type { ListeningLevel, ListeningResult, ListeningTestInput, ListeningTestSummary, ListeningToday } from '../shared/listening';
+import type { ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, TrapKind } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -394,8 +394,11 @@ export const api = {
   /** Adds the tests, or updates one with the same video (your answers stay). */
   saveListeningTests: (tests: ListeningTestInput[]) => call<{ added: number; updated: number }>('POST', '/listening/tests', { tests }),
   deleteListeningTest: (id: number) => call<{ ok: true }>('DELETE', `/listening/tests/${id}`),
-  /** Today's questions still to do; `more` asks for that many beyond the day's. */
-  listeningToday: (more = 0) => call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}`),
+  /** Today's questions still to do; `more` asks for that many beyond the day's; `trap`, a practice round of questions with that trap. */
+  listeningToday: (more = 0, trap: TrapKind | null = null) =>
+    call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}${trap ? `&trap=${trap}` : ''}`),
+  /** "What catches you": your answers by part and by trap. */
+  listeningStats: () => call<ListeningStats>('GET', '/listening/stats'),
   /** Your answer (the first one counts): the right one and what was said. */
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),
   /** The level of the day's questions: one, null for every level, or 'auto' (the hardest with questions left). */

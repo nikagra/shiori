@@ -2200,3 +2200,15 @@ body.sheet-open {
 .split-button__item:first-child {
   border-top: none;
 }
+
+/* "What catches you": a label and its number on one line. */
+.listening-stats li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.listening-stats li:last-child {
+  border-bottom: none;
+}

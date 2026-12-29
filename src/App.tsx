@@ -13,6 +13,10 @@ import { ListWords } from './screens/ListWords';
 import { Settings } from './screens/Settings';
 import { Dictionary, DictEntryPage } from './screens/Dictionary';
 import { fromParam, idParam, listParam, readHash } from './nav';
+import { isTrapKind, type TrapKind } from '../shared/listening';
+
+/** A trap kind from the address, null when it isn't one. */
+const trapParam = (v: string | null): TrapKind | null => (isTrapKind(v) ? v : null);
 import { Practice } from './screens/Practice';
 import { KanjiTest } from './screens/KanjiTest';
 import { KanjiPage } from './screens/KanjiPage';
@@ -36,7 +40,7 @@ import { stopSpeaking } from './speech';
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
 // #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
-// #/listening (the Listening tab: today's questions, the tests, adding them; #/listening/go today's questions, ?more=3 that many more),
+// #/listening (the Listening tab: today's questions, the tests, adding them; #/listening/go today's questions, ?more=3 that many more, ?trap=changed a practice round of that trap),
 // #/pairs (the Pairs tab: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it; #/pair-sets/1/groups/2 its second group to learn; #/pair-sets/1/test its test practice), #/pair-review (today's pairs),
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
@@ -214,7 +218,12 @@ export function App() {
       );
       break;
     case 'listening':
-      screen = id === 'go' ? <ListeningSession key={visit} more={idParam(params.get('more')) ?? 0} /> : <Listening key={visit} />;
+      screen =
+        id === 'go' ? (
+          <ListeningSession key={visit} more={idParam(params.get('more')) ?? 0} trap={trapParam(params.get('trap'))} />
+        ) : (
+          <Listening key={visit} />
+        );
       break;
     case 'lists':
       screen = id ? (

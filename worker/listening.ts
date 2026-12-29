@@ -1,11 +1,14 @@
 import {
   checkListeningTest,
+  listeningStats,
   LISTENING_LEVELS,
   type ListeningLevel,
   type ListeningNotes,
   type ListeningPart,
   type ListeningQuestion,
   type ListeningResult,
+  type ListeningStats,
+  type TrapKind,
   type ListeningTestInput,
   type ListeningTestSummary,
   type ListeningToday,
@@ -33,6 +36,9 @@ interface QuestionRow {
 const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options, a.picked,
     (SELECT MIN(n.start_s) FROM listening_questions n WHERE n.test_id = q.test_id AND n.start_s > q.start_s) AS next_start
   FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id LEFT JOIN listening_answers a ON a.question_id = q.id`;
+
+/** The question's notes have the trap ?3 (any question when ?3 is null). */
+const HAS_TRAP = `(?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(q.notes, '$.traps') j WHERE json_extract(j.value, '$.kind') = ?3))`;
 
 const toQuestion = (r: QuestionRow): ListeningQuestion => ({
   id: r.id,
@@ -177,27 +183,35 @@ export async function deleteTest(db: D1Database, id: number): Promise<void> {
  * answered at the day's level (`dayLevel`), in the order the tests were
  * added and in each test's order, as many as are left of `perDay`, and
  * `more` beyond that. With the answers of the last 120 days, for the streak.
+ * With `trap`, a practice round instead: `perDay + more` questions not yet
+ * answered whose notes have that trap, at any level ("What catches you").
  */
-export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0): Promise<ListeningToday> {
+export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0, trap: TrapKind | null = null): Promise<ListeningToday> {
   const since = new Date(now.getTime() - 120 * 86_400_000);
-  const { level, chosen, levels } = await dayLevel(db, dayStart);
+  const day = await dayLevel(db, dayStart);
+  const { chosen, levels } = day;
+  const level = trap ? null : day.level;
   const [counts, recent, untold] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
         `SELECT (SELECT COUNT(*) FROM listening_answers WHERE answered_at >= ?1) AS today,
            (SELECT COUNT(*) FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id
-              WHERE (?2 IS NULL OR t.level = ?2) AND NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left,
+              WHERE (?2 IS NULL OR t.level = ?2) AND ${HAS_TRAP} AND NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left,
            (SELECT COUNT(*) FROM listening_questions q WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left_all,
            (SELECT COUNT(*) FROM listening_questions) AS total`,
       )
-      .bind(iso(dayStart), level),
+      .bind(iso(dayStart), level, trap),
     db.prepare('SELECT answered_at FROM listening_answers WHERE answered_at >= ? ORDER BY answered_at').bind(iso(since)),
-    db.prepare(`${QUESTION_SQL} WHERE a.picked IS NOT NULL AND q.answer IS NULL ORDER BY a.answered_at`),
+    // A practice round leaves them for the day's questions.
+    db.prepare(`${QUESTION_SQL} WHERE ?1 IS NULL AND a.picked IS NOT NULL AND q.answer IS NULL ORDER BY a.answered_at`).bind(trap),
   ]);
   const { today: answeredToday, left, left_all: leftAll, total } = counts.results[0] as { today: number; left: number; left_all: number; total: number };
-  const wanted = Math.max(0, perDay - answeredToday) + more;
+  const wanted = trap ? perDay + more : Math.max(0, perDay - answeredToday) + more;
   const rows = wanted
-    ? await db.prepare(`${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) ORDER BY t.id, q.part, q.number LIMIT ?2`).bind(level, wanted).all<QuestionRow>()
+    ? await db
+        .prepare(`${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) AND ${HAS_TRAP} ORDER BY t.id, q.part, q.number LIMIT ?2`)
+        .bind(level, wanted, trap)
+        .all<QuestionRow>()
     : { results: [] };
   return {
     questions: [...(untold.results as unknown as QuestionRow[]), ...rows.results].map(toQuestion),
@@ -274,4 +288,20 @@ export async function setEnd(db: D1Database, questionId: number, value: unknown)
   if (!(end > row.start_s && end <= row.start_s + 600)) throw new AppError(400, 'end must come after the start, within 10 minutes');
   await db.prepare('UPDATE listening_questions SET end_s = ? WHERE id = ?').bind(end, questionId).run();
   return { end };
+}
+
+/** "What catches you": your first answers whose right answer is known, by part and by trap. */
+export async function stats(db: D1Database): Promise<ListeningStats> {
+  const [answers, left] = await db.batch<Record<string, unknown>>([
+    db.prepare('SELECT q.part, q.answer, a.picked, q.notes FROM listening_answers a JOIN listening_questions q ON q.id = a.question_id WHERE q.answer IS NOT NULL'),
+    db.prepare(
+      `SELECT json_extract(j.value, '$.kind') AS kind, COUNT(DISTINCT q.id) AS n FROM listening_questions q, json_each(q.notes, '$.traps') j
+       WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id) GROUP BY kind`,
+    ),
+  ]);
+  const rows = answers.results as { part: ListeningPart; answer: number; picked: number; notes: string | null }[];
+  return listeningStats(
+    rows.map((r) => ({ ...r, notes: r.notes ? (JSON.parse(r.notes) as ListeningNotes) : null })),
+    Object.fromEntries((left.results as { kind: TrapKind; n: number }[]).map((r) => [r.kind, r.n])),
+  );
 }
