@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { useOnSheetClosed } from '../components/DictSheet';
 import { useNamedList, WordChips } from '../components/FileWords';
@@ -17,14 +17,17 @@ export function ReadingChapter({ id, page: asked }: { id: number; page: number |
   const [chapter, setChapter] = useState<Chapter | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<number | null>(null);
+  /** Counts loads, so the list for new words is looked up again with each (it may have been archived meanwhile). */
+  const [version, setVersion] = useState(0);
 
   const load = useCallback(() => {
     api.readingChapter(id).then(
       (c) => {
         setError(null);
         setChapter(c);
-        // The page asked for in the address, else the one you were on.
-        setPage((p) => p ?? Math.min(Math.max(0, (asked ?? c.at + 1) - 1), c.pageList.length - 1));
+        // The page asked for in the address, else the one you were on; within the chapter, should a newer file have made it shorter.
+        setPage((p) => Math.min(Math.max(0, p ?? (asked ?? c.at + 1) - 1), c.pageList.length - 1));
+        setVersion((v) => v + 1);
       },
       (e: Error) => setError(e.message),
     );
@@ -33,18 +36,31 @@ export function ReadingChapter({ id, page: asked }: { id: number; page: number |
   // A word added in the sheet shows as yours once it closes.
   useOnSheetClosed(load);
 
-  const list = useNamedList(chapter ? READING_KINDS[chapter.kind] : '', !!chapter?.pageList.some((p) => p.bubbles.some((b) => b.words.some((w) => !w.mine))));
+  const list = useNamedList(chapter ? READING_KINDS[chapter.kind] : '', !!chapter?.pageList.some((p) => p.bubbles.some((b) => b.words.some((w) => !w.mine))), version);
 
-  // The address follows the page, so a reload or Back stays on it; Shiori keeps it as where you are.
+  // Page saves go out one at a time, in order, so a slow one can't land after a later one (or after "Chapter done").
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const [saveError, setSaveError] = useState<string | null>(null);
+  const save = useCallback(
+    (to: number, done = false) => {
+      const run = saving.current.then(() => api.setReadingPage(id, to, done));
+      saving.current = run.catch(() => undefined);
+      return run.then(
+        () => setSaveError(null),
+        (e: Error) => {
+          setSaveError(e.message);
+          throw e;
+        },
+      );
+    },
+    [id],
+  );
+  // The address follows the page, so a reload or Back stays on it; Shiori keeps it as where you are.
   useEffect(() => {
     if (page === null) return;
     replaceHash(hashFor(`reading/${id}`, { page: page + 1 }));
-    api.setReadingPage(id, page).then(
-      () => setSaveError(null),
-      (e: Error) => setSaveError(e.message),
-    );
-  }, [id, page]);
+    save(page).catch(() => undefined);
+  }, [id, page, save]);
 
   if (error) return <Notice kind="error">Could not load: {error}</Notice>;
   if (!chapter || page === null) return <p className="muted">Loading…</p>;
@@ -85,7 +101,7 @@ export function ReadingChapter({ id, page: asked }: { id: number; page: number |
           <button
             type="button"
             className="button button--primary"
-            onClick={() => api.setReadingPage(id, page, true).then(() => navigate('#/reading'), (e: Error) => setSaveError(e.message))}
+            onClick={() => save(page, true).then(() => navigate('#/reading'), () => undefined)}
             data-testid="reading-finish"
           >
             Chapter done

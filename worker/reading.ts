@@ -131,9 +131,12 @@ export async function setPage(db: D1Database, id: number, value: unknown, done: 
   if (!row) throw new AppError(404, 'chapter not found');
   if (!Number.isInteger(value) || (value as number) < 0 || (value as number) >= row.pages) throw new AppError(400, `page must be 0–${row.pages - 1}`);
   const page = value as number;
-  const finished = done ? (row.finished_at ?? iso(now)) : row.finished_at;
-  await db.prepare('UPDATE reading_chapters SET at_page = ?, finished_at = ? WHERE id = ?').bind(page, finished, id).run();
-  return toSummary({ ...row, at_page: page, finished_at: finished });
+  // In one statement, so a page saved at the same time can't undo "done".
+  const kept = await db
+    .prepare('UPDATE reading_chapters SET at_page = ?, finished_at = CASE WHEN ? THEN IFNULL(finished_at, ?) ELSE finished_at END WHERE id = ? RETURNING finished_at')
+    .bind(page, done ? 1 : 0, iso(now), id)
+    .first<{ finished_at: string | null }>();
+  return toSummary({ ...row, at_page: page, finished_at: kept?.finished_at ?? null });
 }
 
 /** Deletes a chapter with its pages and bubbles. */

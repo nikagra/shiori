@@ -6,7 +6,7 @@ import { hashFor } from '../nav';
 import { chapterName, parseReadingFile, type ChapterSummary } from '../../shared/reading';
 
 // The Reading tab (#/reading; shared/reading.ts): the chapters you're reading
-// beside your own copy, by work, the one under way first, and adding
+// beside your own copy, by work, the one under way on top, and adding
 // chapters from a file prepared from photos of their pages.
 
 export const chapterHref = (id: number) => hashFor(`reading/${id}`);

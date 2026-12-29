@@ -50,7 +50,7 @@ export function checkWords(raw: unknown, where: string, problems: string[], { me
     const meaning = meanings && typeof w?.meaning === 'string' ? w.meaning.trim().replace(/\s+/g, ' ') : '';
     if (!word || word.length > MAX_WORD) problems.push(`${at}: word ${i + 1} must be 1–${MAX_WORD} characters`);
     else if (!READING.test(reading) || reading.length > MAX_WORD) problems.push(`${at}: word ${i + 1} reading must be kana, at most ${MAX_WORD}`);
-    else if (meanings && w?.meaning !== undefined && (typeof w.meaning !== 'string' || meaning.length > MAX_WORD_MEANING))
+    else if (meanings && w?.meaning !== undefined && w.meaning !== null && (typeof w.meaning !== 'string' || meaning.length > MAX_WORD_MEANING))
       problems.push(`${at}: word ${i + 1} meaning must be text, at most ${MAX_WORD_MEANING} characters`);
     else if (words.some((x) => x.word === word && x.reading === reading)) problems.push(`${at}: ${word} is there twice`);
     else words.push(meaning ? { word, reading, meaning } : { word, reading });

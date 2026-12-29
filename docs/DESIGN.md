@@ -757,8 +757,9 @@ chapter's companion.
   the kanji they read (鬼[おに]に立[た]ち向[む]かう, as test sentences do),
   a `translation` in English, its `words` (dictionary form, reading and a
   short meaning here, `checkWords` as listening's) and its `grammar`
-  (pattern, JLPT level or null for a point the lists don't have, a note in English). The same work, volume and
-  chapter again replaces its pages and keeps the page you're on. No book
+  (pattern, JLPT level or null for a point the lists don't have, a note in
+  English). A file for the same work, volume and chapter again replaces its
+  pages and keeps the page you're on, and its being read. No book
   text is in the repository (it's public), and no pictures of pages are kept.
 - **Preparing a file**: photos of the pages from the phone; Claude reads
   them in the project (no API: a trial on 29 Dec read about 30 bubbles
@@ -772,7 +773,7 @@ chapter's companion.
   bubble doesn't pull you past your level.
 - **Reading** (`#/reading/3?page=2`): a page at a time, its bubbles as
   cards: the text with furigana over kanji you don't know yet (Furigana
-  above), its words (the ones you have greyed, `withYours` in
+  below), its words (the ones you have greyed, `withYours` in
   `worker/fileWords.ts`, shared with listening; a tap opens the dictionary
   sheet, to add one to Manga or Books by the chapter's kind, unless you
   choose another), its grammar, and "Show translation", to open once you've

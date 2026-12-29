@@ -2213,7 +2213,7 @@ body.sheet-open {
   border-bottom: none;
 }
 
-/* A listening question's words: the ones you have are greyed. */
+/* A file's words (a listening question's, a reading bubble's): the ones you have are greyed. */
 .file-words {
   list-style: none;
   margin: 0;

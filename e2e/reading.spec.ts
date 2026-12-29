@@ -98,7 +98,9 @@ test('Reading: add a chapter, read it page by page, open a translation and add a
   await expect(page.getByTestId('reading-translation')).toHaveCount(0);
 
   // Shiori keeps the page you're on: the tab offers to go on from it.
+  const saved = page.waitForResponse((r) => r.url().includes('/page') && r.request().method() === 'PUT');
   await page.getByTestId('reading-next').click();
+  await saved;
   await tab(page, 'Reading').click();
   await expect(page.getByTestId('reading-chapter')).toContainText('Page 2 of 2');
   await expect(page.getByTestId('reading-continue')).toHaveText('Go on from page 2');
@@ -119,7 +121,7 @@ test('Reading: the tab goes on from the page you were on', async ({ page, reques
   expect((await request.post('/api/reading/chapters', { data: { chapters: [{ ...CHAPTER, chapter: 3, pages: [...CHAPTER.pages, CHAPTER.pages[1]] }] } })).ok()).toBeTruthy();
   const all = (await (await request.get('/api/reading/chapters')).json()) as { id: number; chapter: number }[];
   const third = all.find((c) => c.chapter === 3)!;
-  await request.put(`/api/reading/chapters/${third.id}/page`, { data: { page: 1 } });
+  expect((await request.put(`/api/reading/chapters/${third.id}/page`, { data: { page: 1 } })).ok()).toBeTruthy();
   await page.reload();
   await expect(page.getByTestId('reading-continue')).toHaveText('Go on from page 2');
   await page.getByTestId('reading-continue').click();

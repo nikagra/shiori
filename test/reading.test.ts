@@ -35,6 +35,11 @@ describe('chapter files', () => {
     const { chapter, problems } = checkChapter({ ...sample(), title: undefined, volume: undefined });
     expect(problems).toEqual([]);
     expect(chapter).toMatchObject({ title: '', volume: null, pages: [{ label: '52' }, { label: null, bubbles: [] }] });
+    // A grammar point the lists don't have takes no level; a word's meaning may be null.
+    const loose = { ...sample().pages[0].bubbles[0], words: [{ word: '日記', reading: 'にっき', meaning: null }], grammar: [{ pattern: 'verb left out', level: null, note: 'clipped' }] };
+    expect(checkChapter({ ...sample(), pages: [{ label: '1', bubbles: [loose] }] }).chapter!.pages[0].bubbles[0]).toMatchObject({ words: [{ word: '日記', reading: 'にっき' }], grammar: [{ level: null }] });
+    expect(checkChapter({ ...sample(), kind: ['manga'] }).problems).toEqual(['chapter: kind must be manga or book']);
+    expect(checkChapter({ ...sample(), pages: [{ label: -3, bubbles: [] }] }).problems).toHaveLength(1);
     // A page number may be given as a number.
     expect(checkChapter({ ...sample(), pages: [{ label: 7, bubbles: [] }] }).chapter!.pages[0].label).toBe('7');
   });
@@ -103,16 +108,20 @@ describe('reading in the database', () => {
       [null, 'Down the mountain', 2, 0],
       [1, 'New title', 1, 0],
     ]);
-    await reading.setPage(db, list[0].id, 1, false, now);
+    await reading.setPage(db, list[0].id, 1, true, now);
     await reading.saveChapters(db, { chapters: [sample({ volume: null })] }, now);
-    expect((await reading.listChapters(db))[0].at).toBe(1);
+    expect((await reading.listChapters(db))[0]).toMatchObject({ at: 1, finishedAt: now.toISOString() });
+    // A shorter file: the page you're on stays within the chapter.
+    await reading.saveChapters(db, { chapters: [sample({ volume: null, pages: [sample().pages[0]] })] }, now);
+    expect((await reading.listChapters(db))[0]).toMatchObject({ at: 0, pages: 1 });
     await expect(reading.saveChapters(db, { chapters: [sample(), sample()] }, now)).rejects.toThrow('the same chapter is in the file twice');
   });
 
   it('shows the words you have, in Manga first', async () => {
     await reading.saveChapters(db, { chapters: [sample()] }, now);
     const t = now.toISOString();
-    const list = await db.prepare("INSERT INTO lists (name, created_at, updated_at) VALUES ('Manga2', ?, ?) RETURNING id").bind(t, t).first<{ id: number }>();
+    // A list whose name sorts before Manga: Manga still comes first, as the chapter is manga.
+    const list = await db.prepare("INSERT INTO lists (name, created_at, updated_at) VALUES ('A list', ?, ?) RETURNING id").bind(t, t).first<{ id: number }>();
     const manga = await db.prepare("SELECT id FROM lists WHERE name = 'Manga'").first<{ id: number }>();
     const word = await db
       .prepare(`INSERT INTO words (kana, kanji, senses, core_meaning, source, source_order, status, list_id, created_at, updated_at) VALUES ('にっき', '日記', '["diary"]', 'diary', 'dict', 1, 'inbox', ?, ?, ?) RETURNING id`)
@@ -121,6 +130,9 @@ describe('reading in the database', () => {
     for (const l of [list!.id, manga!.id]) await db.prepare('INSERT INTO list_words (list_id, word_id, position, added_at) VALUES (?, ?, 1, ?)').bind(l, word!.id, t).run();
     const [summary] = await reading.listChapters(db);
     expect((await reading.getChapter(db, summary.id)).pageList[0].bubbles[0].words[0].mine).toEqual({ listName: 'Manga' });
+    // A book's words: Books first, else the first list by name.
+    await reading.saveChapters(db, { chapters: [sample({ kind: 'book' })] }, now);
+    expect((await reading.getChapter(db, summary.id)).pageList[0].bubbles[0].words[0].mine).toEqual({ listName: 'A list' });
   });
 
   it('deletes a chapter with its pages', async () => {

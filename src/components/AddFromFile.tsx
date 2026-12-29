@@ -80,6 +80,6 @@ export function AddFromFile<T>({
   );
 }
 
-/** "2 chapters added, 1 updated." */
+/** "2 chapters added, 1 chapter updated." */
 export const addedSaying = (r: { added: number; updated: number }, plural: (n: number) => string) =>
   [r.added && `${plural(r.added)} added`, r.updated && `${plural(r.updated)} updated`].filter(Boolean).join(', ') + '.';

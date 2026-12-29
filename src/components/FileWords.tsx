@@ -26,13 +26,17 @@ export async function namedList(name: string): Promise<number | null> {
   }
 }
 
-/** The id of the list `name`, once some word needs it; null until then, or when it can't be had. */
-export function useNamedList(name: string, needed: boolean): number | null {
+/**
+ * The id of the list `name`, once some word needs it; null until then, or
+ * when it can't be had. Looked up again when `version` changes (each load
+ * of the words), as the list may have been archived meanwhile.
+ */
+export function useNamedList(name: string, needed: boolean, version = 0): number | null {
   const [list, setList] = useState<number | null>(null);
   useEffect(() => {
     // Without the list, a word still opens in the dictionary, which offers your last list.
     if (needed) namedList(name).then(setList, () => setList(null));
-  }, [name, needed]);
+  }, [name, needed, version]);
   return list;
 }
 

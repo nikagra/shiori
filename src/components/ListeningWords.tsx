@@ -13,13 +13,15 @@ import { LISTENING_LIST, type ListeningWordShown } from '../../shared/listening'
 export function ListeningWords({ questionId }: { questionId: number }) {
   const [words, setWords] = useState<ListeningWordShown[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const list = useNamedList(LISTENING_LIST, !!words?.some((w) => !w.mine));
+  const [version, setVersion] = useState(0);
+  const list = useNamedList(LISTENING_LIST, !!words?.some((w) => !w.mine), version);
 
   const load = useCallback(() => {
     api.listeningWords(questionId).then(
       (found) => {
         setError(null);
         setWords(found);
+        setVersion((v) => v + 1);
       },
       (e: Error) => setError(e.message),
     );

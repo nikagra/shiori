@@ -114,13 +114,13 @@ export function checkChapter(raw: unknown, at = 'chapter'): { chapter: ChapterIn
   if (!raw || typeof raw !== 'object') return { chapter: null, problems: [`${at}: not an object`] };
   const c = raw as Record<string, unknown>;
   const kind = c.kind as ReadingKind;
-  if (!Object.hasOwn(READING_KINDS, kind)) problems.push(`${at}: kind must be ${Object.keys(READING_KINDS).join(' or ')}`);
+  if (typeof kind !== 'string' || !Object.hasOwn(READING_KINDS, kind)) problems.push(`${at}: kind must be ${Object.keys(READING_KINDS).join(' or ')}`);
   const work = text(c.work);
   if (!work || work.length > MAX_NAME) problems.push(`${at}: work must be 1–${MAX_NAME} characters`);
   const volume = c.volume ?? null;
   if (volume !== null && !isWhole(volume, 1)) problems.push(`${at}: volume must be 1 or more, or null`);
   if (!isWhole(c.chapter, 0)) problems.push(`${at}: chapter must be a whole number`);
-  if (c.title !== undefined && typeof c.title !== 'string') problems.push(`${at}: title must be text`);
+  if (c.title !== undefined && c.title !== null && typeof c.title !== 'string') problems.push(`${at}: title must be text`);
   const title = text(c.title);
   if (title.length > MAX_NAME) problems.push(`${at}: title can be at most ${MAX_NAME} characters`);
   const list = Array.isArray(c.pages) ? c.pages : null;
@@ -133,7 +133,7 @@ export function checkChapter(raw: unknown, at = 'chapter'): { chapter: ChapterIn
 function checkPage(raw: unknown, where: string, problems: string[]): ReadingPageInput {
   const p = (raw ?? {}) as Record<string, unknown>;
   const label = p.label === undefined || p.label === null ? null : typeof p.label === 'number' ? String(p.label) : text(p.label);
-  if (label !== null && (!label || label.length > MAX_LABEL)) problems.push(`${where}: label must be the book's page number, at most ${MAX_LABEL} characters, or null`);
+  if (label !== null && (!label || label.length > MAX_LABEL || label.startsWith('-'))) problems.push(`${where}: label must be the book's page number, at most ${MAX_LABEL} characters, or null`);
   const list = Array.isArray(p.bubbles) ? p.bubbles : null;
   // A page of pictures alone has no bubbles.
   if (!list || list.length > MAX_BUBBLES) problems.push(`${where}: bubbles must be a list of at most ${MAX_BUBBLES}`);
