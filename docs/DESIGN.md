@@ -1148,6 +1148,10 @@ can join later without a third copy.
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test
   practice. The dictionary and Settings are icons at the top right.
+  A label can't widen the bar past a phone's screen (it's cut short
+  instead), and a file picker (`FileInput`) puts the bar back at the
+  bottom once it closes: on the iPhone it stayed mid-screen after adding
+  a test file (Mikita, 30 Dec).
 - **Today** (`#/`) is the day: one daily review of every kind with some
   due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
   each review ends on the next kind still to come with some due:

@@ -154,13 +154,19 @@ p {
   border-top: 1px solid var(--line);
   background: var(--surface);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  overflow: hidden;
   z-index: 10;
 }
 
+/* Five tabs share a phone's width: a label can't widen the bar past the screen (bold "Listening" nearly did). */
 .tabbar__item {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: center;
-  padding: 8px 4px;
+  padding: 8px 2px;
   color: var(--ink-soft);
   text-decoration: none;
   font-size: 0.85rem;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, type ImportResult, type LessonDetail, type ListSummary } from '../api';
 import { lessonHref } from '../nav';
 import { lessonHeading, lessonName, lessonTitle } from '../../shared/kanjiCourse';
-import { BackLink, Notice } from '../components/ui';
+import { BackLink, FileInput, Notice } from '../components/ui';
 import { lookUpAll } from '../components/DictSearch';
 import { firstOpenList } from '../../shared/lists';
 
@@ -92,8 +92,7 @@ export function Import({ lessonId = null }: { lessonId?: number | null }) {
 
       <label className="field">
         <span>Export file</span>
-        <input
-          type="file"
+        <FileInput
           accept=".txt,.csv,.tsv,text/plain"
           onChange={async (e) => {
             const file = e.target.files?.[0];

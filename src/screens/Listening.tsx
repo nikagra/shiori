@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { ListeningCard, useListeningToday } from '../components/ListeningToday';
 import { ListeningStatsCard } from '../components/ListeningStats';
-import { DangerButton, Notice, plural } from '../components/ui';
+import { DangerButton, FileInput, Notice, plural } from '../components/ui';
 import { LISTENING_LEVELS, parseListeningFile, type ListeningLevel, type ListeningTestSummary, type ListeningToday } from '../../shared/listening';
 
 // The Listening tab (#/listening; shared/listening.ts): today's questions,
@@ -140,8 +140,7 @@ function AddTests({ onAdded }: { onAdded: () => void }) {
       <p className="muted small">A JSON file with a test's video, its questions' times and answers, and what was said. Adding a test again updates it and keeps your answers.</p>
       <label className="field">
         <span>Test file</span>
-        <input
-          type="file"
+        <FileInput
           accept=".json,application/json"
           disabled={sending}
           data-testid="listening-file"
