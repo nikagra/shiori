@@ -1,7 +1,6 @@
 import {
   checkListeningTest,
   listeningStats,
-  haveWord,
   LISTENING_LEVELS,
   LISTENING_LIST,
   type ListeningLevel,
@@ -18,6 +17,7 @@ import {
   type ListeningWordShown,
 } from '../shared/listening';
 import { AppError, iso } from './db';
+import { withYours } from './fileWords';
 
 // JLPT-style listening (shared/listening.ts; migration 0019_listening). Tests
 // come from a file; each question's first answer is the one kept.
@@ -330,16 +330,5 @@ export async function questionWords(db: D1Database, questionId: number): Promise
   if (!row) throw new AppError(404, 'question not found');
   if (row.picked === null) throw new AppError(409, 'answer the question first');
   const words = row.words ? (JSON.parse(row.words) as ListeningWord[]) : [];
-  if (!words.length) return [];
-  const mine = await db
-    .prepare(
-      `SELECT w.kana, w.kanji, l.name FROM words w LEFT JOIN list_words lw ON lw.word_id = w.id LEFT JOIN lists l ON l.id = lw.list_id
-       WHERE w.kana IN (SELECT value FROM json_each(?1)) ORDER BY w.id, l.name = ?2 COLLATE NOCASE DESC, l.name`,
-    )
-    .bind(JSON.stringify(words.map((w) => w.reading)), LISTENING_LIST)
-    .all<{ kana: string; kanji: string | null; name: string | null }>();
-  return words.map((w) => {
-    const have = mine.results.find((m) => haveWord(w, m));
-    return { ...w, mine: have ? { listName: have.name } : null };
-  });
+  return withYours(db, words, LISTENING_LIST);
 }

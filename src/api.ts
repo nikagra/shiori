@@ -11,6 +11,7 @@ import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shar
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
+import type { Chapter, ChapterInput, ChapterSummary } from '../shared/reading';
 import type { ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, ListeningWordShown, TrapKind } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
@@ -390,6 +391,11 @@ export const api = {
   pairReviewCount: () => call<PairReviewCount>('GET', `/pair-review/count?${dayQuery()}`),
   submitPairReview: (cardId: number, body: { rating: number; answer?: string; correct?: boolean; durationMs: number; due: string }) =>
     call<{ due: string; rating: number }>('POST', `/pair-review/${cardId}`, body),
+  readingChapters: () => call<ChapterSummary[]>('GET', '/reading/chapters'),
+  saveReadingChapters: (chapters: ChapterInput[]) => call<{ added: number; updated: number }>('POST', '/reading/chapters', { chapters }),
+  readingChapter: (id: number) => call<Chapter>('GET', `/reading/chapters/${id}`),
+  setReadingPage: (id: number, page: number, done = false) => call<ChapterSummary>('PUT', `/reading/chapters/${id}/page`, done ? { page, done } : { page }),
+  deleteReadingChapter: (id: number) => call<{ ok: true }>('DELETE', `/reading/chapters/${id}`),
   listeningTests: () => call<ListeningTestSummary[]>('GET', '/listening/tests'),
   /** Adds the tests, or updates one with the same video (your answers stay). */
   saveListeningTests: (tests: ListeningTestInput[]) => call<{ added: number; updated: number }>('POST', '/listening/tests', { tests }),

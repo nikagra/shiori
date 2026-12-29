@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { ListeningCard, useListeningToday } from '../components/ListeningToday';
 import { ListeningStatsCard } from '../components/ListeningStats';
-import { DangerButton, FileInput, Notice, plural } from '../components/ui';
+import { AddFromFile, addedSaying } from '../components/AddFromFile';
+import { DangerButton, Notice, plural } from '../components/ui';
 import { LISTENING_LEVELS, parseListeningFile, type ListeningLevel, type ListeningTestSummary, type ListeningToday } from '../../shared/listening';
 
 // The Listening tab (#/listening; shared/listening.ts): today's questions,
@@ -113,60 +114,22 @@ function TestRow({ test, onDeleted }: { test: ListeningTestSummary; onDeleted: (
 
 /** A file of one or more tests; a test whose video is already here is updated, keeping your answers. */
 function AddTests({ onAdded }: { onAdded: () => void }) {
-  const [problems, setProblems] = useState<string[]>([]);
-  const [done, setDone] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-
-  const read = async (file: File) => {
-    setDone(null);
-    const { tests, problems } = parseListeningFile(await file.text());
-    setProblems(problems);
-    if (!tests.length) return;
-    setSending(true);
-    try {
-      const r = await api.saveListeningTests(tests);
-      setDone([r.added && `${plural(r.added, 'test')} added`, r.updated && `${plural(r.updated, 'test')} updated`].filter(Boolean).join(', ') + '.');
-      onAdded();
-    } catch (e) {
-      setProblems([(e as Error).message]);
-    } finally {
-      setSending(false);
-    }
-  };
-
   return (
-    <section className="card stack stack--tight" aria-label="Add tests">
-      <h2>Add tests</h2>
-      <p className="muted small">A JSON file with a test's video, its questions' times and answers, and what was said. Adding a test again updates it and keeps your answers.</p>
-      <label className="field">
-        <span>Test file</span>
-        <FileInput
-          accept=".json,application/json"
-          disabled={sending}
-          data-testid="listening-file"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (file) void read(file);
-          }}
-        />
-      </label>
-      {sending && <p className="muted small">Adding…</p>}
-      {done && (
-        <Notice kind="success">
-          <p data-testid="listening-added">{done}</p>
-        </Notice>
-      )}
-      {problems.length > 0 && (
-        <Notice kind="error">
-          <ul data-testid="listening-problems">
-            {problems.slice(0, 8).map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-            {problems.length > 8 && <li>…and {problems.length - 8} more</li>}
-          </ul>
-        </Notice>
-      )}
-    </section>
+    <AddFromFile
+      title="Add tests"
+      label="Test file"
+      testId="listening"
+      parse={(text) => {
+        const { tests, problems } = parseListeningFile(text);
+        return { items: tests, problems };
+      }}
+      send={async (tests) => {
+        const r = await api.saveListeningTests(tests);
+        onAdded();
+        return addedSaying(r, (n) => plural(n, 'test'));
+      }}
+    >
+      A JSON file with a test's video, its questions' times and answers, and what was said. Adding a test again updates it and keeps your answers.
+    </AddFromFile>
   );
 }

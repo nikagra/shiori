@@ -21,6 +21,7 @@ import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
 import * as listening from './listening';
+import * as reading from './reading';
 import { isTrapKind, LISTENING_PER_DAY, TRAP_KINDS } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
@@ -473,6 +474,19 @@ app.get('/pairs/:id', async (c) => c.json(await pairs.getPair(c.env.DB, intParam
 app.put('/pairs/:id', async (c) => c.json(await pairs.updatePair(c.env.DB, intParam(c.req.param('id'), 'id'), await c.req.json(), new Date())));
 app.delete('/pairs/:id', async (c) => {
   await pairs.deletePair(c.env.DB, intParam(c.req.param('id'), 'id'));
+  return c.json({ ok: true });
+});
+
+// Reading manga and books (worker/reading.ts): the chapters, adding them from a file, one to read, the page you're on, and a chapter done.
+app.get('/reading/chapters', async (c) => c.json(await reading.listChapters(c.env.DB)));
+app.post('/reading/chapters', async (c) => c.json(await reading.saveChapters(c.env.DB, await c.req.json(), new Date())));
+app.get('/reading/chapters/:id', async (c) => c.json(await reading.getChapter(c.env.DB, intParam(c.req.param('id'), 'id'))));
+app.put('/reading/chapters/:id/page', async (c) => {
+  const body = await c.req.json<{ page?: unknown; done?: unknown } | null>();
+  return c.json(await reading.setPage(c.env.DB, intParam(c.req.param('id'), 'id'), body?.page, body?.done === true, new Date()));
+});
+app.delete('/reading/chapters/:id', async (c) => {
+  await reading.deleteChapter(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
 });
 

@@ -14,6 +14,7 @@ import { createPair, createSet } from '../worker/pairs';
 import { kanjiReviewQueue, setKanjiReading, submitKanjiReview } from '../worker/kanjiReview';
 import { pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from '../worker/pairReview';
 import * as listening from '../worker/listening';
+import * as reading from '../worker/reading';
 import { createDictDb, createTestDb } from './d1';
 
 const root = join(import.meta.dirname, '..');
@@ -102,6 +103,8 @@ async function studySomething() {
   await listening.saveTests(db, { tests: [{ level: 'N5', title: 'N5 1', videoId: 'TaXw3mCphMo', questions: [{ part: 1, number: 1, start: 107, end: 150, options: 4, answer: 3, transcript: 'はい。' }] }] }, now);
   const [heard] = (await listening.today(db, dayStart, now, 1)).questions;
   await listening.answer(db, heard.id, 3, now);
+  // A chapter to read, one page with one bubble.
+  await reading.saveChapters(db, { chapters: [{ kind: 'manga', work: 'Test', volume: 1, chapter: 1, title: '', pages: [{ label: '1', bubbles: [{ text: 'はい', translation: 'Yes.' }] }] }] }, now);
   const leech = page.words.find((w) => w.id !== withKanji.id)!.id;
   await db.batch([
     db.prepare('UPDATE words SET leech_at = ? WHERE id = ?').bind(later.toISOString(), leech),
