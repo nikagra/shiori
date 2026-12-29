@@ -490,6 +490,11 @@ app.get('/listening/today', async (c) => {
   if (extra < 0 || extra > 20) throw new AppError(400, 'more must be 0–20');
   return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra));
 });
+// The level of the day's questions: {level: 'N4'}, null for every level, or 'auto'.
+app.put('/listening/level', async (c) => {
+  const body = await c.req.json<{ level?: unknown } | null>();
+  return c.json(await listening.setLevel(c.env.DB, body?.level, new Date()));
+});
 app.post('/listening/questions/:id/answer', async (c) => {
   const body = await c.req.json<{ picked?: unknown } | null>();
   return c.json(await listening.answer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.picked, new Date()));

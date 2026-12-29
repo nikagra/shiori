@@ -22,6 +22,22 @@ export type ListeningPart = 1 | 2 | 3 | 4;
 export const LISTENING_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 export type ListeningLevel = (typeof LISTENING_LEVELS)[number];
 
+/** How long "Show it in the video" plays at most, in seconds. */
+export const ANSWER_SHOWN_FOR = 20;
+/** How long before the next question's number its bell rings, in seconds. */
+export const BELL_BEFORE = 3;
+
+/**
+ * Where "Show it in the video" stops: the video shows its answer after the
+ * question, up to the next question's bell, ANSWER_SHOWN_FOR at most, and
+ * never into the next question.
+ */
+export function revealEnd(end: number, nextStart: number | null): number {
+  const most = end + ANSWER_SHOWN_FOR;
+  if (nextStart === null) return most;
+  return Math.min(most, Math.max(nextStart - BELL_BEFORE, Math.min(end + 1, nextStart)));
+}
+
 /** Questions a day: about five minutes. */
 export const LISTENING_PER_DAY = 3;
 
@@ -77,6 +93,8 @@ export interface ListeningQuestion {
   start: number;
   end: number;
   options: number;
+  /** Where the next question of its test starts, or null for the last: "Show it in the video" stops before it (`revealEnd`). */
+  nextStart: number | null;
   /** Your answer, when you answered it before but its right answer isn't known yet: Shiori asks for it again. */
   picked: number | null;
 }
@@ -95,8 +113,16 @@ export interface ListeningResult {
 export interface ListeningToday {
   questions: ListeningQuestion[];
   answeredToday: number;
-  /** Questions not yet answered, in every test. */
+  /** The level the day's questions come from, or null for every level. */
+  level: ListeningLevel | null;
+  /** Whether you chose it; else it's the hardest level with questions left at the day's start. */
+  chosen: boolean;
+  /** The levels that have tests, easiest first. */
+  levels: ListeningLevel[];
+  /** Questions not yet answered, at the day's level. */
   left: number;
+  /** Questions not yet answered, at every level. */
+  leftAll: number;
   /** Questions in every test: none means no test has been added. */
   total: number;
   /** When each answer of the last few months was given (ISO), for the streak. */

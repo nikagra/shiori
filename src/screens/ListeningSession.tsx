@@ -3,15 +3,13 @@ import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { clock, LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
+import { clock, LISTENING_PARTS, revealEnd, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
 // the practice tests, each played once, as in the exam (Mikita, 22 Dec: even
 // N5 is hard on one listen). Pick an answer, then see the right one and read
 // what was said, and listen again, slower if you like.
 
-/** How long the video goes on after a question: it shows the answer in that pause. */
-const ANSWER_SHOWN_FOR = 20;
 /** "Slower": three quarters of the speed. */
 const SLOWER = 0.75;
 
@@ -47,7 +45,9 @@ export function ListeningSession({ more }: { more: number }) {
               ? `Done: ${right} of ${plural(day.questions.length, 'question')} right.`
               : day.left > 0
                 ? 'Today’s questions are done.'
-                : day.total > 0
+                : day.leftAll > 0
+                  ? `Every ${day.level ?? ''} question is answered. Choose another level on the Listening tab.`
+                  : day.total > 0
                   ? 'Every question of your tests is answered. Add another test.'
                   : 'No tests yet. Add one on the Listening tab.'}
           </p>
@@ -182,7 +182,7 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
           result={result}
           onTell={tell}
           sending={sending}
-          onShowAnswer={() => player.play(end, end + ANSWER_SHOWN_FOR)}
+          onShowAnswer={() => player.play(end, revealEnd(end, question.nextStart))}
           onAgain={(rate) => player.play(question.start, end, rate)}
           onStop={player.stop}
           playing={player.status === 'playing'}
@@ -225,7 +225,7 @@ function Result({
       {result.answer === null ? (
         <>
           <p data-testid="listening-ask-answer">You picked {result.picked}. Which answer does the video show?</p>
-          <button className="button" onClick={onShowAnswer} disabled={playing}>
+          <button className="button" onClick={onShowAnswer} disabled={playing} data-testid="listening-show-answer">
             Show it in the video
           </button>
           <div className="listening-options" role="group" aria-label="The right answer">
@@ -261,7 +261,7 @@ function Result({
           Slower
         </button>
         {result.answer !== null && (
-          <button className="button" onClick={onShowAnswer} disabled={playing}>
+          <button className="button" onClick={onShowAnswer} disabled={playing} data-testid="listening-answer-video">
             Answer in the video
           </button>
         )}
