@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkListeningTest, clock, revealEnd, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
+import { checkListeningTest, clock, haveWord, revealEnd, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
 import { draftQuestions, readCaptions } from '../shared/listeningDraft';
 import * as listening from '../worker/listening';
 import { createTestDb } from './d1';
@@ -55,6 +55,30 @@ describe('listening files', () => {
     expect(parseListeningFile(JSON.stringify({ ...sample(), questions: [{ ...sample().questions[0], transcript: 3 }] })).problems).toEqual(['test, question 1: transcript must be text']);
   });
 
+  it('checks a question’s words', () => {
+    const words = (w: unknown) => checkListeningTest({ ...sample(), questions: [{ ...sample().questions[0], words: w }] });
+    expect(words([{ word: ' 持ってくる ', reading: 'もってくる' }]).test!.questions[0].words).toEqual([{ word: '持ってくる', reading: 'もってくる' }]);
+    expect(words(undefined).test!.questions[0].words).toEqual([]);
+    const at = 'test, question 1: words';
+    expect(words('持つ').problems).toEqual([`${at} must be a list of at most 20`]);
+    expect(words([{ word: '', reading: 'もつ' }]).problems).toEqual([`${at}: word 1 must be 1–30 characters`]);
+    expect(words([{ word: '持つ', reading: 'motsu' }]).problems).toEqual([`${at}: word 1 reading must be kana, at most 30`]);
+    expect(words([{ word: '持つ', reading: 'ー' }]).problems).toEqual([`${at}: word 1 reading must be kana, at most 30`]);
+    expect(words([{ word: 'デパート', reading: 'デパート' }]).problems).toEqual([]);
+    expect(words(Array.from({ length: 21 }, (_, i) => ({ word: `語${i}`, reading: 'ご' }))).problems).toEqual([`${at} must be a list of at most 20`]);
+    expect(words([{ word: '持つ', reading: 'もつ' }, { word: '持つ', reading: 'もつ' }]).problems).toEqual([`${at}: 持つ is there twice`]);
+  });
+
+  it('knows a word you have: the same reading and spelling, as Shiori tells words apart', () => {
+    const w = { word: '箸', reading: 'はし' };
+    expect(haveWord(w, { kana: 'はし', kanji: '箸' })).toBe(true);
+    // Kana only, it could be 橋 as well: the entry, opened, says whether it's yours.
+    expect(haveWord(w, { kana: 'はし', kanji: null })).toBe(false);
+    expect(haveWord(w, { kana: 'はし', kanji: '橋' })).toBe(false);
+    expect(haveWord({ word: 'はし', reading: 'はし' }, { kana: 'はし', kanji: null })).toBe(true);
+    expect(haveWord({ word: 'ゴミ', reading: 'ごみ' }, { kana: 'ごみ', kanji: 'ゴミ' })).toBe(true);
+  });
+
   it('writes video times as m:ss', () => {
     expect(clock(107.4)).toBe('1:47');
     expect(clock(1548)).toBe('25:48');
@@ -88,6 +112,36 @@ describe('listening in the database', () => {
   let db: D1Database;
   beforeEach(() => {
     db = createTestDb();
+  });
+
+  it('gives a question’s words with the ones you have, and where', async () => {
+    const words = [{ word: '持ってくる', reading: 'もってくる' }, { word: '緑', reading: 'みどり' }, { word: '箱', reading: 'はこ' }];
+    await listening.saveTests(db, { tests: [sample({ questions: [{ ...sample().questions[1], words }] })] }, now);
+    const t = now.toISOString();
+    await db.prepare("INSERT INTO lists (id, name, weight, created_at, updated_at) VALUES (90, 'Genki', 1, ?, ?), (91, 'listening', 1, ?, ?)").bind(t, t, t, t).run();
+    const add = async (kana: string, kanji: string | null, lists: number[]) => {
+      const { id } = (await db
+        .prepare(`INSERT INTO words (kana, kanji, senses, core_meaning, source, source_order, status, list_id, created_at, updated_at) VALUES (?, ?, '["x"]', 'x', 'dict', 1, 'inbox', ?, ?, ?) RETURNING id`)
+        .bind(kana, kanji, lists[0] ?? null, t, t)
+        .first<{ id: number }>())!;
+      for (const l of lists) await db.prepare('INSERT INTO list_words (list_id, word_id, position, added_at) VALUES (?, ?, 1, ?)').bind(l, id, t).run();
+    };
+    // In Genki first, then Listening too: Listening is the one shown.
+    await add('みどり', '緑', [90, 91]);
+    await add('はこ', '箱', []);
+    await add('もってくる', null, [90]);
+    const [q] = (await listening.today(db, dayStart, now, 3)).questions;
+    await expect(listening.questionWords(db, q.id)).rejects.toThrow('answer the question first');
+    await listening.answer(db, q.id, 1, now);
+    expect(await listening.questionWords(db, q.id)).toEqual([
+      { ...words[0], mine: null },
+      { ...words[1], mine: { listName: 'listening' } },
+      { ...words[2], mine: { listName: null } },
+    ]);
+    // A newer file without words takes them away.
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    expect(await listening.questionWords(db, q.id)).toEqual([]);
+    await expect(listening.questionWords(db, 9999)).rejects.toThrow('question not found');
   });
 
   it('adds a test and lists it with what you have answered', async () => {

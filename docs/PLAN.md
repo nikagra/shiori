@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-26)
+## Status (2026-12-29)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -35,8 +35,10 @@ here (status notes and finished steps up to 17 Dec 2026), see
   its sentences with furigana from readings you write in.
 - **Listening**: JLPT practice tests from YouTube, a question at a time,
   heard once; three a day on Today with a streak, the answer and what was
-  said after you pick, again slower. Tests come in as a file drafted from a
-  video's captions (`npm run listening:draft`).
+  said after you pick, again slower; what decides it and why not the
+  others, the question's words to add to a list, the level of the day
+  (N4 first). Tests come in as a file drafted from a video's captions
+  (`npm run listening:draft`).
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -174,7 +176,10 @@ only on screen.
    list). Part 1 (29 Dec): notes in the file, what decides it with "Hear it
    again", why not the others, "The video shows another answer". Migration
    `0021_listening_notes`: **run `npm run db:migrate:local` after
-   pulling**. Next: words to a list, then trap stats.
+   pulling**. Part 2 (29 Dec): a question's words after it, the ones you
+   have greyed; a tap opens it in the dictionary sheet, to add to the
+   Listening list. Migration `0022_listening_words`: **run `npm run
+   db:migrate:local` after pulling**. Next: trap stats.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 
