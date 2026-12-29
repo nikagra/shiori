@@ -160,8 +160,12 @@ only on screen.
    didn't stop there and played on into the next question. It now stops
    at the question's end even when the iPhone ignores the jump to it, a
    tap on the video plays the question, and "Too early / Too late" moves
-   and keeps a question's end. Open: where the video shows each answer,
-   so "Show it in the video" starts there.
+   and keeps a question's end. Each question now runs to the question
+   asked again; the video shows its answer in the pause after it, and
+   "Show it in the video" stops before the next question's bell (29 Dec).
+   The day's questions come from the hardest level with questions left
+   (N4 once an N4 test is added), or the level chosen on the tab. First N4
+   test file: The Nihongo Nook's first N4 video (28 questions).
 2. Why the other answers are wrong (rejected, changed, another person or
    time), the key sentence again with its text, missed words to a list,
    and which trap catches you most.

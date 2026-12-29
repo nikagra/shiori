@@ -22,6 +22,10 @@ export type ListeningPart = 1 | 2 | 3 | 4;
 export const LISTENING_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 export type ListeningLevel = (typeof LISTENING_LEVELS)[number];
 
+/** How long "Show it in the video" plays at most, and how long before the next question's number its bell rings. */
+export const ANSWER_SHOWN_FOR = 20;
+export const BELL_BEFORE = 3;
+
 /** Questions a day: about five minutes. */
 export const LISTENING_PER_DAY = 3;
 
@@ -77,6 +81,8 @@ export interface ListeningQuestion {
   start: number;
   end: number;
   options: number;
+  /** Where the video's own answer has been shown: the next question's bell, or 20 s on at most ("Show it in the video" plays to here). */
+  revealEnd: number;
   /** Your answer, when you answered it before but its right answer isn't known yet: Shiori asks for it again. */
   picked: number | null;
 }
@@ -95,7 +101,11 @@ export interface ListeningResult {
 export interface ListeningToday {
   questions: ListeningQuestion[];
   answeredToday: number;
-  /** Questions not yet answered, in every test. */
+  /** The level the day's questions come from, or null for every level. */
+  level: ListeningLevel | null;
+  /** The levels that have tests, easiest first. */
+  levels: ListeningLevel[];
+  /** Questions not yet answered, at the day's level. */
   left: number;
   /** Questions in every test: none means no test has been added. */
   total: number;

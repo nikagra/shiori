@@ -140,6 +140,11 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await page.getByTestId('listening-pick-2').click();
   await expect(page.getByTestId('listening-ask-answer')).toHaveText('You picked 2. Which answer does the video show?');
   await expect(page.getByTestId('listening-next')).toHaveCount(0);
+  // The video shows it after the question, and stops by itself before the next one (20 s at most).
+  await page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls.splice(0));
+  await page.getByTestId('listening-show-answer').click();
+  await expect.poll(async () => (await calls(page)).find((c) => c.startsWith('pause'))).toMatch(/^pause 11[7-8]\d$/);
+  expect(await calls(page)).toContain('seek 1150');
   await shot(page, testInfo, '195-listening-tell-answer');
   await page.getByTestId('listening-tell-2').click();
   await expect(page.getByTestId('listening-result')).toHaveText('Right: 2.');
@@ -166,6 +171,20 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await page.getByTestId('listening-next').click();
   await expect(page.getByTestId('listening-done')).toHaveText('Done: 1 of 1 question right.');
   await expect(page.getByTestId('listening-more')).toHaveCount(0);
+});
+
+test('Listening: the day’s questions come from the hardest level, or the one you choose', async ({ page, request }) => {
+  const n4 = { ...TEST_FILE, level: 'N4', title: 'N4 practice test 1', videoId: 'ylaULLo6r0w', questions: [TEST_FILE.questions[3]] };
+  expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE, n4] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening');
+  const level = page.getByTestId('listening-level');
+  await expect(level.getByRole('button', { name: 'N4' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('listening-card')).toContainText('1');
+  await level.getByRole('button', { name: 'N5' }).click();
+  await expect(level.getByRole('button', { name: 'N5' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('listening-start').click();
+  await expect(page.getByTestId('listening-position')).toHaveText('1 of 3');
+  await expect(page.getByTestId('listening-question')).toContainText('N5');
 });
 
 test('Listening on an iPhone: a seek ignored before the first play, or a tap on the video, still plays just the question', async ({ page, request }) => {

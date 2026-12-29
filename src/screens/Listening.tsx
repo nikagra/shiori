@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { ListeningCard, useListeningToday } from '../components/ListeningToday';
 import { DangerButton, Notice, plural } from '../components/ui';
-import { LISTENING_LEVELS, parseListeningFile, type ListeningTestSummary } from '../../shared/listening';
+import { LISTENING_LEVELS, parseListeningFile, type ListeningLevel, type ListeningTestSummary, type ListeningToday } from '../../shared/listening';
 
 // The Listening tab (#/listening; shared/listening.ts): today's questions,
 // the practice tests by level with how you've done, and adding tests from a
@@ -30,6 +30,7 @@ export function Listening() {
       <h1>Listening</h1>
       <p className="muted small">JLPT practice tests, a few questions a day. Each question plays once, as in the exam.</p>
       {day && day.total > 0 && <ListeningCard day={day} />}
+      {day && day.levels.length > 1 && <DayLevel day={day} onChanged={changed} />}
       {tests.length === 0 && (
         <Notice>
           <p data-testid="listening-empty">No tests yet. Add a file made from a practice test video below.</p>
@@ -48,6 +49,33 @@ export function Listening() {
         </section>
       ))}
       <AddTests onAdded={changed} />
+    </div>
+  );
+}
+
+/** Which level the day's questions come from: one, or all of them. */
+function DayLevel({ day, onChanged }: { day: ListeningToday; onChanged: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const choose = (level: ListeningLevel | null) =>
+    api.setListeningLevel(level).then(
+      () => {
+        setError(null);
+        onChanged();
+      },
+      (e: Error) => setError(e.message),
+    );
+  const choices: [ListeningLevel | null, string][] = [...day.levels.map((l): [ListeningLevel, string] => [l, l]), [null, 'All']];
+  return (
+    <div className="stack stack--tight">
+      <span className="muted small">Questions of the day from</span>
+      <div className="segmented" role="group" aria-label="Questions of the day from" data-testid="listening-level">
+        {choices.map(([level, label]) => (
+          <button key={label} type="button" className={day.level === level ? 'is-active' : ''} aria-pressed={day.level === level} onClick={() => void choose(level)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {error && <Notice kind="error">{error}</Notice>}
     </div>
   );
 }

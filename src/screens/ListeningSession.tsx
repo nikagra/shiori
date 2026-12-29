@@ -10,8 +10,6 @@ import { clock, LISTENING_PARTS, LISTENING_PER_DAY, type ListeningQuestion, type
 // N5 is hard on one listen). Pick an answer, then see the right one and read
 // what was said, and listen again, slower if you like.
 
-/** How long the video goes on after a question: it shows the answer in that pause. */
-const ANSWER_SHOWN_FOR = 20;
 /** "Slower": three quarters of the speed. */
 const SLOWER = 0.75;
 
@@ -182,7 +180,7 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
           result={result}
           onTell={tell}
           sending={sending}
-          onShowAnswer={() => player.play(end, end + ANSWER_SHOWN_FOR)}
+          onShowAnswer={() => player.play(end, Math.max(question.revealEnd, end + 1))}
           onAgain={(rate) => player.play(question.start, end, rate)}
           onStop={player.stop}
           playing={player.status === 'playing'}
@@ -225,7 +223,7 @@ function Result({
       {result.answer === null ? (
         <>
           <p data-testid="listening-ask-answer">You picked {result.picked}. Which answer does the video show?</p>
-          <button className="button" onClick={onShowAnswer} disabled={playing}>
+          <button className="button" onClick={onShowAnswer} disabled={playing} data-testid="listening-show-answer">
             Show it in the video
           </button>
           <div className="listening-options" role="group" aria-label="The right answer">

@@ -676,7 +676,11 @@ practised as the exam asks it: once, then a look at what was said.
   its own ("18", "時に来ます" is "1. 8時に来ます"), is split off. The answers are left out (only the video shows
   them); times and text want a check by ear.
 - **A day** is three questions (`LISTENING_PER_DAY`): the next not yet
-  answered, in the order tests were added and each test's order; then "3
+  answered, of one level, in the order tests were added and each test's
+  order. The level is the one chosen on the Listening tab ("All" for every
+  level), else the hardest with questions left, as that's the exam ahead
+  (Mikita, 29 Dec: N5 came first though he had an N4 test; setting
+  `listening_level`). Then "3
   more" if you like (three beyond the day's each time). One you answered
   but left before telling its right answer comes first next time, to tell it. Today shows them behind one button once a test is
   added, and the days in a row with the day's three done
@@ -687,7 +691,9 @@ practised as the exam asks it: once, then a look at what was said.
   video ends); the answers appear only then. Your first answer is the one kept
   (`listening_answers`), as in the exam. Then the right one, or, when the
   file doesn't know it, "Which answer does the video show?" (the pause after
-  the question, played on "Show it in the video"), which saves it for the
+  the question, played on "Show it in the video" up to the next question's
+  bell, 3 s before its number, 20 s at most: Mikita, 29 Dec, it played on
+  into the next question), which saves it for the
   question, once (a known answer changes only with a new file; one that no
   longer fits a new file's number of answers is dropped and asked again); what was said; Listen again and Slower (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing

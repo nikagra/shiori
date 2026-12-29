@@ -1,5 +1,8 @@
 import {
+  ANSWER_SHOWN_FOR,
+  BELL_BEFORE,
   checkListeningTest,
+  LISTENING_LEVELS,
   type ListeningLevel,
   type ListeningPart,
   type ListeningQuestion,
@@ -24,10 +27,12 @@ interface QuestionRow {
   start_s: number;
   end_s: number;
   options: number;
+  next_start: number | null;
   picked: number | null;
 }
 
-const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options, a.picked
+const QUESTION_SQL = `SELECT q.id, q.test_id, t.title, t.level, t.video_id, q.part, q.number, q.start_s, q.end_s, q.options, a.picked,
+    (SELECT MIN(n.start_s) FROM listening_questions n WHERE n.test_id = q.test_id AND n.start_s > q.end_s) AS next_start
   FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id LEFT JOIN listening_answers a ON a.question_id = q.id`;
 
 const toQuestion = (r: QuestionRow): ListeningQuestion => ({
@@ -41,8 +46,49 @@ const toQuestion = (r: QuestionRow): ListeningQuestion => ({
   start: r.start_s,
   end: r.end_s,
   options: r.options,
+  revealEnd: revealEnd(r.end_s, r.next_start),
   picked: r.picked,
 });
+
+/** The video shows its answer after the question: up to the next question's bell, 20 s at most. */
+export function revealEnd(end: number, nextStart: number | null): number {
+  const most = end + ANSWER_SHOWN_FOR;
+  return nextStart === null ? most : Math.max(Math.min(most, nextStart - BELL_BEFORE), end + 1);
+}
+
+/**
+ * The level the day's questions come from: the one chosen ("all" is null),
+ * else the hardest with questions left, as that's the exam ahead.
+ */
+async function dayLevel(db: D1Database): Promise<{ level: ListeningLevel | null; levels: ListeningLevel[] }> {
+  const [chosen, present] = await db.batch<Record<string, unknown>>([
+    db.prepare("SELECT value FROM settings WHERE key = 'listening_level'"),
+    db.prepare(
+      `SELECT t.level, SUM(CASE WHEN a.question_id IS NULL THEN 1 ELSE 0 END) AS left
+       FROM listening_tests t JOIN listening_questions q ON q.test_id = t.id LEFT JOIN listening_answers a ON a.question_id = q.id
+       GROUP BY t.level`,
+    ),
+  ]);
+  const rows = present.results as { level: ListeningLevel; left: number }[];
+  const levels = LISTENING_LEVELS.filter((l) => rows.some((r) => r.level === l));
+  const value = (chosen.results[0] as { value: string } | undefined)?.value;
+  if (value !== undefined) {
+    const level = JSON.parse(value) as ListeningLevel | null;
+    if (level === null || levels.includes(level)) return { level, levels };
+  }
+  const withLeft = levels.filter((l) => rows.some((r) => r.level === l && r.left > 0));
+  return { level: withLeft[withLeft.length - 1] ?? null, levels };
+}
+
+/** Chooses the level of the day's questions (null: every level). */
+export async function setLevel(db: D1Database, value: unknown, now: Date): Promise<{ level: ListeningLevel | null }> {
+  if (value !== null && !LISTENING_LEVELS.includes(value as ListeningLevel)) throw new AppError(400, `level must be one of ${LISTENING_LEVELS.join(', ')}, or null for all`);
+  await db
+    .prepare("INSERT INTO settings (key, value, updated_at) VALUES ('listening_level', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at")
+    .bind(JSON.stringify(value), iso(now))
+    .run();
+  return { level: value as ListeningLevel | null };
+}
 
 /** Every test, in the order added, with how many of its questions you've answered and got right. */
 export async function listTests(db: D1Database): Promise<ListeningTestSummary[]> {
@@ -132,23 +178,29 @@ export async function deleteTest(db: D1Database, id: number): Promise<void> {
  */
 export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0): Promise<ListeningToday> {
   const since = new Date(now.getTime() - 120 * 86_400_000);
+  const { level, levels } = await dayLevel(db);
   const [counts, recent, untold] = await db.batch<Record<string, unknown>>([
     db
       .prepare(
-        `SELECT (SELECT COUNT(*) FROM listening_answers WHERE answered_at >= ?) AS today,
-           (SELECT COUNT(*) FROM listening_questions q WHERE NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left,
+        `SELECT (SELECT COUNT(*) FROM listening_answers WHERE answered_at >= ?1) AS today,
+           (SELECT COUNT(*) FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id
+              WHERE (?2 IS NULL OR t.level = ?2) AND NOT EXISTS (SELECT 1 FROM listening_answers a WHERE a.question_id = q.id)) AS left,
            (SELECT COUNT(*) FROM listening_questions) AS total`,
       )
-      .bind(iso(dayStart)),
+      .bind(iso(dayStart), level),
     db.prepare('SELECT answered_at FROM listening_answers WHERE answered_at >= ? ORDER BY answered_at').bind(iso(since)),
     db.prepare(`${QUESTION_SQL} WHERE a.picked IS NOT NULL AND q.answer IS NULL ORDER BY a.answered_at`),
   ]);
   const { today: answeredToday, left, total } = counts.results[0] as { today: number; left: number; total: number };
   const wanted = Math.max(0, perDay - answeredToday) + more;
-  const rows = wanted ? await db.prepare(`${QUESTION_SQL} WHERE a.picked IS NULL ORDER BY t.id, q.part, q.number LIMIT ?`).bind(wanted).all<QuestionRow>() : { results: [] };
+  const rows = wanted
+    ? await db.prepare(`${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) ORDER BY t.id, q.part, q.number LIMIT ?2`).bind(level, wanted).all<QuestionRow>()
+    : { results: [] };
   return {
     questions: [...(untold.results as unknown as QuestionRow[]), ...rows.results].map(toQuestion),
     answeredToday,
+    level,
+    levels,
     left,
     total,
     answeredAt: recent.results.map((r) => (r as { answered_at: string }).answered_at),

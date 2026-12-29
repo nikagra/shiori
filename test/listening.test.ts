@@ -122,6 +122,30 @@ describe('listening in the database', () => {
     expect((await listening.today(db, dayStart, now, 1, 2)).questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-2', '4-1']);
   });
 
+  it('shows the video’s answer up to the next question’s bell, 20 s at most', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const day = await listening.today(db, dayStart, now, 3);
+    // 1-1 ends at 150 and 1-2 starts at 161: its bell rings at 158. 1-2 has 1144 s to the next, so 20 s.
+    expect(day.questions.map((q) => q.revealEnd)).toEqual([158, 230, 1395]);
+    expect(listening.revealEnd(100, 100.5)).toBe(101);
+  });
+
+  it('gives the day’s questions from the hardest level with questions left, or the one chosen', async () => {
+    await listening.saveTests(db, { tests: [sample(), sample({ level: 'N4', title: 'N4 practice 1', videoId: 'ylaULLo6r0w', questions: [sample().questions[1]] })] }, now);
+    const day = await listening.today(db, dayStart, now, 3);
+    expect([day.level, day.levels, day.left]).toEqual(['N4', ['N5', 'N4'], 1]);
+    expect(day.questions.map((q) => q.level)).toEqual(['N4']);
+    // Once N4 is done, N5.
+    await listening.answer(db, day.questions[0].id, 3, now);
+    expect((await listening.today(db, dayStart, now, 3, 3)).level).toBe('N5');
+    // Chosen: N4 stays, with nothing left; null is every level.
+    await listening.setLevel(db, 'N4', now);
+    expect(await listening.today(db, dayStart, now, 3, 3)).toMatchObject({ level: 'N4', left: 0, questions: [] });
+    await listening.setLevel(db, null, now);
+    expect(await listening.today(db, dayStart, now, 3, 3)).toMatchObject({ level: null, left: 3 });
+    await expect(listening.setLevel(db, 'N9', now)).rejects.toThrow('level must be one of');
+  });
+
   it('learns an answer the file didn’t have from you, once, and scores your pick by it', async () => {
     await listening.saveTests(db, { tests: [sample()] }, now);
     const q = (await listening.today(db, dayStart, now, 3)).questions[1];
