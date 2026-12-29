@@ -55,7 +55,19 @@ const TEST_FILE = {
   title: 'N5 practice test 1',
   videoId: 'https://www.youtube.com/watch?v=TaXw3mCphMo',
   questions: [
-    { part: 1, number: 1, start: 107, end: 148, options: 4, answer: 3, transcript: 'レストランで女の人と店の人が話しています。\n店の人は何をいくつ持ってきますか?' },
+    {
+      part: 1,
+      number: 1,
+      start: 107,
+      end: 148,
+      options: 4,
+      answer: 3,
+      transcript: 'レストランで女の人と店の人が話しています。\n店の人は何をいくつ持ってきますか?',
+      notes: {
+        key: { text: 'いえ、ジュースは1つです。', start: 134, end: 136.5, why: 'He says two juices; she corrects it to one.' },
+        traps: [{ kind: 'changed', text: 'スパゲッティとりんごジュースを2つですね。' }],
+      },
+    },
     { part: 1, number: 2, start: 161, end: 206, options: 4, answer: 1, transcript: 'じゃあ緑をください。' },
     { part: 3, number: 1, start: 1124, end: 1150, options: 3, answer: null, transcript: '友達に何と言いますか?\n1. 今何時?\n2. 今時間がある。\n3. 今10時だよ。' },
     { part: 4, number: 1, start: 1354, end: 1374, options: 3, answer: 2, transcript: '山田さんは毎日学校まで何で来ますか?' },
@@ -114,6 +126,12 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   await page.getByTestId('listening-pick-1').click();
   await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
   await expect(page.getByTestId('listening-transcript')).toContainText('店の人は何をいくつ持ってきますか?');
+  // What decides it, heard again on its own; why the others are traps.
+  await expect(page.getByTestId('listening-key')).toHaveText('いえ、ジュースは1つです。');
+  await expect(page.getByTestId('listening-traps')).toContainText('Changed later: スパゲッティとりんごジュースを2つですね。');
+  await page.getByTestId('listening-hear-key').click();
+  await expect.poll(async () => (await calls(page)).includes('seek 134')).toBe(true);
+  await expect(page.getByTestId('listening-hear-key')).toBeEnabled();
   // It stopped too early: two seconds later from now on.
   await page.getByTestId('listening-end-later').click();
   await expect(page.getByTestId('listening-end-now')).toHaveText('Now ends at 2:30.');
@@ -221,6 +239,18 @@ test('Listening on an iPhone: a seek ignored before the first play, or a tap on 
   await page.getByTestId('video-frame').click();
   await page.waitForTimeout(500);
   expect(await calls(page)).toEqual(['play']);
+});
+
+test('Listening: an answer the file got wrong is put right from the video', async ({ page, request }) => {
+  expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
+  await page.getByTestId('listening-fix-answer').click();
+  await expect(page.getByTestId('listening-fix-3')).toHaveCount(0);
+  await page.getByTestId('listening-fix-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('Right: 1.');
 });
 
 test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {

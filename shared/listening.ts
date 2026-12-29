@@ -48,7 +48,41 @@ export interface ListeningQuestionInput {
   answer: number | null;
   /** What was said, a line per speaker turn, shown after you answer. */
   transcript: string;
+  /** What decides the answer and why the others are traps, when the file has them. */
+  notes?: ListeningNotes | null;
 }
+
+/**
+ * The ways a wrong answer catches you: every answer is said in the talk, and
+ * the right one is what's left at the end (or worked out from what's said).
+ */
+export const TRAP_KINDS = {
+  rejected: 'Turned down',
+  changed: 'Changed later',
+  otherPerson: 'Someone else’s',
+  otherTime: 'Another time or place',
+  notAsked: 'Said, but not what’s asked',
+  wrongForm: 'Wrong kind of reply',
+  soundsAlike: 'Sounds alike',
+} as const;
+export type TrapKind = keyof typeof TRAP_KINDS;
+
+export interface ListeningTrap {
+  kind: TrapKind;
+  /** The words that set it, as said. */
+  text: string;
+  /** The answer it is, when the answers are said aloud (parts 3 and 4). */
+  option?: number;
+}
+
+export interface ListeningNotes {
+  /** The sentence that decides the answer, where it's said (seconds into the video, when known), and why, in English. */
+  key: { text: string; start?: number; end?: number; why: string };
+  traps: ListeningTrap[];
+}
+
+export const MAX_NOTE = 300;
+export const MAX_TRAPS = 6;
 
 export interface ListeningTestInput {
   level: ListeningLevel;
@@ -87,7 +121,7 @@ export interface ListeningQuestion {
   picked: number | null;
 }
 
-/** After you pick: the answer (null when the file doesn't know it) and what was said. */
+/** After you pick: the answer (null when the file doesn't know it), what was said, and its notes. */
 export interface ListeningResult {
   /** Your answer as kept: the first one. */
   picked: number;
@@ -95,6 +129,7 @@ export interface ListeningResult {
   /** null until the answer is known. */
   correct: boolean | null;
   transcript: string;
+  notes: ListeningNotes | null;
 }
 
 /** Today's listening: the questions still to do today (first any answered before whose right answer you haven't told yet), and when you answered lately (for the streak). */
@@ -159,11 +194,45 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
     if (q.transcript !== undefined && typeof q.transcript !== 'string') problems.push(`${where}: transcript must be text`);
     const transcript = typeof q.transcript === 'string' ? q.transcript.trim() : '';
     if (transcript.length > MAX_TRANSCRIPT) problems.push(`${where}: transcript can be at most ${MAX_TRANSCRIPT} characters`);
-    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript });
+    const notes = checkNotes(q.notes, options, where, problems);
+    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript, notes });
   });
   if (problems.length) return { test: null, problems };
   questions.sort((a, b) => a.part - b.part || a.number - b.number);
   return { test: { level, title, videoId: videoId!, questions }, problems };
+}
+
+const isText = (v: unknown, most = MAX_NOTE): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= most;
+
+/** A question's notes, checked (null when it has none); problems are added to `problems`. */
+function checkNotes(raw: unknown, options: number, where: string, problems: string[]): ListeningNotes | null {
+  if (raw === undefined || raw === null) return null;
+  const n = raw as { key?: Record<string, unknown>; traps?: unknown };
+  const key = n.key;
+  const at = `${where}: notes`;
+  if (!key || typeof key !== 'object' || !isText(key.text) || !isText(key.why)) {
+    problems.push(`${at}: key must have text and why, each 1–${MAX_NOTE} characters`);
+    return null;
+  }
+  const timed = key.start !== undefined || key.end !== undefined;
+  if (timed && !(isNumber(key.start) && isNumber(key.end) && key.start >= 0 && key.end > key.start)) problems.push(`${at}: key start and end must be seconds, end after start`);
+  const traps = Array.isArray(n.traps) ? n.traps : n.traps === undefined ? [] : null;
+  if (!traps || traps.length > MAX_TRAPS) {
+    problems.push(`${at}: traps must list at most ${MAX_TRAPS}`);
+    return null;
+  }
+  const checked: ListeningTrap[] = [];
+  traps.forEach((t: Record<string, unknown>, i) => {
+    const kind = t?.kind as TrapKind;
+    if (!(kind in TRAP_KINDS)) problems.push(`${at}: trap ${i + 1} kind must be one of ${Object.keys(TRAP_KINDS).join(', ')}`);
+    else if (!isText(t.text)) problems.push(`${at}: trap ${i + 1} text must be 1–${MAX_NOTE} characters`);
+    else if (t.option !== undefined && (!Number.isInteger(t.option) || (t.option as number) < 1 || (t.option as number) > options)) problems.push(`${at}: trap ${i + 1} option must be one of the answers`);
+    else checked.push({ kind, text: (t.text as string).trim(), ...(t.option !== undefined ? { option: t.option as number } : {}) });
+  });
+  return {
+    key: { text: (key.text as string).trim(), why: (key.why as string).trim(), ...(timed ? { start: key.start as number, end: key.end as number } : {}) },
+    traps: checked,
+  };
 }
 
 /** A file of tests: one test, a list of them, or { tests: [...] }. */

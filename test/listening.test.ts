@@ -110,7 +110,7 @@ describe('listening in the database', () => {
     expect(day.left).toBe(3);
 
     const first = day.questions[0].id;
-    expect(await listening.answer(db, first, 1, now)).toEqual({ picked: 1, answer: 3, correct: false, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。' });
+    expect(await listening.answer(db, first, 1, now)).toEqual({ picked: 1, answer: 3, correct: false, transcript: 'スパゲティを2つとりんごジュースを1つお願いします。', notes: null });
     // A second try changes nothing.
     expect(await listening.answer(db, first, 3, now)).toMatchObject({ picked: 1, correct: false });
 
@@ -158,6 +158,32 @@ describe('listening in the database', () => {
     // Once: a known answer changes only with a new file.
     await expect(listening.setAnswer(db, q.id, 3)).rejects.toThrow('its answer is already known');
     expect((await listening.listTests(db))[0]).toMatchObject({ answered: 1, right: 1 });
+  });
+
+  it('keeps a question’s notes, tells them with the answer, and lets you put a drafted answer right', async () => {
+    const notes = {
+      key: { text: 'いえ、ジュースは1つです。', start: 134, end: 136.5, why: 'First two juices, then she corrects it to one.' },
+      traps: [{ kind: 'changed' as const, text: 'スパゲッティとりんごジュースを2つですね。' }],
+    };
+    const test = sample();
+    test.questions[1] = { ...test.questions[1], notes };
+    await listening.saveTests(db, { tests: [test] }, now);
+    const q = (await listening.today(db, dayStart, now, 3)).questions[0];
+    expect(await listening.answer(db, q.id, 1, now)).toMatchObject({ answer: 3, correct: false, notes });
+    // The video shows 1: yours, and it stays when the file comes again.
+    expect(await listening.setAnswer(db, q.id, 1, true)).toMatchObject({ answer: 1, correct: true });
+    await listening.saveTests(db, { tests: [test] }, now);
+    expect(await listening.answer(db, q.id, 1, now)).toMatchObject({ answer: 1, correct: true });
+  });
+
+  it('checks the notes in a file', () => {
+    const q = sample().questions[0];
+    const check = (notes: unknown) => checkListeningTest({ ...sample(), questions: [{ ...q, notes }] }).problems;
+    expect(check({ key: { text: 'はい', why: 'yes' }, traps: [{ kind: 'wrongForm', text: 'いいえ', option: 3 }] })).toEqual([]);
+    expect(check({ key: { text: '', why: 'x' } })).toEqual(['test, question 1: notes: key must have text and why, each 1–300 characters']);
+    expect(check({ key: { text: 'a', why: 'b', start: 5 } })).toEqual(['test, question 1: notes: key start and end must be seconds, end after start']);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'guess', text: 'x' }] })[0]).toMatch(/trap 1 kind must be one of rejected/);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 4 }] })).toEqual(['test, question 1: notes: trap 1 option must be one of the answers']);
   });
 
   it('updates a test from a newer file, keeping your answers and answers you told it', async () => {

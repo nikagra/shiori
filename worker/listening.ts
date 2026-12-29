@@ -4,6 +4,7 @@ import {
   checkListeningTest,
   LISTENING_LEVELS,
   type ListeningLevel,
+  type ListeningNotes,
   type ListeningPart,
   type ListeningQuestion,
   type ListeningResult,
@@ -146,12 +147,14 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
       statements.push(
         db
           .prepare(
-            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript, notes) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (test_id, part, number) DO UPDATE SET start_s = excluded.start_s, end_s = excluded.end_s, options = excluded.options,
-               answer = CASE WHEN excluded.answer IS NOT NULL THEN excluded.answer WHEN listening_questions.answer <= excluded.options THEN listening_questions.answer END,
-               transcript = excluded.transcript`,
+               answer = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN listening_questions.answer
+                 WHEN excluded.answer IS NOT NULL THEN excluded.answer WHEN listening_questions.answer <= excluded.options THEN listening_questions.answer END,
+               answer_told = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN 1 ELSE 0 END,
+               transcript = excluded.transcript, notes = excluded.notes`,
           )
-          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript),
+          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript, q.notes ? JSON.stringify(q.notes) : null),
       );
   }
   await db.batch(statements);
@@ -211,20 +214,26 @@ interface AnswerRow {
   answer: number | null;
   options: number;
   transcript: string;
+  notes: string | null;
   picked: number | null;
 }
 
-const result = (r: AnswerRow, picked: number): ListeningResult => ({ picked, answer: r.answer, correct: r.answer === null ? null : r.answer === picked, transcript: r.transcript });
+const ANSWER_SQL = 'SELECT q.answer, q.options, q.transcript, q.notes, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?';
+
+const result = (r: AnswerRow, picked: number): ListeningResult => ({
+  picked,
+  answer: r.answer,
+  correct: r.answer === null ? null : r.answer === picked,
+  transcript: r.transcript,
+  notes: r.notes ? (JSON.parse(r.notes) as ListeningNotes) : null,
+});
 
 /**
  * Keeps your first answer to a question and tells you the right one with
  * what was said. Answering it again changes nothing: the first listen counts.
  */
 export async function answer(db: D1Database, questionId: number, picked: unknown, now: Date): Promise<ListeningResult> {
-  const row = await db
-    .prepare('SELECT q.answer, q.options, q.transcript, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
-    .bind(questionId)
-    .first<AnswerRow>();
+  const row = await db.prepare(ANSWER_SQL).bind(questionId).first<AnswerRow>();
   if (!row) throw new AppError(404, 'question not found');
   if (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > row.options) throw new AppError(400, `picked must be 1–${row.options}`);
   if (row.picked !== null) return result(row, row.picked);
@@ -236,17 +245,21 @@ export async function answer(db: D1Database, questionId: number, picked: unknown
   return result(row, kept!.picked);
 }
 
-/** Sets the right answer of a question whose file didn't have it, as the video shows it. Once: a known answer changes only with a new file. */
-export async function setAnswer(db: D1Database, questionId: number, value: unknown): Promise<ListeningResult> {
-  const row = await db
-    .prepare('SELECT q.answer, q.options, q.transcript, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
-    .bind(questionId)
-    .first<AnswerRow>();
+/**
+ * Sets the right answer of a question as the video shows it: once when the
+ * file didn't have it, or, with `fix`, in place of the file's (a drafted
+ * answer can be wrong). Yours stays when a newer file comes.
+ */
+export async function setAnswer(db: D1Database, questionId: number, value: unknown, fix = false): Promise<ListeningResult> {
+  const row = await db.prepare(ANSWER_SQL).bind(questionId).first<AnswerRow>();
   if (!row) throw new AppError(404, 'question not found');
   if (row.picked === null) throw new AppError(409, 'answer the question first');
-  if (row.answer !== null) throw new AppError(409, 'its answer is already known');
+  if (row.answer !== null && !fix) throw new AppError(409, 'its answer is already known');
   if (!Number.isInteger(value) || (value as number) < 1 || (value as number) > row.options) throw new AppError(400, `answer must be 1–${row.options}`);
-  await db.prepare('UPDATE listening_questions SET answer = ? WHERE id = ? AND answer IS NULL').bind(value, questionId).run();
+  await db
+    .prepare(`UPDATE listening_questions SET answer = ?, answer_told = 1 WHERE id = ?${fix ? '' : ' AND answer IS NULL'}`)
+    .bind(value, questionId)
+    .run();
   return result({ ...row, answer: value as number }, row.picked);
 }
 

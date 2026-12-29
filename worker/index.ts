@@ -504,10 +504,10 @@ app.put('/listening/questions/:id/end', async (c) => {
   const body = await c.req.json<{ end?: unknown } | null>();
   return c.json(await listening.setEnd(c.env.DB, intParam(c.req.param('id'), 'id'), body?.end));
 });
-// The right answer, as the video shows it, for a question whose file didn't say.
+// The right answer, as the video shows it, for a question whose file didn't say; {fix: true} in place of the file's.
 app.put('/listening/questions/:id/answer', async (c) => {
-  const body = await c.req.json<{ answer?: unknown } | null>();
-  return c.json(await listening.setAnswer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.answer));
+  const body = await c.req.json<{ answer?: unknown; fix?: unknown } | null>();
+  return c.json(await listening.setAnswer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.answer, body?.fix === true));
 });
 
 app.get('/study', async (c) => c.json(await getStudy(c.env.DB)));

@@ -695,7 +695,17 @@ practised as the exam asks it: once, then a look at what was said.
   bell, 3 s before its number, 20 s at most: Mikita, 29 Dec, it played on
   into the next question), which saves it for the
   question, once (a known answer changes only with a new file; one that no
-  longer fits a new file's number of answers is dropped and asked again); what was said; Listen again and Slower (0.75×). A phone can
+  longer fits a new file's number of answers is dropped and asked again).
+  "The video shows another answer" puts right one the file got wrong; an
+  answer you gave is kept over a newer file's (`answer_told`). Then, when
+  the file has notes (step 2, `ListeningNotes`): what decides it, the
+  sentence with why in English and "Hear it again" (normal or slower) when
+  it has times, and why not the others, each trap with its kind
+  (`TRAP_KINDS`: turned down, changed later, someone else's, another time
+  or place, said but not what's asked, wrong kind of reply, sounds alike)
+  and, in parts 3-4, its number. Claude drafts the notes and, in parts
+  3-4 where the answers are said aloud, the answers, and a second agent
+  checks them (Mikita, 29 Dec). What was said; Listen again and Slower (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing
   starts, and a tap on the video plays the question. An iPhone can ignore
   the jump to the question before the video has played and start at 0:00,
@@ -1197,8 +1207,9 @@ can join later without a third copy.
   side's last test practice answer (Pairs above).
 - `listening_tests`, `listening_questions` and `listening_answers`
   (migration `0019_listening`): each test's video, level and title, its
-  questions (part, number, `start_s`/`end_s`, options, answer, transcript),
-  and your first answer to each (Listening above).
+  questions (part, number, `start_s`/`end_s`, options, answer, transcript;
+  `notes` JSON and `answer_told`, migration `0021_listening_notes`), and
+  your first answer to each (Listening above).
 
 ## Development and testing
 

@@ -402,7 +402,7 @@ export const api = {
   setListeningLevel: (level: ListeningLevel | null) => call<{ level: ListeningLevel | null }>('PUT', '/listening/level', { level }),
     setListeningEnd: (questionId: number, end: number) => call<{ end: number }>('PUT', `/listening/questions/${questionId}/end`, { end }),
   /** The right answer as the video shows it, for a question whose file didn't have it. */
-  setListeningAnswer: (questionId: number, answer: number) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, { answer }),
+  setListeningAnswer: (questionId: number, answer: number, fix = false) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, fix ? { answer, fix } : { answer }),
   pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
   pairSet: (id: number) => call<PairSetDetail>('GET', `/pair-sets/${id}`),
   createPairSet: (name: string) => call<{ id: number }>('POST', '/pair-sets', { name }),

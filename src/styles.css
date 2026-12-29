@@ -2144,6 +2144,14 @@ body.sheet-open {
   line-height: 1.6;
 }
 
+.listening-key {
+  border-left: 3px solid var(--accent);
+  padding-left: 12px;
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
 /* A wide button with a menu of rarer choices beside it (SplitButton). */
 .split-button {
   display: flex;
