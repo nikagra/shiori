@@ -39,6 +39,11 @@ here (status notes and finished steps up to 17 Dec 2026), see
   others, the question's words to add to a list, the level of the day
   (N4 first). Tests come in as a file drafted from a video's captions
   (`npm run listening:draft`).
+- **Reading**: a chapter of a manga or book read beside your own paper
+  copy, page by page and bubble by bubble: furigana over kanji you don't
+  know, the words to add to Manga or Books, grammar with its JLPT level (N3
+  and up for later), and a translation you open once you've tried.
+  Chapters come in as a file prepared from photos of the pages.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).
@@ -186,6 +191,28 @@ only on screen.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 
+### Reading manga and books (29 Dec)
+
+Mikita, 29 Dec: reading support prepared ahead, as listening is (photos or
+a scan of his own copy), with no paid service at first. Trial on three
+pages of Kimetsu no Yaiba 1 (phone photos): Claude read every bubble right,
+checked by a second agent; mokuro (free manga OCR, run in the cloud) found
+every bubble but got 4 texts wrong and added noise. So Claude prepares
+chapters from photos in the project, under the Pro plan, and a second
+agent checks them. Mikita agreed to the shape of the companion (a sample
+for two pages) and to grammar tagged N5/N4/N3. Files and photos stay in
+the project's files, never in the repository (it's public).
+
+1. Chapters to read (29 Dec): a Reading tab, a chapter file added there,
+   a page at a time with its bubbles (text with furigana, words to the
+   dictionary sheet and Manga or Books, grammar with its level, N3 and up
+   folded "For later", the translation behind a button), and the page you're
+   on kept. Migration `0023_reading`: **run `npm run db:migrate:local`
+   after pulling**.
+2. Next: a word added from a bubble keeps its sentence and the chapter
+   as its source (with v0.3 sentences per word); the grammar met while
+   reading gathered by level, towards the grammar map.
+
 ### Fairer leeches (27 Dec)
 
 Mikita: misses never stopped adding up, so any word could end as a leech;
@@ -241,6 +268,8 @@ added later starts fresh.
 
 ### v0.4: reading assistant
 
+- Chapters prepared ahead without a paid service come first (Reading
+  manga and books, above).
 - **Capture while reading** (original
   [plan doc](https://claude.ai/artifact/1J233eFb8H61zr7WbEZXas)): a photo of
   a manga panel goes to Claude (called only from the Worker, with its own API

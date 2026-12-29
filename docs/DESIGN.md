@@ -741,6 +741,46 @@ practised as the exam asks it: once, then a look at what was said.
   file again puts back the file's end); too early, before you pick, plays
   the rest at once.
 
+### Reading (`shared/reading.ts`, `shared/fileWords.ts`, `worker/reading.ts`, Reading, ReadingChapter, FileWords, AddFromFile)
+
+Mikita, 29 Dec 2026: he reads manga (Kimetsu no Yaiba) and books on paper
+and wants help prepared ahead, as listening is, with no paid service at
+first. So Shiori doesn't show the page: it sits beside your own copy as the
+chapter's companion.
+
+- **A chapter** comes in as a JSON file (one chapter, a list, or
+  `{ chapters }`; `parseReadingFile` says what's wrong in a broken one) on
+  the Reading tab: `kind` (`manga` or `book`), the work, volume (or null),
+  chapter number and title, and its pages in order, each with the book's
+  page number (`label`) and its bubbles (speech and captions) in reading
+  order. A bubble has its `text` with the book's readings in brackets after
+  the kanji they read (鬼[おに]に立[た]ち向[む]かう, as test sentences do),
+  a `translation` in English, its `words` (dictionary form, reading and a
+  short meaning here, `checkWords` as listening's) and its `grammar`
+  (pattern, JLPT level or null for a point the lists don't have, a note in
+  English). A file for the same work, volume and chapter again replaces its
+  pages and keeps the page you're on, and its being read. No book
+  text is in the repository (it's public), and no pictures of pages are kept.
+- **Preparing a file**: photos of the pages from the phone; Claude reads
+  them in the project (no API: a trial on 29 Dec read about 30 bubbles
+  right, where mokuro's free OCR got 4 wrong and added noise), drafts the
+  words, grammar and translations, and a second agent checks the Japanese
+  against the photos (Mikita, 23 Dec: drafted Japanese is checked by another
+  agent).
+- **Grammar levels** come from the common JLPT lists (no official list
+  since 2010, so a level can be one off between lists). N5 and N4 show
+  (`NOW_LEVELS`); N3 and up fold under "For later" (`forLater`), so a
+  bubble doesn't pull you past your level.
+- **Reading** (`#/reading/3?page=2`): a page at a time, its bubbles as
+  cards: the text with furigana over kanji you don't know yet (Furigana
+  below), its words (the ones you have greyed, `withYours` in
+  `worker/fileWords.ts`, shared with listening; a tap opens the dictionary
+  sheet, to add one to Manga or Books by the chapter's kind, unless you
+  choose another), its grammar, and "Show translation", to open once you've
+  tried. Previous and Next; the address follows the page and Shiori keeps
+  it (`at_page`), so the tab goes on from it. "Chapter done" on the last
+  page marks the chapter read.
+
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
 - A new page takes 10, 12 or 15 words (`PAGE_SIZES`), all from one list
@@ -1236,6 +1276,11 @@ can join later without a third copy.
   `notes` JSON and `answer_told`, migration `0021_listening_notes`;
   `words` JSON, migration `0022_listening_words`), and
   your first answer to each (Listening above).
+- `reading_chapters`, `reading_pages` and `reading_bubbles` (migration
+  `0023_reading`): each chapter's kind, work, volume, number, title, the
+  page you're on (`at_page`) and `finished_at`; its pages' book page
+  numbers; each bubble's text, translation, and `words` and `grammar` JSON
+  (Reading above).
 
 ## Development and testing
 

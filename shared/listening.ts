@@ -8,6 +8,7 @@
 // video's captions and checked by hand: the repository is public, so no
 // transcripts are kept in it.
 
+import { checkWords, haveWord, MAX_WORDS, type FileWord, type FileWordShown } from './fileWords.ts';
 import { studyDay } from './study.ts';
 
 /** The four parts (問題) of a JLPT N5 or N4 listening section. */
@@ -66,34 +67,14 @@ export interface ListeningQuestionInput {
   words?: ListeningWord[];
 }
 
-/** A word as the dictionary has it: its written form (kana, for a word written in kana) and reading. */
-export interface ListeningWord {
-  word: string;
-  reading: string;
-}
-
+/** A question's word: as the dictionary has it (shared/fileWords.ts). */
+export type ListeningWord = Pick<FileWord, 'word' | 'reading'>;
 /** A question's word, and where you have it, when you have it. */
-export interface ListeningWordShown extends ListeningWord {
-  /** Your word for it: `listName` is its list (null when it waits in none). */
-  mine: { listName: string | null } | null;
-}
+export type ListeningWordShown = FileWordShown;
 
 /** The list new words go to unless you choose another (Mikita, 29 Dec). */
 export const LISTENING_LIST = 'Listening';
-export const MAX_WORDS = 20;
-const MAX_WORD = 30;
-
-/** A reading: kana, with at least one kana letter (not ー alone). */
-const READING = /^(?=.*[ぁ-ゖァ-ヺ])[ぁ-ゖァ-ヺー]+$/u;
-
-/**
- * Whether a word of yours is a question's word: the same reading and
- * spelling, as Shiori tells words apart (a word in kana has no kanji). One
- * you learn in kana only isn't the kanji word: the dictionary entry, opened,
- * says you have it.
- */
-export const haveWord = (w: ListeningWord, mine: { kana: string; kanji: string | null }) =>
-  mine.kana === w.reading && (mine.kanji ?? mine.kana) === w.word;
+export { haveWord, MAX_WORDS };
 
 /**
  * The ways a wrong answer catches you: every answer is said in the talk, and
@@ -253,26 +234,6 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
   if (problems.length) return { test: null, problems };
   questions.sort((a, b) => a.part - b.part || a.number - b.number);
   return { test: { level, title, videoId: videoId!, questions }, problems };
-}
-
-/** A question's words, checked: each once, the reading in kana. */
-function checkWords(raw: unknown, where: string, problems: string[]): ListeningWord[] {
-  if (raw === undefined || raw === null) return [];
-  const at = `${where}: words`;
-  if (!Array.isArray(raw) || raw.length > MAX_WORDS) {
-    problems.push(`${at} must be a list of at most ${MAX_WORDS}`);
-    return [];
-  }
-  const words: ListeningWord[] = [];
-  raw.forEach((w: Record<string, unknown> | null, i) => {
-    const word = typeof w?.word === 'string' ? w.word.trim() : '';
-    const reading = typeof w?.reading === 'string' ? w.reading.trim() : '';
-    if (!word || word.length > MAX_WORD) problems.push(`${at}: word ${i + 1} must be 1–${MAX_WORD} characters`);
-    else if (!READING.test(reading) || reading.length > MAX_WORD) problems.push(`${at}: word ${i + 1} reading must be kana, at most ${MAX_WORD}`);
-    else if (words.some((x) => x.word === word && x.reading === reading)) problems.push(`${at}: ${word} is there twice`);
-    else words.push({ word, reading });
-  });
-  return words;
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= MAX_NOTE;
