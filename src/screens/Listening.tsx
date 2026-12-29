@@ -6,8 +6,8 @@ import { DangerButton, Notice, plural } from '../components/ui';
 import { LISTENING_LEVELS, parseListeningFile, type ListeningLevel, type ListeningTestSummary, type ListeningToday } from '../../shared/listening';
 
 // The Listening tab (#/listening; shared/listening.ts): today's questions,
-// what catches you, the practice tests by level with how you've done, and adding tests from a
-// file made from a video's captions.
+// what catches you, the practice tests by level with how you've done, and
+// adding tests from a file made from a video's captions.
 
 export function Listening() {
   const [version, setVersion] = useState(0);

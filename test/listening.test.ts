@@ -150,10 +150,25 @@ describe('listening in the database', () => {
       ],
     });
     // The round: questions not yet answered with that trap, whatever the day's level.
+    const n4 = sample({ level: 'N4', videoId: 'ylaULLo6r0w' });
+    n4.questions = [
+      { ...n4.questions[1], answer: 2, notes: trap('changed') as never },
+      // In parts 1-2 only the first trap counts: this one is "rejected".
+      { ...n4.questions[2], answer: 2, notes: { key: { text: 'k', why: 'w' }, traps: [{ kind: 'rejected', text: 'a' }, { kind: 'changed', text: 'b' }] } as never },
+    ];
+    await listening.saveTests(db, { tests: [n4] }, now);
     const round = await listening.today(db, dayStart, now, 3, 0, 'changed');
-    expect(round.questions.map((q) => q.id)).toEqual([q2.id]);
-    expect(round.left).toBe(1);
-    expect((await listening.today(db, dayStart, now, 3, 0, 'rejected')).questions).toEqual([]);
+    expect(round.questions.map((q) => `${q.level} ${q.part}-${q.number}`)).toEqual(['N5 1-2', 'N4 1-1']);
+    expect(round.left).toBe(2);
+    expect((await listening.today(db, dayStart, now, 1, 0, 'changed')).questions).toHaveLength(1);
+    // "3 more" after a round: three, not the round's and three.
+    expect((await listening.today(db, dayStart, now, 1, 3, 'changed')).questions).toHaveLength(2);
+    expect((await listening.stats(db)).traps.find((t) => t.kind === 'rejected')).toEqual({ kind: 'rejected', count: 1, left: 1 });
+    // An answer whose right answer isn't known yet isn't counted, nor is it in a round.
+    await listening.answer(db, q2.id, 1, now);
+    await db.prepare('UPDATE listening_questions SET answer = NULL WHERE id = ?').bind(q2.id).run();
+    expect((await listening.stats(db)).answered).toBe(2);
+    expect((await listening.today(db, dayStart, now, 3, 0, 'changed')).questions.map((q) => q.level)).toEqual(['N4']);
   });
 
   it('adds a test and lists it with what you have answered', async () => {

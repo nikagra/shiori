@@ -276,9 +276,9 @@ test('Listening: what catches you, by part and by trap, and a round of the trap 
   await expect(stats).toContainText('From your first answers (1). The numbers say more after about 30.');
   await expect(page.getByTestId('listening-stats-parts').locator('li')).toHaveText(['問題1 Task0% 0 of 1']);
   await expect(page.getByTestId('listening-stats-traps').locator('li')).toHaveText(['Changed later1 time']);
-  await shot(page, testInfo, '331-listening-stats');
+  await shot(page, testInfo, '197-listening-stats');
 
-  // The round: the other question with that trap, not the day's next one.
+  // The round: the other question with that trap, under the trap's name.
   await page.getByTestId('listening-practise-trap').click();
   await expect(page).toHaveURL(/#\/listening\/go\?trap=changed$/);
   await expect(page.getByRole('heading', { name: 'Listening: Changed later' })).toBeVisible();

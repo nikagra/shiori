@@ -17,7 +17,7 @@ export function ListeningStatsCard({ version }: { version: number }) {
     api.listeningStats().then(setStats, (e: Error) => setError(e.message));
   }, [version]);
 
-  if (error) return <Notice kind="error">{error}</Notice>;
+  if (error) return <Notice kind="error">Could not load what catches you: {error}</Notice>;
   if (!stats || stats.answered === 0) return null;
   const top = stats.traps[0];
   return (

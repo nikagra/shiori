@@ -711,11 +711,15 @@ practised as the exam asks it: once, then a look at what was said.
   checks them (Mikita, 29 Dec). "What catches you" on the Listening tab
   (`listeningStats`): your first answers whose right answer is known, by
   part, and the trap each wrong one fell into (`trapOf`: in parts 3-4 the
-  picked answer's trap; in 1-2 the question's first, its main one; none
-  when the notes don't fit the answer), most often first, the numbers
-  saying more after about `STATS_FROM` answers. "Practise" opens a round
-  (#/listening/go?trap=…) of `LISTENING_PER_DAY` questions not yet
-  answered with the trap that catches you most, at any level. What was
+  picked answer's trap; in 1-2 the question's first, so a file lists a
+  part 1-2 question's main trap first; none when a part 3-4 trap names the
+  right answer. A part 1-2 answer put right from the video still counts
+  its first trap, as nothing there says which answer the notes were
+  written for), most often first, the numbers saying more after about
+  `STATS_FROM` answers. "Practise" opens a round (#/listening/go?trap=…)
+  of `LISTENING_PER_DAY` questions not yet answered that can catch you
+  with the trap that catches you most (counted the same way), at any
+  level. Its answers count for the day and the streak as any do. What was
   said; Listen again and Slower
   (0.75×). A phone can
   want a tap on the video before the first play: it says so when nothing

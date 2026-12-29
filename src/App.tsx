@@ -12,11 +12,7 @@ import { Lists } from './screens/Lists';
 import { ListWords } from './screens/ListWords';
 import { Settings } from './screens/Settings';
 import { Dictionary, DictEntryPage } from './screens/Dictionary';
-import { fromParam, idParam, listParam, readHash } from './nav';
-import { isTrapKind, type TrapKind } from '../shared/listening';
-
-/** A trap kind from the address, null when it isn't one. */
-const trapParam = (v: string | null): TrapKind | null => (isTrapKind(v) ? v : null);
+import { fromParam, idParam, listParam, readHash, trapParam } from './nav';
 import { Practice } from './screens/Practice';
 import { KanjiTest } from './screens/KanjiTest';
 import { KanjiPage } from './screens/KanjiPage';

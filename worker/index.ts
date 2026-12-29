@@ -21,7 +21,7 @@ import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
 import * as listening from './listening';
-import { isTrapKind, LISTENING_PER_DAY } from '../shared/listening';
+import { isTrapKind, LISTENING_PER_DAY, TRAP_KINDS } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
@@ -476,7 +476,7 @@ app.delete('/pairs/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions and answering one.
+// JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions, answering one, and what catches you.
 app.get('/listening/tests', async (c) => c.json(await listening.listTests(c.env.DB)));
 app.post('/listening/tests', async (c) => c.json(await listening.saveTests(c.env.DB, await c.req.json(), new Date())));
 app.delete('/listening/tests/:id', async (c) => {
@@ -489,7 +489,7 @@ app.get('/listening/today', async (c) => {
   const extra = more ? intParam(more, 'more') : 0;
   if (extra < 0 || extra > 20) throw new AppError(400, 'more must be 0–20');
   const trap = c.req.query('trap') ?? null;
-  if (trap !== null && !isTrapKind(trap)) throw new AppError(400, 'trap must be one of the trap kinds');
+  if (trap !== null && !isTrapKind(trap)) throw new AppError(400, `trap must be one of ${Object.keys(TRAP_KINDS).join(', ')}`);
   return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra, trap));
 });
 app.get('/listening/stats', async (c) => c.json(await listening.stats(c.env.DB)));

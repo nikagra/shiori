@@ -358,7 +358,7 @@ export interface ListeningStats {
   traps: { kind: TrapKind; count: number; left: number }[];
 }
 
-/** Answers before the numbers say much: a couple of weeks at three a day. */
+/** Answers before the numbers say much: about ten days at three a day. */
 export const STATS_FROM = 30;
 
 /** The stats from your answers (whose right answer is known) and the questions left per trap. */
@@ -382,4 +382,3 @@ export function listeningStats(
     .sort((a, b) => b.count - a.count || Object.keys(TRAP_KINDS).indexOf(a.kind) - Object.keys(TRAP_KINDS).indexOf(b.kind));
   return { answered: answers.length, parts, traps };
 }
-
