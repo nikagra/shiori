@@ -168,7 +168,13 @@ only on screen.
    test file: The Nihongo Nook's first N4 video (28 questions).
 2. Why the other answers are wrong (rejected, changed, another person or
    time), the key sentence again with its text, missed words to a list,
-   and which trap catches you most.
+   and which trap catches you most. Plan:
+   https://claude.ai/artifact/NVRo9x1cbPYYWW3tSZgLQz (29 Dec; English
+   explanations, Claude drafts parts 3-4 answers, words to a "Listening"
+   list). Part 1 (29 Dec): notes in the file, what decides it with "Hear it
+   again", why not the others, "The video shows another answer". Migration
+   `0021_listening_notes`: **run `npm run db:migrate:local` after
+   pulling**. Next: words to a list, then trap stats.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 

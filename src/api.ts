@@ -402,8 +402,8 @@ export const api = {
   setListeningLevel: (level: ListeningLevel | null | 'auto') => call<{ level: ListeningLevel | null | 'auto' }>('PUT', '/listening/level', { level }),
   /** Moves where a question ends (seconds into the video). */
   setListeningEnd: (questionId: number, end: number) => call<{ end: number }>('PUT', `/listening/questions/${questionId}/end`, { end }),
-  /** The right answer as the video shows it, for a question whose file didn't have it. */
-  setListeningAnswer: (questionId: number, answer: number) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, { answer }),
+  /** The right answer as the video shows it: once for a question whose file didn't have it, or with `fix` in place of the file's. */
+  setListeningAnswer: (questionId: number, answer: number, fix = false) => call<ListeningResult>('PUT', `/listening/questions/${questionId}/answer`, fix ? { answer, fix } : { answer }),
   pairSets: () => call<PairSetSummary[]>('GET', '/pair-sets'),
   pairSet: (id: number) => call<PairSetDetail>('GET', `/pair-sets/${id}`),
   createPairSet: (name: string) => call<{ id: number }>('POST', '/pair-sets', { name }),

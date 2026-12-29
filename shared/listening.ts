@@ -60,7 +60,45 @@ export interface ListeningQuestionInput {
   answer: number | null;
   /** What was said, a line per speaker turn, shown after you answer. */
   transcript: string;
+  /** What decides the answer and why the others are traps, when the file has them. */
+  notes?: ListeningNotes | null;
 }
+
+/**
+ * The ways a wrong answer catches you: every answer is said in the talk, and
+ * the right one is what's left at the end (or worked out from what's said).
+ */
+export const TRAP_KINDS = {
+  rejected: 'Turned down',
+  changed: 'Changed later',
+  otherPerson: 'Someone else’s',
+  otherTime: 'Another time or place',
+  notAsked: 'Said, but not what’s asked',
+  wrongForm: 'Wrong kind of reply',
+  soundsAlike: 'Sounds alike',
+} as const;
+export type TrapKind = keyof typeof TRAP_KINDS;
+
+export interface ListeningTrap {
+  kind: TrapKind;
+  /** The words that set it, as said. */
+  text: string;
+  /** The answer it is, when the answers are said aloud (parts 3 and 4). */
+  option?: number;
+}
+
+export interface ListeningNotes {
+  /** The sentence that decides the answer, where it's said (seconds into the video, when known), and why, in English. */
+  key: { text: string; start?: number; end?: number; why: string };
+  traps: ListeningTrap[];
+}
+
+export const MAX_NOTE = 300;
+/** How far outside its question a key sentence's times may lie, in seconds. */
+const KEY_SLACK = 5;
+/** "Slower": three quarters of the speed. */
+export const SLOWER = 0.75;
+export const MAX_TRAPS = 6;
 
 export interface ListeningTestInput {
   level: ListeningLevel;
@@ -99,7 +137,7 @@ export interface ListeningQuestion {
   picked: number | null;
 }
 
-/** After you pick: the answer (null when the file doesn't know it) and what was said. */
+/** After you pick: the answer (null when the file doesn't know it), what was said, and its notes. */
 export interface ListeningResult {
   /** Your answer as kept: the first one. */
   picked: number;
@@ -107,6 +145,7 @@ export interface ListeningResult {
   /** null until the answer is known. */
   correct: boolean | null;
   transcript: string;
+  notes: ListeningNotes | null;
 }
 
 /** Today's listening: the questions still to do today (first any answered before whose right answer you haven't told yet), and when you answered lately (for the streak). */
@@ -175,11 +214,64 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
     if (q.transcript !== undefined && typeof q.transcript !== 'string') problems.push(`${where}: transcript must be text`);
     const transcript = typeof q.transcript === 'string' ? q.transcript.trim() : '';
     if (transcript.length > MAX_TRANSCRIPT) problems.push(`${where}: transcript can be at most ${MAX_TRANSCRIPT} characters`);
-    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript });
+    const notes = checkNotes(q.notes, { part, start: q.start as number, end: q.end as number, options, answer: answer as number | null }, where, problems);
+    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript, notes });
   });
   if (problems.length) return { test: null, problems };
   questions.sort((a, b) => a.part - b.part || a.number - b.number);
   return { test: { level, title, videoId: videoId!, questions }, problems };
+}
+
+const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= MAX_NOTE;
+const isTrapKind = (v: unknown): v is TrapKind => typeof v === 'string' && Object.hasOwn(TRAP_KINDS, v);
+
+/**
+ * A question's notes, checked (null when it has none); problems are added to
+ * `problems`. The key's times lie within the question; a trap names its
+ * answer in parts 3-4 (said aloud), a wrong one, once, and none in 1-2.
+ */
+function checkNotes(raw: unknown, q: { part: ListeningPart; start: number; end: number; options: number; answer: number | null }, where: string, problems: string[]): ListeningNotes | null {
+  if (raw === undefined || raw === null) return null;
+  const at = `${where}: notes`;
+  if (typeof raw !== 'object') {
+    problems.push(`${at}: must be an object with key and traps`);
+    return null;
+  }
+  const n = raw as { key?: Record<string, unknown>; traps?: unknown };
+  const key = n.key;
+  if (!key || typeof key !== 'object' || !isText(key.text) || !isText(key.why)) {
+    problems.push(`${at}: key must have text and why, each 1–${MAX_NOTE} characters`);
+    return null;
+  }
+  const timed = key.start !== undefined || key.end !== undefined;
+  if (timed && !(isNumber(key.start) && isNumber(key.end) && key.start >= q.start - KEY_SLACK && key.end > key.start && key.end <= q.end + KEY_SLACK))
+    problems.push(`${at}: key start and end must be seconds within the question, end after start`);
+  if (n.traps !== undefined && !Array.isArray(n.traps)) {
+    problems.push(`${at}: traps must be a list`);
+    return null;
+  }
+  const traps = (n.traps ?? []) as Record<string, unknown>[];
+  if (traps.length > MAX_TRAPS) {
+    problems.push(`${at}: traps can list at most ${MAX_TRAPS}`);
+    return null;
+  }
+  const spoken = q.part >= 3;
+  const checked: ListeningTrap[] = [];
+  traps.forEach((t, i) => {
+    const option = t?.option;
+    const trap = `${at}: trap ${i + 1}`;
+    if (!isTrapKind(t?.kind)) problems.push(`${trap} kind must be one of ${Object.keys(TRAP_KINDS).join(', ')}`);
+    else if (!isText(t.text)) problems.push(`${trap} text must be 1–${MAX_NOTE} characters`);
+    else if (!spoken && option !== undefined) problems.push(`${trap} can't name an answer: in parts 1 and 2 the answers are pictures`);
+    else if (spoken && (!Number.isInteger(option) || (option as number) < 1 || (option as number) > q.options)) problems.push(`${trap} option must be one of the answers`);
+    else if (spoken && option === q.answer) problems.push(`${trap} option is the right answer`);
+    else if (spoken && checked.some((c) => c.option === option)) problems.push(`${trap} option is named twice`);
+    else checked.push({ kind: t.kind as TrapKind, text: (t.text as string).trim(), ...(spoken ? { option: option as number } : {}) });
+  });
+  return {
+    key: { text: (key.text as string).trim(), why: (key.why as string).trim(), ...(timed ? { start: key.start as number, end: key.end as number } : {}) },
+    traps: checked,
+  };
 }
 
 /** A file of tests: one test, a list of them, or { tests: [...] }. */

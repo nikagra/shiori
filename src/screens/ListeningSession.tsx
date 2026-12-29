@@ -2,16 +2,15 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
+import { FixAnswer, ListeningNotesView, notesFit } from '../components/ListeningNotes';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { clock, LISTENING_PARTS, revealEnd, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
+import { clock, LISTENING_PARTS, revealEnd, SLOWER, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
 // the practice tests, each played once, as in the exam (Mikita, 22 Dec: even
 // N5 is hard on one listen). Pick an answer, then see the right one and read
 // what was said, and listen again, slower if you like.
 
-/** "Slower": three quarters of the speed. */
-const SLOWER = 0.75;
 
 export function ListeningSession({ more }: { more: number }) {
   const [day, setDay] = useState<ListeningToday | null>(null);
@@ -120,6 +119,7 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
   };
   const pick = (n: number) => void send(() => api.answerListening(question.id, n));
   const tell = (n: number) => void send(() => api.setListeningAnswer(question.id, n));
+  const fix = (n: number) => void send(() => api.setListeningAnswer(question.id, n, true));
   // The answer kept from before (sending it again changes nothing), for its transcript.
   useEffect(() => {
     if (question.picked !== null) void send(() => api.answerListening(question.id, question.picked!));
@@ -181,6 +181,8 @@ function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNex
           question={question}
           result={result}
           onTell={tell}
+          onFix={fix}
+          onHearKey={(from, to, rate) => player.play(from, to, rate)}
           sending={sending}
           onShowAnswer={() => player.play(end, revealEnd(end, question.nextStart))}
           onAgain={(rate) => player.play(question.start, end, rate)}
@@ -206,6 +208,8 @@ function Result({
   sending,
   playing,
   onTell,
+  onFix,
+  onHearKey,
   onShowAnswer,
   onAgain,
   onStop,
@@ -215,6 +219,8 @@ function Result({
   sending: boolean;
   playing: boolean;
   onTell: (n: number) => void;
+  onFix: (n: number) => void;
+  onHearKey: (start: number, end: number, rate: number) => void;
   onShowAnswer: () => void;
   onAgain: (rate: number) => void;
   onStop: () => void;
@@ -267,6 +273,10 @@ function Result({
         )}
       </div>
 
+      {result.answer !== null && <FixAnswer options={question.options} answer={result.answer} sending={sending} onFix={onFix} />}
+      {result.answer !== null && result.notes && notesFit(result.notes, result.answer) && <ListeningNotesView notes={result.notes} playing={playing} onHearKey={onHearKey} />}
+
+      {result.notes && result.answer !== null && notesFit(result.notes, result.answer) && result.transcript && <h3>What was said</h3>}
       {result.transcript ? (
         <div className="listening-transcript" lang="ja" data-testid="listening-transcript">
           {result.transcript.split('\n').map((line, i) => (
