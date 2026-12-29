@@ -678,10 +678,11 @@ practised as the exam asks it: once, then a look at what was said.
 - **A day** is three questions (`LISTENING_PER_DAY`): the next not yet
   answered, of one level, in the order tests were added and each test's
   order. The level is the one chosen on the Listening tab ("All" for every
-  level), else the hardest with questions left, as that's the exam ahead
-  (Mikita, 29 Dec: N5 came first though he had an N4 test; setting
-  `listening_level`). Then "3
-  more" if you like (three beyond the day's each time). One you answered
+  level), else ("Auto") the hardest with questions left when the day
+  began, so a day keeps one level, as that's the exam ahead (Mikita, 29
+  Dec: N5 came first though he had an N4 test; setting `listening_level`).
+  A chosen level that's done says so, pointing to the tab. Then "3 more"
+  if you like (three beyond the day's each time). One you answered
   but left before telling its right answer comes first next time, to tell it. Today shows them behind one button once a test is
   added, and the days in a row with the day's three done
   (`listeningStreak`; a study day starts at 4 am, as review's; today counts
@@ -1175,7 +1176,8 @@ can join later without a third copy.
 - `review_log`: every review, triage and graduation, with the hint flag, typed
   answer and duration. This is enough to refit FSRS parameters later.
 - `settings`: key-value pairs for settings that describe the learner
-  (`furigana`, and `study` for new words a day).
+  (`furigana`, `study` for new words a day, `kanji_test`, and
+  `listening_level` for the level of the day's listening).
 - `kanji_hints`: one row per furigana peek, per kanji.
 - `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji
   above), `later` for a test kanji put off (Kanji test practice), and

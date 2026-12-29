@@ -56,7 +56,7 @@ export function Listening() {
 /** Which level the day's questions come from: one, or all of them. */
 function DayLevel({ day, onChanged }: { day: ListeningToday; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const choose = (level: ListeningLevel | null) =>
+  const choose = (level: ListeningLevel | null | 'auto') =>
     api.setListeningLevel(level).then(
       () => {
         setError(null);
@@ -64,13 +64,15 @@ function DayLevel({ day, onChanged }: { day: ListeningToday; onChanged: () => vo
       },
       (e: Error) => setError(e.message),
     );
-  const choices: [ListeningLevel | null, string][] = [...day.levels.map((l): [ListeningLevel, string] => [l, l]), [null, 'All']];
+  // Auto: the hardest level with questions left, which moves on by itself once it's done.
+  const choices: [ListeningLevel | null | 'auto', string][] = [['auto', day.chosen || !day.level ? 'Auto' : `Auto (${day.level})`], ...day.levels.map((l): [ListeningLevel, string] => [l, l]), [null, 'All']];
+  const pressed = (level: ListeningLevel | null | 'auto') => (level === 'auto' ? !day.chosen : day.chosen && day.level === level);
   return (
     <div className="stack stack--tight">
       <span className="muted small">Questions of the day from</span>
       <div className="segmented" role="group" aria-label="Questions of the day from" data-testid="listening-level">
         {choices.map(([level, label]) => (
-          <button key={label} type="button" className={day.level === level ? 'is-active' : ''} aria-pressed={day.level === level} onClick={() => void choose(level)}>
+          <button key={label} type="button" className={pressed(level) ? 'is-active' : ''} aria-pressed={pressed(level)} onClick={() => void choose(level)}>
             {label}
           </button>
         ))}

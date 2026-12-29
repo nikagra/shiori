@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkListeningTest, clock, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
+import { checkListeningTest, clock, revealEnd, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
 import { draftQuestions, readCaptions } from '../shared/listeningDraft';
 import * as listening from '../worker/listening';
 import { createTestDb } from './d1';
@@ -126,23 +126,29 @@ describe('listening in the database', () => {
     await listening.saveTests(db, { tests: [sample()] }, now);
     const day = await listening.today(db, dayStart, now, 3);
     // 1-1 ends at 150 and 1-2 starts at 161: its bell rings at 158. 1-2 has 1144 s to the next, so 20 s.
-    expect(day.questions.map((q) => q.revealEnd)).toEqual([158, 230, 1395]);
-    expect(listening.revealEnd(100, 100.5)).toBe(101);
+    expect(day.questions.map((q) => revealEnd(q.end, q.nextStart))).toEqual([158, 230, 1395]);
+    // Never into the next question, even when it comes right after.
+    expect(revealEnd(100, 102)).toBe(101);
+    expect(revealEnd(100, 100.5)).toBe(100.5);
   });
 
   it('gives the day’s questions from the hardest level with questions left, or the one chosen', async () => {
     await listening.saveTests(db, { tests: [sample(), sample({ level: 'N4', title: 'N4 practice 1', videoId: 'ylaULLo6r0w', questions: [sample().questions[1]] })] }, now);
     const day = await listening.today(db, dayStart, now, 3);
-    expect([day.level, day.levels, day.left]).toEqual(['N4', ['N5', 'N4'], 1]);
+    expect([day.level, day.chosen, day.levels, day.left, day.leftAll]).toEqual(['N4', false, ['N5', 'N4'], 1, 4]);
     expect(day.questions.map((q) => q.level)).toEqual(['N4']);
-    // Once N4 is done, N5.
+    // N4 done today: the day stays N4 (one level a day); the next day it's N5.
     await listening.answer(db, day.questions[0].id, 3, now);
-    expect((await listening.today(db, dayStart, now, 3, 3)).level).toBe('N5');
-    // Chosen: N4 stays, with nothing left; null is every level.
+    expect(await listening.today(db, dayStart, now, 3, 3)).toMatchObject({ level: 'N4', left: 0, leftAll: 3, questions: [] });
+    const tomorrow = new Date(dayStart.getTime() + 86_400_000);
+    expect((await listening.today(db, tomorrow, new Date(now.getTime() + 86_400_000), 3)).level).toBe('N5');
+    // Chosen: N4 stays, with nothing left; null is every level; auto goes back to the hardest left.
     await listening.setLevel(db, 'N4', now);
-    expect(await listening.today(db, dayStart, now, 3, 3)).toMatchObject({ level: 'N4', left: 0, questions: [] });
+    expect(await listening.today(db, tomorrow, now, 3, 3)).toMatchObject({ level: 'N4', chosen: true, left: 0, questions: [] });
     await listening.setLevel(db, null, now);
-    expect(await listening.today(db, dayStart, now, 3, 3)).toMatchObject({ level: null, left: 3 });
+    expect(await listening.today(db, tomorrow, now, 3, 3)).toMatchObject({ level: null, chosen: true, left: 3 });
+    expect(await listening.setLevel(db, 'auto', now)).toEqual({ level: 'auto' });
+    expect(await listening.today(db, tomorrow, now, 3)).toMatchObject({ level: 'N5', chosen: false });
     await expect(listening.setLevel(db, 'N9', now)).rejects.toThrow('level must be one of');
   });
 
