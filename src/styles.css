@@ -2214,7 +2214,7 @@ body.sheet-open {
 }
 
 /* A listening question's words: the ones you have are greyed. */
-.listening-words {
+.file-words {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2222,14 +2222,46 @@ body.sheet-open {
   flex-wrap: wrap;
   gap: 8px 16px;
 }
-.listening-words a {
+.file-words a {
   font-size: 1.05rem;
 }
-.listening-words__reading {
+.file-words__reading {
   margin-left: 6px;
   font-size: 0.85rem;
   color: var(--ink-soft);
 }
-.listening-words .is-mine a {
+.file-words .is-mine a {
   color: var(--ink-soft);
+}
+
+/* Reading a chapter (src/screens/ReadingChapter.tsx): a bubble's text large
+   enough to read furigana, its translation set apart, Previous and Next side by side. */
+.reading-text {
+  margin: 0;
+  font-size: 1.3rem;
+  line-height: 2;
+}
+
+.reading-grammar__pattern {
+  font-weight: 600;
+}
+
+.reading-translation {
+  margin: 0;
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+}
+
+.reading-later summary {
+  cursor: pointer;
+}
+
+.reading-later[open] summary {
+  margin-bottom: 8px;
+}
+
+.reading-nav {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
