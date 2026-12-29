@@ -286,6 +286,34 @@ test('Listening: what catches you, by part and by trap, and a round of the trap 
   await expect(page.getByText(/問題1 \(Task\) · 2$/)).toBeVisible();
 });
 
+test('Listening: a question’s words open in the dictionary, to add to the Listening list', async ({ page, request }, testInfo) => {
+  const words = [{ word: '食べる', reading: 'たべる' }, { word: 'ちょうど', reading: 'ちょうど' }];
+  expect((await request.post('/api/listening/tests', { data: { tests: [{ ...TEST_FILE, questions: [{ ...TEST_FILE.questions[0], words }] }] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-3').click();
+  const list = page.getByTestId('listening-words');
+  await expect(list).toContainText("Tap one you'd like to learn to add it to Listening.");
+  await expect(list.getByTestId('listening-word')).toHaveText(['食べるたべる', 'ちょうど']);
+  await shot(page, testInfo, '198-listening-words');
+
+  // In the sheet over the question: the search, the entry, and Listening as the list.
+  await list.getByRole('link', { name: /食べる/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Dictionary' });
+  await expect(page).toHaveURL(/#\/listening\/go$/);
+  await sheet.getByTestId('dict-row').first().getByRole('link').first().click();
+  await sheet.getByRole('button', { name: 'Add to list' }).click();
+  await expect(sheet.getByLabel('To list').locator('option:checked')).toHaveText('Listening');
+  await sheet.getByRole('button', { name: 'Add to Listening' }).click();
+  await expect(sheet.getByText('Added 食べる to Listening. It waits for a page.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close the dictionary' }).click();
+
+  // Back on the question, as it was: the word is yours now.
+  await expect(page.getByTestId('listening-result')).toHaveText('Right: 3.');
+  await expect(list.getByTestId('listening-word').first()).toHaveClass('is-mine');
+  await expect(list.getByTestId('listening-word').first()).toContainText('in Listening');
+});
+
 test('Listening: left before telling the answer, the question comes back to tell it', async ({ page, request }) => {
   const one = { ...TEST_FILE, questions: [TEST_FILE.questions[2], TEST_FILE.questions[3]] };
   expect((await request.post('/api/listening/tests', { data: { tests: [one] } })).ok()).toBeTruthy();

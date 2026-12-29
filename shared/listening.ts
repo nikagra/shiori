@@ -62,7 +62,38 @@ export interface ListeningQuestionInput {
   transcript: string;
   /** What decides the answer and why the others are traps, when the file has them. */
   notes?: ListeningNotes | null;
+  /** Words of the question worth learning, to add to a list after you answer. */
+  words?: ListeningWord[];
 }
+
+/** A word as the dictionary has it: its written form (kana, for a word written in kana) and reading. */
+export interface ListeningWord {
+  word: string;
+  reading: string;
+}
+
+/** A question's word, and where you have it, when you have it. */
+export interface ListeningWordShown extends ListeningWord {
+  /** Your word for it: `listName` is its list (null when it waits in none). */
+  mine: { listName: string | null } | null;
+}
+
+/** The list new words go to unless you choose another (Mikita, 29 Dec). */
+export const LISTENING_LIST = 'Listening';
+export const MAX_WORDS = 20;
+const MAX_WORD = 30;
+
+/** A reading: kana, with at least one kana letter (not ー alone). */
+const READING = /^(?=.*[ぁ-ゖァ-ヺ])[ぁ-ゖァ-ヺー]+$/u;
+
+/**
+ * Whether a word of yours is a question's word: the same reading and
+ * spelling, as Shiori tells words apart (a word in kana has no kanji). One
+ * you learn in kana only isn't the kanji word: the dictionary entry, opened,
+ * says you have it.
+ */
+export const haveWord = (w: ListeningWord, mine: { kana: string; kanji: string | null }) =>
+  mine.kana === w.reading && (mine.kanji ?? mine.kana) === w.word;
 
 /**
  * The ways a wrong answer catches you: every answer is said in the talk, and
@@ -216,11 +247,32 @@ export function checkListeningTest(raw: unknown, at = 'test'): { test: Listening
     const transcript = typeof q.transcript === 'string' ? q.transcript.trim() : '';
     if (transcript.length > MAX_TRANSCRIPT) problems.push(`${where}: transcript can be at most ${MAX_TRANSCRIPT} characters`);
     const notes = checkNotes(q.notes, { part, start: q.start as number, end: q.end as number, options, answer: answer as number | null }, where, problems);
-    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript, notes });
+    const words = checkWords(q.words, where, problems);
+    questions.push({ part, number: q.number as number, start: q.start as number, end: q.end as number, options, answer: answer as number | null, transcript, notes, words });
   });
   if (problems.length) return { test: null, problems };
   questions.sort((a, b) => a.part - b.part || a.number - b.number);
   return { test: { level, title, videoId: videoId!, questions }, problems };
+}
+
+/** A question's words, checked: each once, the reading in kana. */
+function checkWords(raw: unknown, where: string, problems: string[]): ListeningWord[] {
+  if (raw === undefined || raw === null) return [];
+  const at = `${where}: words`;
+  if (!Array.isArray(raw) || raw.length > MAX_WORDS) {
+    problems.push(`${at} must be a list of at most ${MAX_WORDS}`);
+    return [];
+  }
+  const words: ListeningWord[] = [];
+  raw.forEach((w: Record<string, unknown> | null, i) => {
+    const word = typeof w?.word === 'string' ? w.word.trim() : '';
+    const reading = typeof w?.reading === 'string' ? w.reading.trim() : '';
+    if (!word || word.length > MAX_WORD) problems.push(`${at}: word ${i + 1} must be 1–${MAX_WORD} characters`);
+    else if (!READING.test(reading) || reading.length > MAX_WORD) problems.push(`${at}: word ${i + 1} reading must be kana, at most ${MAX_WORD}`);
+    else if (words.some((x) => x.word === word && x.reading === reading)) problems.push(`${at}: ${word} is there twice`);
+    else words.push({ word, reading });
+  });
+  return words;
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= MAX_NOTE;

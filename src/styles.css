@@ -2212,3 +2212,24 @@ body.sheet-open {
 .listening-stats li:last-child {
   border-bottom: none;
 }
+
+/* A listening question's words: the ones you have are greyed. */
+.listening-words {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.listening-words a {
+  font-size: 1.05rem;
+}
+.listening-words__reading {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+.listening-words .is-mine a {
+  color: var(--ink-soft);
+}

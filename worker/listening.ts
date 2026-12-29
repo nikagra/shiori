@@ -1,7 +1,9 @@
 import {
   checkListeningTest,
   listeningStats,
+  haveWord,
   LISTENING_LEVELS,
+  LISTENING_LIST,
   type ListeningLevel,
   type ListeningNotes,
   type ListeningPart,
@@ -12,6 +14,8 @@ import {
   type ListeningTestSummary,
   type ListeningToday,
   type TrapKind,
+  type ListeningWord,
+  type ListeningWordShown,
 } from '../shared/listening';
 import { AppError, iso } from './db';
 
@@ -158,14 +162,14 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
       statements.push(
         db
           .prepare(
-            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript, notes) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript, notes, words) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (test_id, part, number) DO UPDATE SET start_s = excluded.start_s, end_s = excluded.end_s, options = excluded.options,
                answer = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN listening_questions.answer
                  WHEN excluded.answer IS NOT NULL THEN excluded.answer WHEN listening_questions.answer <= excluded.options THEN listening_questions.answer END,
                answer_told = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN 1 ELSE 0 END,
-               transcript = excluded.transcript, notes = excluded.notes`,
+               transcript = excluded.transcript, notes = excluded.notes, words = excluded.words`,
           )
-          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript, q.notes ? JSON.stringify(q.notes) : null),
+          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript, q.notes ? JSON.stringify(q.notes) : null, q.words?.length ? JSON.stringify(q.words) : null),
       );
   }
   await db.batch(statements);
@@ -311,4 +315,31 @@ export async function stats(db: D1Database): Promise<ListeningStats> {
     rows.map((r) => ({ ...r, notes: r.notes ? (JSON.parse(r.notes) as ListeningNotes) : null })),
     Object.fromEntries((left.results as { kind: TrapKind; n: number }[]).map((r) => [r.kind, r.n])),
   );
+}
+
+/**
+ * A question's words (from its file), once you've answered it, each with
+ * the word you have for it (whatever its status) and a list it's in:
+ * Listening when it's there, else the first by name.
+ */
+export async function questionWords(db: D1Database, questionId: number): Promise<ListeningWordShown[]> {
+  const row = await db
+    .prepare('SELECT q.words, a.picked FROM listening_questions q LEFT JOIN listening_answers a ON a.question_id = q.id WHERE q.id = ?')
+    .bind(questionId)
+    .first<{ words: string | null; picked: number | null }>();
+  if (!row) throw new AppError(404, 'question not found');
+  if (row.picked === null) throw new AppError(409, 'answer the question first');
+  const words = row.words ? (JSON.parse(row.words) as ListeningWord[]) : [];
+  if (!words.length) return [];
+  const mine = await db
+    .prepare(
+      `SELECT w.kana, w.kanji, l.name FROM words w LEFT JOIN list_words lw ON lw.word_id = w.id LEFT JOIN lists l ON l.id = lw.list_id
+       WHERE w.kana IN (SELECT value FROM json_each(?1)) ORDER BY w.id, l.name = ?2 COLLATE NOCASE DESC, l.name`,
+    )
+    .bind(JSON.stringify(words.map((w) => w.reading)), LISTENING_LIST)
+    .all<{ kana: string; kanji: string | null; name: string | null }>();
+  return words.map((w) => {
+    const have = mine.results.find((m) => haveWord(w, m));
+    return { ...w, mine: have ? { listName: have.name } : null };
+  });
 }

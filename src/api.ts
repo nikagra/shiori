@@ -11,7 +11,7 @@ import type { BatchData, CourseSummary, LessonRef, LessonSummary } from '../shar
 import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
-import type { ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, TrapKind } from '../shared/listening';
+import type { ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, ListeningWordShown, TrapKind } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -403,6 +403,8 @@ export const api = {
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),
   /** The level of the day's questions: one, null for every level, or 'auto' (the hardest with questions left). */
   setListeningLevel: (level: ListeningLevel | null | 'auto') => call<{ level: ListeningLevel | null | 'auto' }>('PUT', '/listening/level', { level }),
+  /** A question's words, with the ones you have. */
+  listeningWords: (questionId: number) => call<ListeningWordShown[]>('GET', `/listening/questions/${questionId}/words`),
   /** Moves where a question ends (seconds into the video). */
   setListeningEnd: (questionId: number, end: number) => call<{ end: number }>('PUT', `/listening/questions/${questionId}/end`, { end }),
   /** The right answer as the video shows it: once for a question whose file didn't have it, or with `fix` in place of the file's. */

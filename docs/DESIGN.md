@@ -719,9 +719,17 @@ practised as the exam asks it: once, then a look at what was said.
   `STATS_FROM` answers. "Practise" opens a round (#/listening/go?trap=…)
   of `LISTENING_PER_DAY` questions not yet answered that can catch you
   with the trap that catches you most (counted the same way), at any
-  level. Its answers count for the day and the streak as any do. What was
-  said; Listen again and Slower
-  (0.75×). A phone can
+  level. Its answers count for the day and the streak as any do.
+  What was said; Listen again and Slower
+  (0.75×). Then the question's words (`words` in the file: dictionary
+  form and reading, drafted and checked the same way), the ones you have
+  greyed with a list they're in, Listening first (`haveWord`: the same
+  reading and spelling, as Shiori tells words apart; one you learn in kana
+  only shows as yours once its entry is open). A word opens in the
+  dictionary sheet over the question, to add as any word, to the
+  Listening list (`LISTENING_LIST`, made the first time a word you don't
+  have is shown, its name matched without case; Mikita, 29 Dec) unless
+  you choose another. A phone can
   want a tap on the video before the first play: it says so when nothing
   starts, and a tap on the video plays the question. An iPhone can ignore
   the jump to the question before the video has played and start at 0:00,
@@ -1225,7 +1233,8 @@ can join later without a third copy.
 - `listening_tests`, `listening_questions` and `listening_answers`
   (migration `0019_listening`): each test's video, level and title, its
   questions (part, number, `start_s`/`end_s`, options, answer, transcript;
-  `notes` JSON and `answer_told`, migration `0021_listening_notes`), and
+  `notes` JSON and `answer_told`, migration `0021_listening_notes`;
+  `words` JSON, migration `0022_listening_words`), and
   your first answer to each (Listening above).
 
 ## Development and testing
