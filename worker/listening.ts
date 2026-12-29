@@ -1,5 +1,6 @@
 import {
   checkListeningTest,
+  haveWord,
   LISTENING_LEVELS,
   type ListeningLevel,
   type ListeningNotes,
@@ -9,6 +10,8 @@ import {
   type ListeningTestInput,
   type ListeningTestSummary,
   type ListeningToday,
+  type ListeningWord,
+  type ListeningWordShown,
 } from '../shared/listening';
 import { AppError, iso } from './db';
 
@@ -146,14 +149,14 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
       statements.push(
         db
           .prepare(
-            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript, notes) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?, ?)
+            `INSERT INTO listening_questions (test_id, part, number, start_s, end_s, options, answer, transcript, notes, words) VALUES (${testId}, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              ON CONFLICT (test_id, part, number) DO UPDATE SET start_s = excluded.start_s, end_s = excluded.end_s, options = excluded.options,
                answer = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN listening_questions.answer
                  WHEN excluded.answer IS NOT NULL THEN excluded.answer WHEN listening_questions.answer <= excluded.options THEN listening_questions.answer END,
                answer_told = CASE WHEN listening_questions.answer_told = 1 AND listening_questions.answer <= excluded.options THEN 1 ELSE 0 END,
-               transcript = excluded.transcript, notes = excluded.notes`,
+               transcript = excluded.transcript, notes = excluded.notes, words = excluded.words`,
           )
-          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript, q.notes ? JSON.stringify(q.notes) : null),
+          .bind(t.videoId, q.part, q.number, q.start, q.end, q.options, q.answer, q.transcript, q.notes ? JSON.stringify(q.notes) : null, q.words?.length ? JSON.stringify(q.words) : null),
       );
   }
   await db.batch(statements);
@@ -274,4 +277,23 @@ export async function setEnd(db: D1Database, questionId: number, value: unknown)
   if (!(end > row.start_s && end <= row.start_s + 600)) throw new AppError(400, 'end must come after the start, within 10 minutes');
   await db.prepare('UPDATE listening_questions SET end_s = ? WHERE id = ?').bind(end, questionId).run();
   return { end };
+}
+
+/**
+ * A question's words (from its file), each with the word you have for it
+ * and its list, so you add only the ones you don't have.
+ */
+export async function questionWords(db: D1Database, questionId: number): Promise<ListeningWordShown[]> {
+  const row = await db.prepare('SELECT words FROM listening_questions WHERE id = ?').bind(questionId).first<{ words: string | null }>();
+  if (!row) throw new AppError(404, 'question not found');
+  const words = row.words ? (JSON.parse(row.words) as ListeningWord[]) : [];
+  if (!words.length) return [];
+  const mine = await db
+    .prepare('SELECT w.kana, w.kanji, l.name FROM words w LEFT JOIN lists l ON l.id = w.list_id WHERE w.kana IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(words.map((w) => w.reading)))
+    .all<{ kana: string; kanji: string | null; name: string | null }>();
+  return words.map((w) => {
+    const have = mine.results.find((m) => haveWord(w, m));
+    return { ...w, mine: have ? { listName: have.name } : null };
+  });
 }

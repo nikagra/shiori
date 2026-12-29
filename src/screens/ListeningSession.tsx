@@ -3,6 +3,7 @@ import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
 import { FixAnswer, ListeningNotesView, notesFit } from '../components/ListeningNotes';
+import { ListeningWords } from '../components/ListeningWords';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
 import { clock, LISTENING_PARTS, revealEnd, SLOWER, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
@@ -286,6 +287,7 @@ function Result({
       ) : (
         <p className="muted small">No transcript for this question.</p>
       )}
+      <ListeningWords questionId={question.id} />
     </div>
   );
 }

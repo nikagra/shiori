@@ -500,6 +500,7 @@ app.post('/listening/questions/:id/answer', async (c) => {
   return c.json(await listening.answer(c.env.DB, intParam(c.req.param('id'), 'id'), body?.picked, new Date()));
 });
 // Where a question ends, moved when it stopped too early or too late.
+app.get('/listening/questions/:id/words', async (c) => c.json(await listening.questionWords(c.env.DB, intParam(c.req.param('id'), 'id'))));
 app.put('/listening/questions/:id/end', async (c) => {
   const body = await c.req.json<{ end?: unknown } | null>();
   return c.json(await listening.setEnd(c.env.DB, intParam(c.req.param('id'), 'id'), body?.end));

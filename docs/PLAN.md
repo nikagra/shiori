@@ -174,7 +174,10 @@ only on screen.
    list). Part 1 (29 Dec): notes in the file, what decides it with "Hear it
    again", why not the others, "The video shows another answer". Migration
    `0021_listening_notes`: **run `npm run db:migrate:local` after
-   pulling**. Next: words to a list, then trap stats.
+   pulling**. Part 2 (29 Dec): a question's words after it, the ones you
+   have greyed; a tap opens it in the dictionary sheet, to add to the
+   Listening list. Migration `0022_listening_words`: **run `npm run
+   db:migrate:local` after pulling**. Next: trap stats.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 

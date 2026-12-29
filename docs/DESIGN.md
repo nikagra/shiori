@@ -709,7 +709,13 @@ practised as the exam asks it: once, then a look at what was said.
   left out (a trap would name it). Claude drafts the notes and, in parts
   3-4 where the answers are said aloud, the answers, and a second agent
   checks them (Mikita, 29 Dec). What was said; Listen again and Slower
-  (0.75×). A phone can
+  (0.75×). Then the question's words (`words` in the file: dictionary
+  form and reading, drafted and checked the same way), the ones you have
+  greyed with their list (`haveWord`: same reading, and the same spelling
+  or one in kana only). A word opens in the dictionary sheet over the
+  question, to add as any word, to the Listening list
+  (`LISTENING_LIST`, made the first time words are shown; Mikita, 29 Dec)
+  unless you choose another. A phone can
   want a tap on the video before the first play: it says so when nothing
   starts, and a tap on the video plays the question. An iPhone can ignore
   the jump to the question before the video has played and start at 0:00,
