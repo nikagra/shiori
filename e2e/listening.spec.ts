@@ -258,6 +258,34 @@ test('Listening: an answer the file got wrong is put right from the video', asyn
   await expect(page.getByTestId('listening-result')).toHaveText('Right: 1.');
 });
 
+test('Listening: what catches you, by part and by trap, and a round of the trap that catches you most', async ({ page, request }, testInfo) => {
+  const changed = { key: { text: 'じゃあ緑をください。', why: 'She picks green.' }, traps: [{ kind: 'changed', text: '箱の色は4つ。' }] };
+  const file = { ...TEST_FILE, questions: [TEST_FILE.questions[0], { ...TEST_FILE.questions[1], notes: changed }, TEST_FILE.questions[3]] };
+  expect((await request.post('/api/listening/tests', { data: { tests: [file] } })).ok()).toBeTruthy();
+  await page.goto('/#/listening');
+  await expect(page.getByTestId('listening-stats')).toHaveCount(0);
+
+  // A wrong answer to the first question: its trap is "Changed later".
+  await page.goto('/#/listening/go');
+  await listen(page);
+  await page.getByTestId('listening-pick-1').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 1. The answer is 3.');
+
+  await page.goto('/#/listening');
+  const stats = page.getByTestId('listening-stats');
+  await expect(stats).toContainText('From your first answers (1). The numbers say more after about 30.');
+  await expect(page.getByTestId('listening-stats-parts').locator('li')).toHaveText(['問題1 Task0% 0 of 1']);
+  await expect(page.getByTestId('listening-stats-traps').locator('li')).toHaveText(['Changed later1 time']);
+  await shot(page, testInfo, '197-listening-stats');
+
+  // The round: the other question with that trap, under the trap's name.
+  await page.getByTestId('listening-practise-trap').click();
+  await expect(page).toHaveURL(/#\/listening\/go\?trap=changed$/);
+  await expect(page.getByRole('heading', { name: 'Listening: Changed later' })).toBeVisible();
+  await expect(page.getByTestId('listening-position')).toHaveText('1 of 1');
+  await expect(page.getByText(/問題1 \(Task\) · 2$/)).toBeVisible();
+});
+
 test('Listening: a question’s words open in the dictionary, to add to the Listening list', async ({ page, request }, testInfo) => {
   const words = [{ word: '食べる', reading: 'たべる' }, { word: 'ちょうど', reading: 'ちょうど' }];
   expect((await request.post('/api/listening/tests', { data: { tests: [{ ...TEST_FILE, questions: [{ ...TEST_FILE.questions[0], words }] }] } })).ok()).toBeTruthy();
@@ -267,7 +295,7 @@ test('Listening: a question’s words open in the dictionary, to add to the List
   const list = page.getByTestId('listening-words');
   await expect(list).toContainText("Tap one you'd like to learn to add it to Listening.");
   await expect(list.getByTestId('listening-word')).toHaveText(['食べるたべる', 'ちょうど']);
-  await shot(page, testInfo, '330-listening-words');
+  await shot(page, testInfo, '198-listening-words');
 
   // In the sheet over the question: the search, the entry, and Listening as the list.
   await list.getByRole('link', { name: /食べる/ }).click();

@@ -109,6 +109,7 @@ export const TRAP_KINDS = {
   soundsAlike: 'Sounds alike',
 } as const;
 export type TrapKind = keyof typeof TRAP_KINDS;
+export const isTrapKind = (v: unknown): v is TrapKind => typeof v === 'string' && Object.hasOwn(TRAP_KINDS, v);
 
 export interface ListeningTrap {
   kind: TrapKind;
@@ -275,7 +276,6 @@ function checkWords(raw: unknown, where: string, problems: string[]): ListeningW
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= MAX_NOTE;
-const isTrapKind = (v: unknown): v is TrapKind => typeof v === 'string' && Object.hasOwn(TRAP_KINDS, v);
 
 /**
  * A question's notes, checked (null when it has none); problems are added to
@@ -382,4 +382,55 @@ export function listeningStreak(answeredAt: readonly string[], now: Date, perDay
 export function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/**
+ * Whether a question's notes explain its answer: drafted for another one
+ * (you put the answer right from the video), a trap would name it.
+ */
+export const notesFit = (notes: ListeningNotes, answer: number) => !notes.traps.some((t) => t.option === answer);
+
+/**
+ * The trap a wrong answer fell into: in parts 3-4 the picked answer's own
+ * trap; in 1-2, where the answers are pictures, the question's first trap
+ * (its main one). null when the notes don't say or don't fit the answer.
+ */
+export function trapOf(q: { part: ListeningPart; answer: number; picked: number; notes: ListeningNotes | null }): TrapKind | null {
+  if (q.picked === q.answer || !q.notes || !notesFit(q.notes, q.answer)) return null;
+  const trap = q.part >= 3 ? q.notes.traps.find((t) => t.option === q.picked) : q.notes.traps[0];
+  return trap?.kind ?? null;
+}
+
+/** "What catches you": your first answers by part, and the traps your wrong ones fell into. */
+export interface ListeningStats {
+  /** Answers whose right answer is known. */
+  answered: number;
+  parts: { part: ListeningPart; answered: number; right: number }[];
+  /** Most often first; `left`: questions with that trap not yet answered, for a practice round. */
+  traps: { kind: TrapKind; count: number; left: number }[];
+}
+
+/** Answers before the numbers say much: about ten days at three a day. */
+export const STATS_FROM = 30;
+
+/** The stats from your answers (whose right answer is known) and the questions left per trap. */
+export function listeningStats(
+  answers: readonly { part: ListeningPart; answer: number; picked: number; notes: ListeningNotes | null }[],
+  leftByTrap: Partial<Record<TrapKind, number>>,
+): ListeningStats {
+  const parts = ([1, 2, 3, 4] as const)
+    .map((part) => {
+      const of = answers.filter((a) => a.part === part);
+      return { part, answered: of.length, right: of.filter((a) => a.picked === a.answer).length };
+    })
+    .filter((p) => p.answered > 0);
+  const counts = new Map<TrapKind, number>();
+  for (const a of answers) {
+    const kind = trapOf(a);
+    if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  const traps = [...counts]
+    .map(([kind, count]) => ({ kind, count, left: leftByTrap[kind] ?? 0 }))
+    .sort((a, b) => b.count - a.count || Object.keys(TRAP_KINDS).indexOf(a.kind) - Object.keys(TRAP_KINDS).indexOf(b.kind));
+  return { answered: answers.length, parts, traps };
 }

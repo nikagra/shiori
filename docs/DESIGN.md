@@ -708,7 +708,19 @@ practised as the exam asks it: once, then a look at what was said.
   once). Notes drafted for another answer than the one you put right are
   left out (a trap would name it). Claude drafts the notes and, in parts
   3-4 where the answers are said aloud, the answers, and a second agent
-  checks them (Mikita, 29 Dec). What was said; Listen again and Slower
+  checks them (Mikita, 29 Dec). "What catches you" on the Listening tab
+  (`listeningStats`): your first answers whose right answer is known, by
+  part, and the trap each wrong one fell into (`trapOf`: in parts 3-4 the
+  picked answer's trap; in 1-2 the question's first, so a file lists a
+  part 1-2 question's main trap first; none when a part 3-4 trap names the
+  right answer. A part 1-2 answer put right from the video still counts
+  its first trap, as nothing there says which answer the notes were
+  written for), most often first, the numbers saying more after about
+  `STATS_FROM` answers. "Practise" opens a round (#/listening/go?trap=…)
+  of `LISTENING_PER_DAY` questions not yet answered that can catch you
+  with the trap that catches you most (counted the same way), at any
+  level. Its answers count for the day and the streak as any do.
+  What was said; Listen again and Slower
   (0.75×). Then the question's words (`words` in the file: dictionary
   form and reading, drafted and checked the same way), the ones you have
   greyed with a list they're in, Listening first (`haveWord`: the same

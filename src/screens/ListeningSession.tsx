@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
-import { FixAnswer, ListeningNotesView, notesFit } from '../components/ListeningNotes';
+import { FixAnswer, ListeningNotesView } from '../components/ListeningNotes';
 import { ListeningWords } from '../components/ListeningWords';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { clock, LISTENING_PARTS, revealEnd, SLOWER, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
+import { clock, LISTENING_PARTS, notesFit, revealEnd, SLOWER, TRAP_KINDS, type TrapKind, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
 // the practice tests, each played once, as in the exam (Mikita, 22 Dec: even
@@ -13,7 +13,7 @@ import { clock, LISTENING_PARTS, revealEnd, SLOWER, LISTENING_PER_DAY, type List
 // what was said, and listen again, slower if you like.
 
 
-export function ListeningSession({ more }: { more: number }) {
+export function ListeningSession({ more, trap }: { more: number; trap: TrapKind | null }) {
   const [day, setDay] = useState<ListeningToday | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [at, setAt] = useState(0);
@@ -26,8 +26,8 @@ export function ListeningSession({ more }: { more: number }) {
     setDay(null);
     setAt(0);
     setRight(0);
-    api.listeningToday(round > 0 ? LISTENING_PER_DAY : more).then(setDay, (e: Error) => setError(e.message));
-  }, [more, round]);
+    api.listeningToday(round > 0 ? LISTENING_PER_DAY : more, trap).then(setDay, (e: Error) => setError(e.message));
+  }, [more, trap, round]);
 
   if (error) return <Notice kind="error">Could not load: {error}</Notice>;
   if (!day) return <p className="muted">Loading…</p>;
@@ -43,7 +43,9 @@ export function ListeningSession({ more }: { more: number }) {
           <p data-testid="listening-done">
             {day.questions.length > 0
               ? `Done: ${right} of ${plural(day.questions.length, 'question')} right.`
-              : day.left > 0
+              : trap
+                ? `Every question with “${TRAP_KINDS[trap]}” is answered.`
+                : day.left > 0
                 ? 'Today’s questions are done.'
                 : day.leftAll > 0
                   ? `Every ${day.level ?? ''} question is answered. Choose another level on the Listening tab.`
@@ -69,7 +71,7 @@ export function ListeningSession({ more }: { more: number }) {
     <div className="stack">
       <BackLink href="#/listening">Listening</BackLink>
       <header className="row row--between">
-        <h1>Listening</h1>
+        <h1>{trap ? `Listening: ${TRAP_KINDS[trap]}` : 'Listening'}</h1>
         <span className="muted small" data-testid="listening-position">
           {at + 1} of {day.questions.length}
         </span>

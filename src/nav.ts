@@ -1,3 +1,5 @@
+import { isTrapKind, type TrapKind } from '../shared/listening';
+
 export function navigate(path: string) {
   window.location.hash = path;
 }
@@ -99,5 +101,8 @@ export const pairTestHref = (setId: number) => hashFor(`pair-sets/${setId}/test`
 /** The editor for a new pair in this set. */
 export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);
 
-/** Today's listening questions; `more` asks for that many beyond the day's. */
-export const listeningGoHref = (more?: number) => hashFor('listening/go', { more });
+/** Today's listening questions; `more` asks for that many beyond the day's; `trap`, a practice round of questions with that trap. */
+export const listeningGoHref = (more?: number, trap?: TrapKind) => hashFor('listening/go', { more, trap });
+
+/** A trap kind from the address, null when it isn't one. */
+export const trapParam = (v: string | null): TrapKind | null => (isTrapKind(v) ? v : null);

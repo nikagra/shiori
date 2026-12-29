@@ -21,7 +21,7 @@ import * as courses from './kanjiCourses';
 import * as tests from './kanjiTests';
 import * as pairs from './pairs';
 import * as listening from './listening';
-import { LISTENING_PER_DAY } from '../shared/listening';
+import { isTrapKind, LISTENING_PER_DAY, TRAP_KINDS } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
 import { kanjiReviewCount, kanjiReviewInfo, kanjiReviewQueue, makeKanjiDue, setKanjiReading, submitKanjiReview } from './kanjiReview';
@@ -476,20 +476,23 @@ app.delete('/pairs/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions and answering one.
+// JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions, answering one, and what catches you.
 app.get('/listening/tests', async (c) => c.json(await listening.listTests(c.env.DB)));
 app.post('/listening/tests', async (c) => c.json(await listening.saveTests(c.env.DB, await c.req.json(), new Date())));
 app.delete('/listening/tests/:id', async (c) => {
   await listening.deleteTest(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
 });
-// ?more=3: that many more beyond the day's questions.
+// ?more=3: that many more beyond the day's questions; ?trap=changed a practice round of questions with that trap.
 app.get('/listening/today', async (c) => {
   const more = c.req.query('more');
   const extra = more ? intParam(more, 'more') : 0;
   if (extra < 0 || extra > 20) throw new AppError(400, 'more must be 0–20');
-  return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra));
+  const trap = c.req.query('trap') ?? null;
+  if (trap !== null && !isTrapKind(trap)) throw new AppError(400, `trap must be one of ${Object.keys(TRAP_KINDS).join(', ')}`);
+  return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra, trap));
 });
+app.get('/listening/stats', async (c) => c.json(await listening.stats(c.env.DB)));
 // The level of the day's questions: {level: 'N4'}, null for every level, or 'auto'.
 app.put('/listening/level', async (c) => {
   const body = await c.req.json<{ level?: unknown } | null>();

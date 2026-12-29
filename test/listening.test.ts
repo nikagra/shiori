@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { checkListeningTest, clock, haveWord, revealEnd, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
+import { checkListeningTest, clock, listeningStats, trapOf, haveWord, revealEnd, listeningStreak, parseListeningFile, studyDayKey, videoIdOf, type ListeningTestInput } from '../shared/listening';
 import { draftQuestions, readCaptions } from '../shared/listeningDraft';
 import * as listening from '../worker/listening';
 import { createTestDb } from './d1';
@@ -53,6 +53,42 @@ describe('listening files', () => {
     expect(parseListeningFile('not json').problems).toEqual(['the file is not JSON']);
     expect(parseListeningFile('{"tests": []}').problems).toEqual(['the file has no tests']);
     expect(parseListeningFile(JSON.stringify({ ...sample(), questions: [{ ...sample().questions[0], transcript: 3 }] })).problems).toEqual(['test, question 1: transcript must be text']);
+  });
+
+  it('finds the trap a wrong answer fell into', () => {
+    const notes = { key: { text: 'k', why: 'w' }, traps: [{ kind: 'changed' as const, text: 'a', option: 1 }, { kind: 'otherPerson' as const, text: 'b', option: 3 }] };
+    expect(trapOf({ part: 4, answer: 2, picked: 3, notes })).toBe('otherPerson');
+    expect(trapOf({ part: 4, answer: 2, picked: 2, notes })).toBeNull();
+    // Notes drafted for another answer than the one put right don't count.
+    expect(trapOf({ part: 4, answer: 1, picked: 3, notes })).toBeNull();
+    expect(trapOf({ part: 4, answer: 2, picked: 3, notes: null })).toBeNull();
+    // Parts 1-2: the question's first trap.
+    const pictures = { ...notes, traps: [{ kind: 'rejected' as const, text: 'a' }, { kind: 'changed' as const, text: 'b' }] };
+    expect(trapOf({ part: 1, answer: 2, picked: 4, notes: pictures })).toBe('rejected');
+  });
+
+  it('adds up your answers by part and by trap, most often first', () => {
+    const notes = (kind: 'changed' | 'rejected') => ({ key: { text: 'k', why: 'w' }, traps: [{ kind, text: 'a' }] });
+    const stats = listeningStats(
+      [
+        { part: 1, answer: 1, picked: 1, notes: notes('changed') },
+        { part: 1, answer: 1, picked: 2, notes: notes('rejected') },
+        { part: 2, answer: 1, picked: 2, notes: notes('changed') },
+        { part: 2, answer: 1, picked: 3, notes: notes('changed') },
+      ],
+      { changed: 4 },
+    );
+    expect(stats).toEqual({
+      answered: 4,
+      parts: [
+        { part: 1, answered: 2, right: 1 },
+        { part: 2, answered: 2, right: 0 },
+      ],
+      traps: [
+        { kind: 'changed', count: 2, left: 4 },
+        { kind: 'rejected', count: 1, left: 0 },
+      ],
+    });
   });
 
   it('checks a question’s words', () => {
@@ -112,6 +148,51 @@ describe('listening in the database', () => {
   let db: D1Database;
   beforeEach(() => {
     db = createTestDb();
+  });
+
+  it('counts what catches you, and gives a round of questions with a trap', async () => {
+    const trap = (kind: string) => ({ key: { text: 'k', why: 'w' }, traps: [{ kind, text: 'a' }] });
+    const t = sample();
+    t.questions[1] = { ...t.questions[1], notes: trap('changed') as never };
+    t.questions[2] = { ...t.questions[2], answer: 1, notes: trap('changed') as never };
+    t.questions[0] = { ...t.questions[0], notes: { key: { text: 'k', why: 'w' }, traps: [{ kind: 'rejected', text: 'a', option: 3 }] } as never };
+    await listening.saveTests(db, { tests: [t] }, now);
+    const day = await listening.today(db, dayStart, now, 3);
+    const [q1, q2, q4] = day.questions;
+    await listening.answer(db, q1.id, 4, now); // part 1-1 wrong: changed
+    await listening.answer(db, q4.id, 3, now); // part 4 wrong: rejected
+    expect(await listening.stats(db)).toEqual({
+      answered: 2,
+      parts: [
+        { part: 1, answered: 1, right: 0 },
+        { part: 4, answered: 1, right: 0 },
+      ],
+      // A tie goes in the order of TRAP_KINDS.
+      traps: [
+        { kind: 'rejected', count: 1, left: 0 },
+        { kind: 'changed', count: 1, left: 1 },
+      ],
+    });
+    // The round: questions not yet answered with that trap, whatever the day's level.
+    const n4 = sample({ level: 'N4', videoId: 'ylaULLo6r0w' });
+    n4.questions = [
+      { ...n4.questions[1], answer: 2, notes: trap('changed') as never },
+      // In parts 1-2 only the first trap counts: this one is "rejected".
+      { ...n4.questions[2], answer: 2, notes: { key: { text: 'k', why: 'w' }, traps: [{ kind: 'rejected', text: 'a' }, { kind: 'changed', text: 'b' }] } as never },
+    ];
+    await listening.saveTests(db, { tests: [n4] }, now);
+    const round = await listening.today(db, dayStart, now, 3, 0, 'changed');
+    expect(round.questions.map((q) => `${q.level} ${q.part}-${q.number}`)).toEqual(['N5 1-2', 'N4 1-1']);
+    expect(round.left).toBe(2);
+    expect((await listening.today(db, dayStart, now, 1, 0, 'changed')).questions).toHaveLength(1);
+    // "3 more" after a round: three, not the round's and three.
+    expect((await listening.today(db, dayStart, now, 1, 3, 'changed')).questions).toHaveLength(2);
+    expect((await listening.stats(db)).traps.find((t) => t.kind === 'rejected')).toEqual({ kind: 'rejected', count: 1, left: 1 });
+    // An answer whose right answer isn't known yet isn't counted, nor is it in a round.
+    await listening.answer(db, q2.id, 1, now);
+    await db.prepare('UPDATE listening_questions SET answer = NULL WHERE id = ?').bind(q2.id).run();
+    expect((await listening.stats(db)).answered).toBe(2);
+    expect((await listening.today(db, dayStart, now, 3, 0, 'changed')).questions.map((q) => q.level)).toEqual(['N4']);
   });
 
   it('gives a question’s words with the ones you have, and where', async () => {

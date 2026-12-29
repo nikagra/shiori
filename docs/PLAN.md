@@ -179,7 +179,10 @@ only on screen.
    pulling**. Part 2 (29 Dec): a question's words after it, the ones you
    have greyed; a tap opens it in the dictionary sheet, to add to the
    Listening list. Migration `0022_listening_words`: **run `npm run
-   db:migrate:local` after pulling**. Next: trap stats.
+   db:migrate:local` after pulling**. Part 3 (29 Dec): "What catches you"
+   on the Listening tab, your first answers by part and the traps your
+   wrong ones fell into, with a round of questions with the trap that
+   catches you most (#/listening/go?trap=…). Step 2 is done.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
 
