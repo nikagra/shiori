@@ -117,6 +117,10 @@ test('Listening: add a test, hear three questions once each, and keep a streak',
   // It stopped too early: two seconds later from now on.
   await page.getByTestId('listening-end-later').click();
   await expect(page.getByTestId('listening-end-now')).toHaveText('Now ends at 2:30.');
+  // The answer in the video: from the question's end to the next one's bell (1-2 starts at 161, its bell at 158).
+  await page.evaluate(() => (window as unknown as { ytCalls: string[] }).ytCalls.splice(0));
+  await page.getByTestId('listening-answer-video').click();
+  await expect.poll(async () => (await calls(page)).find((c) => c.startsWith('pause'))).toMatch(/^pause 1(5[89]|6\d)$/);
   // Again, slower, and stopped halfway.
   await page.getByTestId('listening-slower').click();
   await expect.poll(async () => (await calls(page)).includes('rate 0.75')).toBe(true);
@@ -178,10 +182,11 @@ test('Listening: the day’s questions come from the hardest level, or the one y
   expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE, n4] } })).ok()).toBeTruthy();
   await page.goto('/#/listening');
   const level = page.getByTestId('listening-level');
-  await expect(level.getByRole('button', { name: 'N4' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(level.getByRole('button', { name: 'Auto (N4)' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(level.getByRole('button', { name: 'N4', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('listening-card')).toContainText('1');
-  await level.getByRole('button', { name: 'N5' }).click();
-  await expect(level.getByRole('button', { name: 'N5' })).toHaveAttribute('aria-pressed', 'true');
+  await level.getByRole('button', { name: 'N5', exact: true }).click();
+  await expect(level.getByRole('button', { name: 'N5', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('listening-start').click();
   await expect(page.getByTestId('listening-position')).toHaveText('1 of 3');
   await expect(page.getByTestId('listening-question')).toContainText('N5');

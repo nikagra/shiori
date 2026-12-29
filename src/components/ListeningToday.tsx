@@ -44,6 +44,10 @@ export function ListeningCard({ day }: { day: ListeningToday }) {
             {LISTENING_PER_DAY} more
           </a>
         </p>
+      ) : day.leftAll > 0 ? (
+        <p data-testid="listening-level-done">
+          Every {day.level} question is answered. <a href="#/listening">Choose another level</a>.
+        </p>
       ) : (
         <p data-testid="listening-all-done">
           Every question is answered. <a href="#/listening">Add another test</a>.
