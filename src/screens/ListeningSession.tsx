@@ -2,17 +2,15 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useYouTubeSegment, VideoFrame } from '../components/YouTubeSegment';
 import { ListeningStreak } from '../components/ListeningToday';
-import { FixAnswer, ListeningNotesView } from '../components/ListeningNotes';
+import { FixAnswer, ListeningNotesView, notesFit } from '../components/ListeningNotes';
 import { BackLink, Notice, plural, SaveStatus, useKeys } from '../components/ui';
-import { clock, LISTENING_PARTS, revealEnd, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
+import { clock, LISTENING_PARTS, revealEnd, SLOWER, LISTENING_PER_DAY, type ListeningQuestion, type ListeningResult, type ListeningToday } from '../../shared/listening';
 
 // Today's listening (#/listening/go; shared/listening.ts): a few questions of
 // the practice tests, each played once, as in the exam (Mikita, 22 Dec: even
 // N5 is hard on one listen). Pick an answer, then see the right one and read
 // what was said, and listen again, slower if you like.
 
-/** "Slower": three quarters of the speed. */
-const SLOWER = 0.75;
 
 export function ListeningSession({ more }: { more: number }) {
   const [day, setDay] = useState<ListeningToday | null>(null);
@@ -276,9 +274,9 @@ function Result({
       </div>
 
       {result.answer !== null && <FixAnswer options={question.options} answer={result.answer} sending={sending} onFix={onFix} />}
-      {result.answer !== null && result.notes && <ListeningNotesView notes={result.notes} playing={playing} onHearKey={onHearKey} />}
+      {result.answer !== null && result.notes && notesFit(result.notes, result.answer) && <ListeningNotesView notes={result.notes} playing={playing} onHearKey={onHearKey} />}
 
-      {result.notes && result.answer !== null && result.transcript && <h3>What was said</h3>}
+      {result.notes && result.answer !== null && notesFit(result.notes, result.answer) && result.transcript && <h3>What was said</h3>}
       {result.transcript ? (
         <div className="listening-transcript" lang="ja" data-testid="listening-transcript">
           {result.transcript.split('\n').map((line, i) => (

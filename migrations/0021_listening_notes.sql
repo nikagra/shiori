@@ -4,3 +4,5 @@
 -- file doesn't replace it.
 ALTER TABLE listening_questions ADD COLUMN notes TEXT;
 ALTER TABLE listening_questions ADD COLUMN answer_told INTEGER NOT NULL DEFAULT 0;
+-- Every answer known so far was told from the video: the files had none.
+UPDATE listening_questions SET answer_told = 1 WHERE answer IS NOT NULL;

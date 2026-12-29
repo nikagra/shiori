@@ -187,9 +187,35 @@ describe('listening in the database', () => {
     const check = (notes: unknown) => checkListeningTest({ ...sample(), questions: [{ ...q, notes }] }).problems;
     expect(check({ key: { text: 'はい', why: 'yes' }, traps: [{ kind: 'wrongForm', text: 'いいえ', option: 3 }] })).toEqual([]);
     expect(check({ key: { text: '', why: 'x' } })).toEqual(['test, question 1: notes: key must have text and why, each 1–300 characters']);
-    expect(check({ key: { text: 'a', why: 'b', start: 5 } })).toEqual(['test, question 1: notes: key start and end must be seconds, end after start']);
+    const at = 'test, question 1: notes:';
+    expect(check({ key: { text: 'a', why: 'b', start: 5 } })).toEqual([`${at} key start and end must be seconds within the question, end after start`]);
+    expect(check({ key: { text: 'a', why: 'b', start: 0, end: 4000 } })).toEqual([`${at} key start and end must be seconds within the question, end after start`]);
     expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'guess', text: 'x' }] })[0]).toMatch(/trap 1 kind must be one of rejected/);
-    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 4 }] })).toEqual(['test, question 1: notes: trap 1 option must be one of the answers']);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'toString', text: 'x', option: 1 }] })[0]).toMatch(/trap 1 kind must be one of/);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 4 }] })).toEqual([`${at} trap 1 option must be one of the answers`]);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x' }] })).toEqual([`${at} trap 1 option must be one of the answers`]);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 2 }] })).toEqual([`${at} trap 1 option is the right answer`]);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 1 }, { kind: 'changed', text: 'y', option: 1 }] })).toEqual([`${at} trap 2 option is named twice`]);
+    expect(check({ key: { text: 'a', why: 'b' }, traps: 'none' })).toEqual([`${at} traps must be a list`]);
+    expect(check('notes')).toEqual([`${at} must be an object with key and traps`]);
+    // Parts 1 and 2: the answers are pictures, so a trap names none.
+    const picture = { ...sample().questions[1], notes: { key: { text: 'a', why: 'b' }, traps: [{ kind: 'rejected', text: 'x', option: 1 }] } };
+    expect(checkListeningTest({ ...sample(), questions: [picture] }).problems).toEqual([`${at} trap 1 can't name an answer: in parts 1 and 2 the answers are pictures`]);
+  });
+
+  it('keeps an answer you told from the video over a newer file’s', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const q = (await listening.today(db, dayStart, now, 3)).questions[1];
+    await listening.answer(db, q.id, 2, now);
+    await listening.setAnswer(db, q.id, 4);
+    const drafted = sample();
+    drafted.questions[2] = { ...drafted.questions[2], answer: 1 };
+    await listening.saveTests(db, { tests: [drafted] }, now);
+    expect(await listening.answer(db, q.id, 2, now)).toMatchObject({ answer: 4 });
+    // A file with fewer answers drops it, to ask again.
+    drafted.questions[2] = { ...drafted.questions[2], options: 3, answer: null };
+    await listening.saveTests(db, { tests: [drafted] }, now);
+    expect(await listening.answer(db, q.id, 2, now)).toMatchObject({ answer: null });
   });
 
   it('updates a test from a newer file, keeping your answers and answers you told it', async () => {

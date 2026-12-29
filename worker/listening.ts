@@ -250,7 +250,8 @@ export async function answer(db: D1Database, questionId: number, picked: unknown
 /**
  * Sets the right answer of a question as the video shows it: once when the
  * file didn't have it, or, with `fix`, in place of the file's (a drafted
- * answer can be wrong). Yours stays when a newer file comes.
+ * answer can be wrong). Yours stays when a newer file comes, unless that
+ * file gives the question fewer answers than yours.
  */
 export async function setAnswer(db: D1Database, questionId: number, value: unknown, fix = false): Promise<ListeningResult> {
   const row = await db.prepare(ANSWER_SQL).bind(questionId).first<AnswerRow>();
