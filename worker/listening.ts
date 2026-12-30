@@ -229,22 +229,26 @@ export async function today(db: D1Database, dayStart: Date, now: Date, perDay: n
     db
       .prepare(
         `${QUESTION_SQL} WHERE ?1 IS NULL AND a.picked IS NOT NULL AND q.answer IS NULL
-           AND NOT EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id AND e.finished_at IS NULL) ORDER BY a.answered_at`,
+           AND NOT ${EXAM_GOING} ORDER BY a.answered_at`,
       )
       .bind(trap),
   ]);
   const { today: answeredToday, left, left_all: leftAll, total } = counts.results[0] as { today: number; left: number; left_all: number; total: number };
   const wanted = trap ? more || perDay : Math.max(0, perDay - answeredToday) + more;
   // The next exam's test is left aside while other questions are left, and an exam's test while it goes on.
-  const [exam, reserved] = await Promise.all([examState(db, day.level, now), nextExamTest(db, day.level)]);
-  const aside = reserved && left > reserved.questions ? reserved.testId : null;
+  const [exam, reserved] = await Promise.all([examState(db, day.level, dayStart), nextExamTest(db, day.level)]);
+  const open = `a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) AND ${HAS_TRAP} AND NOT ${EXAM_GOING}`;
+  // Aside only while the same choice has other questions left (in a trap round too).
+  const others = reserved
+    ? await db
+        .prepare(`SELECT 1 FROM listening_questions q JOIN listening_tests t ON t.id = q.test_id LEFT JOIN listening_answers a ON a.question_id = q.id WHERE ${open} AND t.id <> ?2 LIMIT 1`)
+        .bind(level, reserved.testId, trap)
+        .first()
+    : null;
+  const aside = others ? reserved!.testId : null;
   const rows = wanted
     ? await db
-        .prepare(
-          `${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) AND ${HAS_TRAP}
-             AND (?4 IS NULL OR t.id <> ?4) AND NOT EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id AND e.finished_at IS NULL)
-           ORDER BY t.id, q.part, q.number LIMIT ?2`,
-        )
+        .prepare(`${QUESTION_SQL} WHERE ${open} AND (?4 IS NULL OR t.id <> ?4) ORDER BY t.id, q.part, q.number LIMIT ?2`)
         .bind(level, wanted, trap, aside)
         .all<QuestionRow>()
     : { results: [] };
@@ -363,8 +367,11 @@ export async function questionWords(db: D1Database, questionId: number): Promise
 // newest test of the day's level that has no answers, which the day's
 // questions leave aside while other questions are left.
 
-/** Tests easiest first, as LISTENING_LEVELS: `instr` of this gives N5 the highest rank. */
-const LEVEL_RANK = `instr('N1N2N3N4N5', t.level)`;
+/** Hardest level first: N1 ranks lowest (LISTENING_LEVELS, easiest first, reversed). */
+const LEVEL_RANK = `instr('${[...LISTENING_LEVELS].reverse().join('')}', t.level)`;
+
+/** The test `t` has an exam going on. */
+const EXAM_GOING = `EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id AND e.finished_at IS NULL)`;
 
 /** A test with questions, none answered, never an exam: the exam's. */
 const UNHEARD = `EXISTS (SELECT 1 FROM listening_questions q WHERE q.test_id = t.id)
@@ -417,32 +424,39 @@ async function summaries(db: D1Database, exams: ExamRow[]): Promise<ListeningExa
 }
 
 /** The exam card: the one going on, the test the next would take, when it's due, and the exams taken (latest first). */
-export async function exams(db: D1Database, dayStart: Date, now: Date): Promise<ListeningExams> {
+export async function exams(db: D1Database, dayStart: Date): Promise<ListeningExams> {
   const { level } = await dayLevel(db, dayStart);
   const [rows, next] = await Promise.all([db.prepare(`${EXAM_SQL} ORDER BY e.started_at DESC`).all<ExamRow>(), nextExamTest(db, level)]);
   const all = await summaries(db, rows.results);
   const taken = all.filter((e) => e.finishedAt !== null);
-  return { going: all.find((e) => e.finishedAt === null) ?? null, next, dueIn: examDueIn(taken[0]?.finishedAt ?? null, now), taken };
+  return { going: all.find((e) => e.finishedAt === null) ?? null, next, dueIn: examDueIn(taken[0]?.finishedAt ?? null, dayStart), taken };
 }
 
 /** Whether an exam is going on or due, for the day's card. */
-async function examState(db: D1Database, level: ListeningLevel | null, now: Date): Promise<'going' | 'due' | null> {
+async function examState(db: D1Database, level: ListeningLevel | null, dayStart: Date): Promise<'going' | 'due' | null> {
   const row = await db
     .prepare('SELECT SUM(finished_at IS NULL) AS going, MAX(finished_at) AS last FROM listening_exams')
     .first<{ going: number | null; last: string | null }>();
   if (row?.going) return 'going';
-  if (examDueIn(row?.last ?? null, now) > 0) return null;
+  if (examDueIn(row?.last ?? null, dayStart) > 0) return null;
   return (await nextExamTest(db, level)) ? 'due' : null;
 }
 
 /** Starts the exam on a test not heard yet; one at a time. */
-export async function startExam(db: D1Database, testId: unknown, now: Date): Promise<ListeningExam> {
-  if (!Number.isInteger(testId)) throw new AppError(400, 'testId must be a whole number');
+export async function startExam(db: D1Database, testId: number, now: Date): Promise<ListeningExam> {
   const going = await db.prepare('SELECT id FROM listening_exams WHERE finished_at IS NULL').first<{ id: number }>();
   if (going) throw new AppError(409, 'an exam is going on: finish it first');
   const test = await db.prepare(`SELECT t.id FROM listening_tests t WHERE t.id = ? AND ${UNHEARD}`).bind(testId).first();
   if (!test) throw new AppError(409, 'the exam takes a test none of whose questions you have heard');
-  const row = await db.prepare('INSERT INTO listening_exams (test_id, started_at) VALUES (?, ?) RETURNING id').bind(testId, iso(now)).first<{ id: number }>();
+  // Two starts at once: the unique indexes keep one exam a test and one going on.
+  const row = await db
+    .prepare('INSERT INTO listening_exams (test_id, started_at) VALUES (?, ?) RETURNING id')
+    .bind(testId, iso(now))
+    .first<{ id: number }>()
+    .catch((e: Error) => {
+      if (/UNIQUE/i.test(e.message)) throw new AppError(409, 'an exam is going on: finish it first');
+      throw e;
+    });
   return exam(db, row!.id);
 }
 
@@ -482,8 +496,18 @@ export async function examAnswer(db: D1Database, examId: number, questionId: num
   if (q.finished_at !== null) throw new AppError(409, 'the exam is finished');
   if (picked !== null && (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > q.options)) throw new AppError(400, `picked must be 1–${q.options}, or null for no answer`);
   const at = iso(now);
-  const statements = [db.prepare('INSERT OR IGNORE INTO listening_exam_answers (exam_id, question_id, picked, answered_at) VALUES (?, ?, ?, ?)').bind(examId, questionId, picked, at)];
-  if (picked !== null) statements.push(db.prepare('INSERT OR IGNORE INTO listening_answers (question_id, picked, answered_at) VALUES (?, ?, ?)').bind(questionId, picked, at));
+  const statements: D1PreparedStatement[] = [];
+  // The question's first answer, only with the exam's first word on it (a pick after "no answer in time" changes neither).
+  if (picked !== null)
+    statements.push(
+      db
+        .prepare(
+          `INSERT OR IGNORE INTO listening_answers (question_id, picked, answered_at)
+           SELECT ?1, ?2, ?3 WHERE NOT EXISTS (SELECT 1 FROM listening_exam_answers WHERE exam_id = ?4 AND question_id = ?1)`,
+        )
+        .bind(questionId, picked, at, examId),
+    );
+  statements.push(db.prepare('INSERT OR IGNORE INTO listening_exam_answers (exam_id, question_id, picked, answered_at) VALUES (?, ?, ?, ?)').bind(examId, questionId, picked, at));
   statements.push(
     db
       .prepare(
@@ -495,4 +519,14 @@ export async function examAnswer(db: D1Database, examId: number, questionId: num
   await db.batch(statements);
   const done = await db.prepare('SELECT finished_at FROM listening_exams WHERE id = ?').bind(examId).first<{ finished_at: string | null }>();
   return { finished: done?.finished_at != null };
+}
+
+/** Ends an exam where it is (the video won't play, or you stop): the questions not reached stay unheard. */
+export async function finishExam(db: D1Database, id: number, now: Date): Promise<ListeningExam> {
+  const r = await db.prepare('UPDATE listening_exams SET finished_at = ? WHERE id = ? AND finished_at IS NULL').bind(iso(now), id).run();
+  if (!r.meta.changes) {
+    const found = await db.prepare('SELECT 1 FROM listening_exams WHERE id = ?').bind(id).first();
+    if (!found) throw new AppError(404, 'exam not found');
+  }
+  return exam(db, id);
 }

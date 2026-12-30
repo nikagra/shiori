@@ -410,6 +410,7 @@ export const api = {
   startListeningExam: (testId: number) => call<ListeningExam>('POST', '/listening/exams', { testId }),
   listeningExam: (id: number) => call<ListeningExam>('GET', `/listening/exams/${id}`),
   /** What you picked for an exam's question; null when the time ran out. */
+  finishListeningExam: (id: number) => call<ListeningExam>('POST', `/listening/exams/${id}/finish`),
   answerListeningExam: (id: number, questionId: number, picked: number | null) => call<{ finished: boolean }>('POST', `/listening/exams/${id}/answers`, { questionId, picked }),
   /** Your answer (the first one counts): the right one and what was said. */
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),

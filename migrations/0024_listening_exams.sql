@@ -17,3 +17,6 @@ CREATE TABLE listening_exam_answers (
   answered_at TEXT NOT NULL,
   PRIMARY KEY (exam_id, question_id)
 );
+
+-- One exam going on at a time.
+CREATE UNIQUE INDEX listening_exams_one_going ON listening_exams (finished_at IS NULL) WHERE finished_at IS NULL;

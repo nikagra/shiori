@@ -105,7 +105,7 @@ async function studySomething() {
   await listening.answer(db, heard.id, 3, now);
   // An exam on another test, its one question answered.
   await listening.saveTests(db, { tests: [{ level: 'N5', title: 'N5 2', videoId: 'ylaULLo6r0w', questions: [{ part: 4, number: 1, start: 10, end: 20, options: 3, answer: 1, transcript: 'はい。' }] }] }, now);
-  const exam = await listening.startExam(db, (await listening.exams(db, dayStart, now)).next!.testId, now);
+  const exam = await listening.startExam(db, (await listening.exams(db, dayStart)).next!.testId, now);
   await listening.examAnswer(db, exam.id, exam.questions[0].id, 1, now);
   // A chapter to read, one page with one bubble.
   await reading.saveChapters(db, { chapters: [{ kind: 'manga', work: 'Test', volume: 1, chapter: 1, title: '', pages: [{ label: '1', bubbles: [{ text: 'はい', translation: 'Yes.' }] }] }] }, now);

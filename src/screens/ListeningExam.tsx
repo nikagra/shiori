@@ -57,7 +57,7 @@ export function ListeningExamRun() {
             Each question plays once, then you have a few seconds to pick your answer ({EXAM_ANSWER_TIME[1]} in parts 1-2, {EXAM_ANSWER_TIME[3]} in parts 3-4). When the time runs
             out, it counts as no answer and the next question plays. You see your score at the end, then go through the answers.
           </p>
-          <p className="muted small">Leaving partway keeps your place: the exam goes on from the next question.</p>
+          <p className="muted small">Leaving partway keeps your place: the exam goes on from the question you were on, which plays again.</p>
           <button className="button button--primary button--wide" onClick={start} disabled={starting} data-testid="listening-exam-begin">
             Start the exam
           </button>
@@ -87,11 +87,26 @@ function ExamQuestions({ exam }: { exam: ListeningExam }) {
   const question = exam.questions[at];
   const home = question ? { start: question.start, end: question.end } : { start: 0, end: 0 };
   const player = useYouTubeSegment(exam.questions[0].videoId, home, step === 'listen', () => setStep('pick'));
-  const left = useCountdown(step === 'pick' && !sending && question ? EXAM_ANSWER_TIME[question.part] : null, at);
+  // The time stops while an answer is sent, and after one that failed: then you pick, or go on without one.
+  const left = useCountdown(step === 'pick' && !sending && !saveError && question ? EXAM_ANSWER_TIME[question.part] : null, at);
+  const [ending, setEnding] = useState(false);
+  const end = () => {
+    if (ending) return;
+    setEnding(true);
+    player.stop();
+    api.finishListeningExam(exam.id).then(
+      () => navigate(listeningExamHref(exam.id)),
+      (e: Error) => {
+        setEnding(false);
+        setSaveError(e.message);
+      },
+    );
+  };
 
+  // Past the last question (or none left after the test's file changed): the exam ends there.
   useEffect(() => {
-    if (!question) navigate(listeningExamHref(exam.id));
-  }, [question, exam.id]);
+    if (!question) end();
+  }, [question]);
 
   // Each question after the first plays as soon as the last is answered.
   useEffect(() => {
@@ -178,8 +193,17 @@ function ExamQuestions({ exam }: { exam: ListeningExam }) {
             </div>
           </>
         )}
+        {step === 'pick' && saveError && (
+          <button className="button" onClick={() => send(null)} disabled={sending} data-testid="listening-exam-no-answer">
+            Go on without an answer
+          </button>
+        )}
         <SaveStatus sending={sending} error={saveError} />
       </section>
+      {/* The way out when the video won't play, or you stop: the questions not reached stay unheard. */}
+      <button className="link-button small" onClick={end} disabled={ending} data-testid="listening-exam-end">
+        End the exam here
+      </button>
     </div>
   );
 }
@@ -221,7 +245,9 @@ export function ListeningExamResults({ id }: { id: number }) {
       </div>
     );
   }
-  const unanswered = exam.questions.filter((q) => q.examPicked === null).length;
+  // No answer in time is wrong where the answer is known; the rest are to tell.
+  const unanswered = exam.questions.filter((q) => q.answered && q.examPicked === null && q.answer !== null).length;
+  const notReached = exam.questions.filter((q) => !q.answered).length;
   return (
     <div className="stack">
       <BackLink href="#/listening">Listening</BackLink>
@@ -248,7 +274,8 @@ export function ListeningExamResults({ id }: { id: number }) {
             </li>
           ))}
         </ul>
-        {unanswered > 0 && <p className="muted small">{plural(unanswered, 'question')} had no answer in time: counted as wrong.</p>}
+        {unanswered > 0 && <p className="muted small">{plural(unanswered, 'question')} with no answer in time: counted as wrong.</p>}
+        {notReached > 0 && <p className="muted small">The exam ended before {plural(notReached, 'question')}: counted as wrong, and they're still to hear.</p>}
         {exam.parts.some((p) => p.unknown > 0) && <p className="muted small">The test file doesn't know some answers: going through them, you tell each from the video.</p>}
       </section>
       <a className="button button--primary button--wide" href={listeningExamHref(exam.id, true)} data-testid="listening-exam-review">

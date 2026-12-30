@@ -189,8 +189,8 @@ export const EXAM_EVERY_DAYS = 14;
 
 /**
  * Seconds to answer once a question has played, by part, as in the exam:
- * the talks of parts 1-2 leave longer to look at the pictures than the
- * quick replies of parts 3-4.
+ * the talks of parts 1-2 leave longer, to look over four answers, than the
+ * three short answers of parts 3-4.
  */
 export const EXAM_ANSWER_TIME: Record<ListeningPart, number> = { 1: 12, 2: 12, 3: 8, 4: 8 };
 
@@ -242,11 +242,16 @@ export interface ListeningExam extends ListeningExamSummary {
   questions: (ListeningQuestion & { answered: boolean; examPicked: number | null; answer: number | null })[];
 }
 
-/** Days until an exam is due, from when the last one finished (none yet: due now). */
-export function examDueIn(lastFinished: string | null, now: Date): number {
+/**
+ * Study days until an exam is due, from when the last one finished (none
+ * yet: due now): it's due all of the day that holds the moment
+ * EXAM_EVERY_DAYS after it.
+ */
+export function examDueIn(lastFinished: string | null, dayStart: Date): number {
   if (!lastFinished) return 0;
   const due = new Date(lastFinished).getTime() + EXAM_EVERY_DAYS * 86_400_000;
-  return Math.max(0, Math.ceil((due - now.getTime()) / 86_400_000));
+  const dayEnd = dayStart.getTime() + 86_400_000;
+  return Math.max(0, Math.ceil((due - dayEnd) / 86_400_000));
 }
 
 /** The video's id from an address (watch?v=, youtu.be/, /embed/) or the id itself. */

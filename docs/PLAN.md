@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-29)
+## Status (2026-12-30)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -37,7 +37,8 @@ here (status notes and finished steps up to 17 Dec 2026), see
   heard once; three a day on Today with a streak, the answer and what was
   said after you pick, again slower; what decides it and why not the
   others, the question's words to add to a list, the level of the day
-  (N4 first). Tests come in as a file drafted from a video's captions
+  (N4 first), and every two weeks an exam: a whole test you haven't heard,
+  each answer timed. Tests come in as a file drafted from a video's captions
   (`npm run listening:draft`).
 - **Reading**: a chapter of a manga or book read beside your own paper
   copy, page by page and bubble by bubble: furigana over kanji you don't

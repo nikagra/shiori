@@ -749,14 +749,18 @@ practised as the exam asks it: once, then a look at what was said.
   when the time runs out it counts as no answer and the next question
   plays by itself (the first waits for a tap: a phone plays only after
   one). The test is the newest of the day's level with no answer and no
-  exam (30 Dec, the coordinator's pick, which Mikita can change: a test
-  you haven't heard, so the score says how ready you are), and the day's
-  questions leave it aside while other questions are left (they go
-  oldest first), and an exam's test while it goes on. One exam at a time;
-  leaving keeps its place. A pick is also the question's first answer
-  (`listening_answers`), so it counts for the day, the streak and "What
-  catches you"; no answer in time keeps none, and the question comes up
-  later as a new one. At the end, the score by part (right of those whose
+  exam (chosen 30 Dec, for Mikita to change if he likes: a test you
+  haven't heard, so the score says how ready you are), and the day's
+  questions, trap rounds too, leave it aside while they have others (they
+  go oldest first), and an exam's test while it goes on. One exam at a
+  time (a unique index); leaving keeps its place, and the question you
+  were on plays again. "End the exam here" ends it where it is, when the
+  video won't play: the questions not reached stay unheard. A pick is also
+  the question's first answer (`listening_answers`), so it counts for the
+  day, the streak and "What catches you"; no answer in time keeps none,
+  even with a pick sent after it, and going through the answers asks for
+  it then. It's due all of the study day that holds the moment 14 days
+  after the last one finished. At the end, the score by part (right of those whose
   answer the file knows, the rest to tell), then the answers gone through
   one by one as the day's are (`QuestionCard`), telling those the file
   lacks. The card on the Listening tab says when the next is due (it can
