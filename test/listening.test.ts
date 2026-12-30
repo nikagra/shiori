@@ -501,6 +501,47 @@ describe('a draft from captions', () => {
     expect(questions[2].transcript).toBe('今何時?\n1. 3時です。');
   });
 
+  it('without bells, keeps an answer number said after a pause, counts a pause past a sound, and skips 番目 and a split 番いいもの', () => {
+    const lines = [
+      '0:10 問題4',
+      '0:12 1',
+      '0:12 番いいものは',
+      '0:16 1番です。では始めます。',
+      '0:30 1番どこですか?',
+      '0:44 1',
+      '0:45 駅です。',
+      '0:47 2',
+      '0:48 右です。',
+      '1:00 [音楽]',
+      '1:01 2番',
+      '1:03 2番目の角ですか?',
+      '1:20 3',
+      '1:21 人で行きます。',
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(lines));
+    expect(missing).toEqual([]);
+    expect(questions.map((q) => [q.part, q.number, q.start])).toEqual([
+      [4, 1, 30],
+      [4, 2, 61],
+    ]);
+    // "1" after a 13 s pause is an answer's number, kept.
+    expect(questions[0].transcript).toBe('どこですか?\n1. 駅です。\n2. 右です。');
+    // 2番目 and "3" + 人 (a count) start no question.
+    expect(questions[1].transcript).toBe('2番目の角ですか?\n3人で行きます。');
+  });
+
+  it('takes 番いい as a question number when the captions have bells', () => {
+    const lines = ['0:10 問題1', '0:20 [ベル]', '0:21 1番いい天気ですね。', '0:40 [ベル]', '0:41 2番', '0:42 何時ですか?'].join('\n');
+    expect(draftQuestions(readCaptions(lines)).questions.map((q) => q.number)).toEqual([1, 2]);
+  });
+
+  it('takes a pause for a bell only from 6 s', () => {
+    // "はい。" is said by 0:22.4; the next line comes 5.9 s or 6.1 s after.
+    const draft = (at: string) => draftQuestions(readCaptions(['0:10 問題3', '0:15 では始めます。', '0:20 1番', '0:21 はい。', `${at} 番`, '0:40 いいえ。'].join('\n')));
+    expect(draft('0:28.3').questions.map((q) => q.number)).toEqual([1]);
+    expect(draft('0:28.5').questions.map((q) => q.number)).toEqual([1, 2]);
+  });
+
   it('reads WebVTT captions, dropping the repeated lines', () => {
     const vtt = [
       'WEBVTT',

@@ -1,8 +1,8 @@
 // A first draft of a listening test from a practice video's captions
 // (scripts/listening-draft.ts). YouTube's automatic Japanese captions mark
 // each question well enough: the part (問題1), a bell ([ベル]) and its
-// number (1番). Some videos' captions have no bells: there the pause before
-// a question stands for one. The draft has each question's times and what was said; the
+// number (1番). Some videos' captions have no bells: there the pause
+// before a question stands for one. The draft has each question's times and what was said; the
 // times and text want a check by ear, and the answers come from the video
 // (Shiori asks you once, the first time you answer).
 //
@@ -21,6 +21,8 @@ export interface CaptionLine {
 const BELL = /\[ベル\]/;
 /** Captions without bells: this long a pause (in seconds) before a line stands for one. */
 const PAUSE = 6;
+/** A number alone followed by one of these is a count ("6" "人家族"), not a question's number. */
+const COUNTER = /^(人|時|分|日|円|回|本|枚|つ|歳|階|月|年|週|個|台|冊|杯|度|%)/;
 /** A sound, not speech: [音楽], [拍手]. */
 const SOUND = /^\[[^\]]*\]$/;
 
@@ -134,11 +136,12 @@ function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
  * between the question, the talk and the question asked again), so it ends
  * once the question has been asked again. Practice examples (例, 0) are
  * left out. Sounds ([音楽]) are passed over.
- * A number counts as a question only right after a bell (or, in captions
- * without bells, a pause) and next in its part (or the one after, so one
- * missed number doesn't lose the rest), so answer numbers (1, 2, 3 in parts
- * 3 and 4) aren't mistaken for one. Without bells, after a pause or "では始めます",
- * "番" alone or the next number alone is the next question.
+ * A number counts as a question only right after a bell and next in its
+ * part (or the one after, so one missed number doesn't lose the rest), so
+ * answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
+ * Captions with no bell at all (some videos') take a pause, or
+ * "では始めます", for one; after it "番" alone, or the next number alone,
+ * is the next question, its other half not heard.
  * `missing` lists the questions skipped that way ("2-3"), to find by ear.
  */
 export function draftQuestions(raw: readonly CaptionLine[]): { questions: ListeningQuestionInput[]; missing: string[] } {
@@ -149,6 +152,9 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
   let part = 0;
   let last = 0;
   let afterBell = false;
+  let afterPause = false;
+  /** The last line said, not a sound: a pause is counted from it. */
+  let lastSaid: CaptionLine | null = null;
   let open: { part: ListeningPart; number: number; start: number; lines: CaptionLine[] } | null = null;
 
   const close = () => {
@@ -165,7 +171,7 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
     close();
     part = n;
     last = 0;
-    afterBell = false;
+    afterBell = afterPause = false;
   };
 
   for (let i = 0; i < captions.length; i++) {
@@ -188,40 +194,54 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       continue;
     }
     if (SOUND.test(line.text)) continue;
-    if (!bells && i > 0 && line.at - saidBy(captions[i - 1]) >= PAUSE) afterBell = true;
-    // Without bells, "では始めます" (now we begin) leads to a part's first question.
+    // Without bells: a pause after the last line said, or "では始めます" (now we begin) before a part's first question.
+    if (!bells && lastSaid && line.at - saidBy(lastSaid) >= PAUSE) afterPause = true;
+    lastSaid = line;
     if (!bells && /では始めます。?$/.test(line.text)) {
-      afterBell = true;
+      afterPause = true;
       continue;
     }
+    const cue = afterBell || afterPause;
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
-    // Not "1番いいものは…" (the best one is…), said after each practice question.
-    let m = line.text.match(/^(\d+)\s*番(?!いい)[。、]?\s*(.*)$/);
+    let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);
     let rest: string | null = m ? m[2] : null;
+    let joined = false;
     if (!m && /^\d+$/.test(line.text) && captions[i + 1]?.text.startsWith('番')) {
       m = [line.text, line.text];
       rest = captions[i + 1].text.replace(/^番[。、]?\s*/, '');
-      i++;
+      joined = true;
     }
-    if (!m && !bells && afterBell && part >= 1) {
-      // Without bells, after a pause: "番" with its number not heard, or the number without its 番.
+    if (!m && afterPause && part >= 1) {
+      // After a pause: "番" with its number not heard, or the number without its 番 (not one of "6人", "2時").
       if (line.text.startsWith('番')) {
         m = [line.text, String(last + 1)];
         rest = line.text.replace(/^番[。、]?\s*/, '');
-      } else if (line.text === String(last + 1)) m = [line.text, line.text];
+      } else if (line.text === String(last + 1) && !COUNTER.test(captions[i + 1]?.text ?? '')) m = [line.text, line.text];
     }
+    // Without bells, these aren't a question's number: "1番いいものは…" (the best one is…, after each
+    // practice question), and 番目, 番線, 番組, 番号, 番地.
+    if (m && !bells && /^(いい|目|線|組|号|地)/.test(rest ?? '')) m = null;
     const n = m ? Number(m[1]) : 0;
-    if (m && afterBell && part >= 1 && (n === last + 1 || n === last + 2)) {
+    if (m && cue && part >= 1 && (n === last + 1 || n === last + 2)) {
       close();
       if (n === last + 2) missing.push(`${part}-${last + 1}`);
       last = n;
       open = { part: part as ListeningPart, number: n, start: line.at, lines: rest ? [{ at: line.at, text: rest }] : [] };
-      afterBell = false;
+      afterBell = afterPause = false;
+      if (joined) i++;
       continue;
     }
-    // A number after a bell that isn't the next question's: a number misheard, not said in the question.
+    if (joined) {
+      // "1" and "番…" not a question: both stay, as said.
+      open?.lines.push(line, captions[i + 1]);
+      i++;
+      afterBell = afterPause = false;
+      continue;
+    }
+    // A number right after a bell that isn't the next question's: a number misheard, not said in the question.
+    // (After a pause it's said: an answer's number in parts 3-4.)
     if (afterBell && /^\d+$/.test(line.text)) continue;
-    afterBell = false;
+    afterBell = afterPause = false;
     open?.lines.push(line);
   }
   close();
