@@ -195,6 +195,58 @@ describe('listening in the database', () => {
     expect((await listening.today(db, dayStart, now, 3, 0, 'changed')).questions.map((q) => q.level)).toEqual(['N4']);
   });
 
+  it('takes the exam on the newest test not heard, keeps its answers, and scores it by part', async () => {
+    await listening.saveTests(db, { tests: [sample(), sample({ title: 'N5 practice 2', videoId: 'ylaULLo6r0w' })] }, now);
+    const state = await listening.exams(db, dayStart, now);
+    expect(state).toMatchObject({ going: null, dueIn: 0, taken: [], next: { title: 'N5 practice 2', questions: 3 } });
+    expect(state.next!.minutes).toBe(2);
+    // The day's questions leave the exam's test aside while others are left.
+    const day = await listening.today(db, dayStart, now, 3, 3);
+    expect(new Set(day.questions.map((q) => q.testTitle))).toEqual(new Set(['N5 practice 1']));
+    expect(day.exam).toBe('due');
+
+    const exam = await listening.startExam(db, state.next!.testId, now);
+    expect(exam.questions.map((q) => `${q.part}-${q.number}`)).toEqual(['1-1', '1-2', '4-1']);
+    // No answers shown before it's finished.
+    expect(exam.questions.every((q) => q.answer === null)).toBe(true);
+    await expect(listening.startExam(db, state.next!.testId, now)).rejects.toThrow('an exam is going on');
+    expect((await listening.today(db, dayStart, now, 3)).exam).toBe('going');
+
+    const [q1, q2, q4] = exam.questions;
+    expect(await listening.examAnswer(db, exam.id, q1.id, 3, now)).toEqual({ finished: false });
+    // Answering again changes nothing: the first counts.
+    await listening.examAnswer(db, exam.id, q1.id, 1, now);
+    await expect(listening.examAnswer(db, exam.id, q2.id, 5, now)).rejects.toThrow('picked must be 1–4');
+    await listening.examAnswer(db, exam.id, q2.id, 2, now);
+    // No answer in time: none kept as the question's first answer.
+    expect(await listening.examAnswer(db, exam.id, q4.id, null, now)).toEqual({ finished: true });
+    await expect(listening.examAnswer(db, exam.id, q4.id, 1, now)).rejects.toThrow('the exam is finished');
+
+    const done = await listening.exam(db, exam.id);
+    expect(done.questions.map((q) => [q.examPicked, q.picked, q.answer])).toEqual([
+      [3, 3, 3],
+      [2, 2, null],
+      [null, null, 2],
+    ]);
+    expect(done.parts).toEqual([
+      { part: 1, total: 2, known: 1, unknown: 1, right: 1 },
+      { part: 4, total: 1, known: 1, unknown: 0, right: 0 },
+    ]);
+    const after = await listening.exams(db, dayStart, now);
+    expect(after).toMatchObject({ going: null, next: { title: 'N5 practice 1' }, dueIn: 14, taken: [{ id: exam.id }] });
+    // Deleting the test takes its exam with it.
+    await listening.deleteTest(db, done.testId);
+    expect((await listening.exams(db, dayStart, now)).taken).toEqual([]);
+  });
+
+  it('starts an exam only on a test none of whose questions you have heard', async () => {
+    await listening.saveTests(db, { tests: [sample()] }, now);
+    const [q] = (await listening.today(db, dayStart, now, 1)).questions;
+    await listening.answer(db, q.id, 1, now);
+    expect((await listening.exams(db, dayStart, now)).next).toBeNull();
+    await expect(listening.startExam(db, q.testId, now)).rejects.toThrow('none of whose questions you have heard');
+  });
+
   it('gives a question’s words with the ones you have, and where', async () => {
     const words = [{ word: '持ってくる', reading: 'もってくる' }, { word: '緑', reading: 'みどり' }, { word: '箱', reading: 'はこ' }];
     await listening.saveTests(db, { tests: [sample({ questions: [{ ...sample().questions[1], words }] })] }, now);

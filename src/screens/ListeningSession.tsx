@@ -93,7 +93,7 @@ export function ListeningSession({ more, trap }: { more: number; trap: TrapKind 
 
 type Step = 'listen' | 'pick' | 'result';
 
-function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNext: (correct: boolean) => void }) {
+export function QuestionCard({ question, onNext }: { question: ListeningQuestion; onNext: (correct: boolean) => void }) {
   // Answered before, its right answer not told yet: straight to telling it.
   const [step, setStep] = useState<Step>(question.picked === null ? 'listen' : 'result');
   const [result, setResult] = useState<ListeningResult | null>(null);

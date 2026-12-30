@@ -507,6 +507,19 @@ app.get('/listening/today', async (c) => {
   return c.json(await listening.today(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date(), LISTENING_PER_DAY, extra, trap));
 });
 app.get('/listening/stats', async (c) => c.json(await listening.stats(c.env.DB)));
+// The exam: the card's state (?dayStart for the day's level), starting one on a test not heard, one exam, and an answer in it ({picked: null}: none in time).
+app.get('/listening/exams', async (c) => c.json(await listening.exams(c.env.DB, dateParam(c.req.query('dayStart'), 'dayStart'), new Date())));
+app.post('/listening/exams', async (c) => {
+  const body = await c.req.json<{ testId?: unknown } | null>();
+  return c.json(await listening.startExam(c.env.DB, body?.testId, new Date()));
+});
+app.get('/listening/exams/:id', async (c) => c.json(await listening.exam(c.env.DB, intParam(c.req.param('id'), 'id'))));
+app.post('/listening/exams/:id/answers', async (c) => {
+  const body = await c.req.json<{ questionId?: unknown; picked?: unknown } | null>();
+  const questionId = body?.questionId;
+  if (!Number.isInteger(questionId)) throw new AppError(400, 'questionId must be a whole number');
+  return c.json(await listening.examAnswer(c.env.DB, intParam(c.req.param('id'), 'id'), questionId as number, body?.picked, new Date()));
+});
 // The level of the day's questions: {level: 'N4'}, null for every level, or 'auto'.
 app.put('/listening/level', async (c) => {
   const body = await c.req.json<{ level?: unknown } | null>();

@@ -1,5 +1,12 @@
 import {
   checkListeningTest,
+  examDueIn,
+  examMinutes,
+  LISTENING_PART_NUMBERS,
+  type ListeningExam,
+  type ListeningExams,
+  type ListeningExamSummary,
+  type ListeningExamTest,
   listeningStats,
   LISTENING_LEVELS,
   LISTENING_LIST,
@@ -157,6 +164,7 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
     const keep = JSON.stringify(t.questions.map((q) => `${q.part}:${q.number}`));
     const gone = `SELECT id FROM listening_questions WHERE test_id = ${testId} AND (part || ':' || number) NOT IN (SELECT value FROM json_each(?))`;
     statements.push(db.prepare(`DELETE FROM listening_answers WHERE question_id IN (${gone})`).bind(t.videoId, keep));
+    statements.push(db.prepare(`DELETE FROM listening_exam_answers WHERE question_id IN (${gone})`).bind(t.videoId, keep));
     statements.push(db.prepare(`DELETE FROM listening_questions WHERE id IN (${gone})`).bind(t.videoId, keep));
     for (const q of t.questions)
       statements.push(
@@ -176,11 +184,13 @@ export async function saveTests(db: D1Database, input: unknown, now: Date): Prom
   return { added: tests.length - known.size, updated: known.size };
 }
 
-/** Deletes a test, its questions and your answers. */
+/** Deletes a test, its questions, your answers and its exam. */
 export async function deleteTest(db: D1Database, id: number): Promise<void> {
   const found = await db.prepare('SELECT 1 FROM listening_tests WHERE id = ?').bind(id).first();
   if (!found) throw new AppError(404, 'test not found');
   await db.batch([
+    db.prepare('DELETE FROM listening_exam_answers WHERE exam_id IN (SELECT id FROM listening_exams WHERE test_id = ?)').bind(id),
+    db.prepare('DELETE FROM listening_exams WHERE test_id = ?').bind(id),
     db.prepare('DELETE FROM listening_answers WHERE question_id IN (SELECT id FROM listening_questions WHERE test_id = ?)').bind(id),
     db.prepare('DELETE FROM listening_questions WHERE test_id = ?').bind(id),
     db.prepare('DELETE FROM listening_tests WHERE id = ?').bind(id),
@@ -196,6 +206,8 @@ export async function deleteTest(db: D1Database, id: number): Promise<void> {
  * With `trap`, a practice round instead: `more` (else `perDay`) questions
  * not yet answered that can catch you with that trap, at any level ("What
  * catches you"). Their answers count for the day as any do.
+ * The test the next exam takes is left aside while other questions are
+ * left, and an exam's test while the exam goes on.
  */
 export async function today(db: D1Database, dayStart: Date, now: Date, perDay: number, more = 0, trap: TrapKind | null = null): Promise<ListeningToday> {
   const since = new Date(now.getTime() - 120 * 86_400_000);
@@ -214,14 +226,26 @@ export async function today(db: D1Database, dayStart: Date, now: Date, perDay: n
       .bind(iso(dayStart), level, trap),
     db.prepare('SELECT answered_at FROM listening_answers WHERE answered_at >= ? ORDER BY answered_at').bind(iso(since)),
     // Those still waiting for their answer to be told come with the day's questions, not a practice round.
-    db.prepare(`${QUESTION_SQL} WHERE ?1 IS NULL AND a.picked IS NOT NULL AND q.answer IS NULL ORDER BY a.answered_at`).bind(trap),
+    db
+      .prepare(
+        `${QUESTION_SQL} WHERE ?1 IS NULL AND a.picked IS NOT NULL AND q.answer IS NULL
+           AND NOT EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id AND e.finished_at IS NULL) ORDER BY a.answered_at`,
+      )
+      .bind(trap),
   ]);
   const { today: answeredToday, left, left_all: leftAll, total } = counts.results[0] as { today: number; left: number; left_all: number; total: number };
   const wanted = trap ? more || perDay : Math.max(0, perDay - answeredToday) + more;
+  // The next exam's test is left aside while other questions are left, and an exam's test while it goes on.
+  const [exam, reserved] = await Promise.all([examState(db, day.level, now), nextExamTest(db, day.level)]);
+  const aside = reserved && left > reserved.questions ? reserved.testId : null;
   const rows = wanted
     ? await db
-        .prepare(`${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) AND ${HAS_TRAP} ORDER BY t.id, q.part, q.number LIMIT ?2`)
-        .bind(level, wanted, trap)
+        .prepare(
+          `${QUESTION_SQL} WHERE a.picked IS NULL AND (?1 IS NULL OR t.level = ?1) AND ${HAS_TRAP}
+             AND (?4 IS NULL OR t.id <> ?4) AND NOT EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id AND e.finished_at IS NULL)
+           ORDER BY t.id, q.part, q.number LIMIT ?2`,
+        )
+        .bind(level, wanted, trap, aside)
         .all<QuestionRow>()
     : { results: [] };
   return {
@@ -234,6 +258,7 @@ export async function today(db: D1Database, dayStart: Date, now: Date, perDay: n
     leftAll,
     total,
     answeredAt: recent.results.map((r) => (r as { answered_at: string }).answered_at),
+    exam,
   };
 }
 
@@ -331,4 +356,143 @@ export async function questionWords(db: D1Database, questionId: number): Promise
   if (row.picked === null) throw new AppError(409, 'answer the question first');
   const words = row.words ? (JSON.parse(row.words) as ListeningWord[]) : [];
   return withYours(db, words, LISTENING_LIST);
+}
+
+// The exam (Mikita, 22 Dec: a whole section timed, every two weeks or so; 30
+// Dec, from a test not heard yet). One goes on at a time; the next takes the
+// newest test of the day's level that has no answers, which the day's
+// questions leave aside while other questions are left.
+
+/** Tests easiest first, as LISTENING_LEVELS: `instr` of this gives N5 the highest rank. */
+const LEVEL_RANK = `instr('N1N2N3N4N5', t.level)`;
+
+/** A test with questions, none answered, never an exam: the exam's. */
+const UNHEARD = `EXISTS (SELECT 1 FROM listening_questions q WHERE q.test_id = t.id)
+  AND NOT EXISTS (SELECT 1 FROM listening_questions q JOIN listening_answers a ON a.question_id = q.id WHERE q.test_id = t.id)
+  AND NOT EXISTS (SELECT 1 FROM listening_exams e WHERE e.test_id = t.id)`;
+
+/** The test the next exam takes: the newest not heard at `level`, or at the hardest level that has one when `level` is null. */
+async function nextExamTest(db: D1Database, level: ListeningLevel | null): Promise<ListeningExamTest | null> {
+  const t = await db
+    .prepare(`SELECT t.id, t.level, t.title FROM listening_tests t WHERE (?1 IS NULL OR t.level = ?1) AND ${UNHEARD} ORDER BY ${LEVEL_RANK}, t.id DESC LIMIT 1`)
+    .bind(level)
+    .first<{ id: number; level: ListeningLevel; title: string }>();
+  if (!t) return null;
+  const qs = await db.prepare('SELECT part, start_s AS start, end_s AS end FROM listening_questions WHERE test_id = ?').bind(t.id).all<{ part: ListeningPart; start: number; end: number }>();
+  return { testId: t.id, level: t.level, title: t.title, questions: qs.results.length, minutes: examMinutes(qs.results) };
+}
+
+interface ExamRow {
+  id: number;
+  test_id: number;
+  level: ListeningLevel;
+  title: string;
+  started_at: string;
+  finished_at: string | null;
+}
+
+const EXAM_SQL = 'SELECT e.id, e.test_id, t.level, t.title, e.started_at, e.finished_at FROM listening_exams e JOIN listening_tests t ON t.id = e.test_id';
+
+/** Each exam's score by part, from its questions' answers and what you picked in it. */
+async function summaries(db: D1Database, exams: ExamRow[]): Promise<ListeningExamSummary[]> {
+  if (!exams.length) return [];
+  const rows = await db
+    .prepare(
+      `SELECT e.id AS exam_id, q.part, q.answer, x.picked
+       FROM listening_exams e JOIN listening_questions q ON q.test_id = e.test_id
+       LEFT JOIN listening_exam_answers x ON x.exam_id = e.id AND x.question_id = q.id
+       WHERE e.id IN (SELECT value FROM json_each(?))`,
+    )
+    .bind(JSON.stringify(exams.map((e) => e.id)))
+    .all<{ exam_id: number; part: ListeningPart; answer: number | null; picked: number | null }>();
+  return exams.map((e) => {
+    const mine = rows.results.filter((r) => r.exam_id === e.id);
+    const parts = LISTENING_PART_NUMBERS.filter((p) => mine.some((r) => r.part === p)).map((part) => {
+      const of = mine.filter((r) => r.part === part);
+      const known = of.filter((r) => r.answer !== null);
+      return { part, total: of.length, known: known.length, unknown: of.length - known.length, right: known.filter((r) => r.picked === r.answer).length };
+    });
+    return { id: e.id, testId: e.test_id, level: e.level, title: e.title, startedAt: e.started_at, finishedAt: e.finished_at, parts };
+  });
+}
+
+/** The exam card: the one going on, the test the next would take, when it's due, and the exams taken (latest first). */
+export async function exams(db: D1Database, dayStart: Date, now: Date): Promise<ListeningExams> {
+  const { level } = await dayLevel(db, dayStart);
+  const [rows, next] = await Promise.all([db.prepare(`${EXAM_SQL} ORDER BY e.started_at DESC`).all<ExamRow>(), nextExamTest(db, level)]);
+  const all = await summaries(db, rows.results);
+  const taken = all.filter((e) => e.finishedAt !== null);
+  return { going: all.find((e) => e.finishedAt === null) ?? null, next, dueIn: examDueIn(taken[0]?.finishedAt ?? null, now), taken };
+}
+
+/** Whether an exam is going on or due, for the day's card. */
+async function examState(db: D1Database, level: ListeningLevel | null, now: Date): Promise<'going' | 'due' | null> {
+  const row = await db
+    .prepare('SELECT SUM(finished_at IS NULL) AS going, MAX(finished_at) AS last FROM listening_exams')
+    .first<{ going: number | null; last: string | null }>();
+  if (row?.going) return 'going';
+  if (examDueIn(row?.last ?? null, now) > 0) return null;
+  return (await nextExamTest(db, level)) ? 'due' : null;
+}
+
+/** Starts the exam on a test not heard yet; one at a time. */
+export async function startExam(db: D1Database, testId: unknown, now: Date): Promise<ListeningExam> {
+  if (!Number.isInteger(testId)) throw new AppError(400, 'testId must be a whole number');
+  const going = await db.prepare('SELECT id FROM listening_exams WHERE finished_at IS NULL').first<{ id: number }>();
+  if (going) throw new AppError(409, 'an exam is going on: finish it first');
+  const test = await db.prepare(`SELECT t.id FROM listening_tests t WHERE t.id = ? AND ${UNHEARD}`).bind(testId).first();
+  if (!test) throw new AppError(409, 'the exam takes a test none of whose questions you have heard');
+  const row = await db.prepare('INSERT INTO listening_exams (test_id, started_at) VALUES (?, ?) RETURNING id').bind(testId, iso(now)).first<{ id: number }>();
+  return exam(db, row!.id);
+}
+
+/** An exam with its questions in order; their right answers once it's finished. */
+export async function exam(db: D1Database, id: number): Promise<ListeningExam> {
+  const row = await db.prepare(`${EXAM_SQL} WHERE e.id = ?`).bind(id).first<ExamRow>();
+  if (!row) throw new AppError(404, 'exam not found');
+  const [summary] = await summaries(db, [row]);
+  const qs = await db
+    .prepare(
+      `SELECT r.*, x.question_id IS NOT NULL AS answered, x.picked AS exam_picked, q.answer
+       FROM (${QUESTION_SQL} WHERE q.test_id = ?1) r
+       JOIN listening_questions q ON q.id = r.id
+       LEFT JOIN listening_exam_answers x ON x.exam_id = ?2 AND x.question_id = r.id
+       ORDER BY r.part, r.number`,
+    )
+    .bind(row.test_id, id)
+    .all<QuestionRow & { answered: number; exam_picked: number | null; answer: number | null }>();
+  const finished = row.finished_at !== null;
+  return {
+    ...summary,
+    questions: qs.results.map((r) => ({ ...toQuestion(r), answered: r.answered === 1, examPicked: r.exam_picked, answer: finished ? r.answer : null })),
+  };
+}
+
+/**
+ * Keeps what you picked for an exam's question (null: no answer in time),
+ * once; a pick is also the question's first answer, as any listen is. The
+ * exam is finished with its last question.
+ */
+export async function examAnswer(db: D1Database, examId: number, questionId: number, picked: unknown, now: Date): Promise<{ finished: boolean }> {
+  const q = await db
+    .prepare('SELECT q.options, e.finished_at FROM listening_exams e JOIN listening_questions q ON q.test_id = e.test_id AND q.id = ? WHERE e.id = ?')
+    .bind(questionId, examId)
+    .first<{ options: number; finished_at: string | null }>();
+  if (!q) throw new AppError(404, 'question not found in this exam');
+  if (q.finished_at !== null) throw new AppError(409, 'the exam is finished');
+  if (picked !== null && (!Number.isInteger(picked) || (picked as number) < 1 || (picked as number) > q.options)) throw new AppError(400, `picked must be 1–${q.options}, or null for no answer`);
+  const at = iso(now);
+  const statements = [db.prepare('INSERT OR IGNORE INTO listening_exam_answers (exam_id, question_id, picked, answered_at) VALUES (?, ?, ?, ?)').bind(examId, questionId, picked, at)];
+  if (picked !== null) statements.push(db.prepare('INSERT OR IGNORE INTO listening_answers (question_id, picked, answered_at) VALUES (?, ?, ?)').bind(questionId, picked, at));
+  statements.push(
+    db
+      .prepare(
+        `UPDATE listening_exams SET finished_at = ?1 WHERE id = ?2 AND finished_at IS NULL
+           AND (SELECT COUNT(*) FROM listening_exam_answers WHERE exam_id = ?2) >= (SELECT COUNT(*) FROM listening_questions WHERE test_id = listening_exams.test_id)`,
+      )
+      .bind(at, examId),
+  );
+  await db.batch(statements);
+  const done = await db.prepare('SELECT finished_at FROM listening_exams WHERE id = ?').bind(examId).first<{ finished_at: string | null }>();
+  return { finished: done?.finished_at != null };
 }

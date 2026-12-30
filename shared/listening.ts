@@ -19,6 +19,7 @@ export const LISTENING_PARTS: Record<ListeningPart, { ja: string; en: string; hi
   4: { ja: '即時応答', en: 'Quick reply', hint: 'No picture. Pick the best reply.' },
 };
 export type ListeningPart = 1 | 2 | 3 | 4;
+export const LISTENING_PART_NUMBERS: readonly ListeningPart[] = [1, 2, 3, 4];
 
 export const LISTENING_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 export type ListeningLevel = (typeof LISTENING_LEVELS)[number];
@@ -179,6 +180,73 @@ export interface ListeningToday {
   total: number;
   /** When each answer of the last few months was given (ISO), for the streak. */
   answeredAt: string[];
+  /** An exam is going on, or one is due (`ListeningExams`). */
+  exam: 'going' | 'due' | null;
+}
+
+/** An exam every so many days (Mikita, 22 Dec: a whole section timed, every two weeks or so). */
+export const EXAM_EVERY_DAYS = 14;
+
+/**
+ * Seconds to answer once a question has played, by part, as in the exam:
+ * the talks of parts 1-2 leave longer to look at the pictures than the
+ * quick replies of parts 3-4.
+ */
+export const EXAM_ANSWER_TIME: Record<ListeningPart, number> = { 1: 12, 2: 12, 3: 8, 4: 8 };
+
+/** About how long an exam takes, in minutes: each question and its time to answer. */
+export function examMinutes(questions: readonly Pick<ListeningQuestion, 'part' | 'start' | 'end'>[]): number {
+  const seconds = questions.reduce((sum, q) => sum + (q.end - q.start) + EXAM_ANSWER_TIME[q.part], 0);
+  return Math.max(1, Math.round(seconds / 60));
+}
+
+/** A test to take as the exam: the newest of its level not heard yet. */
+export interface ListeningExamTest {
+  testId: number;
+  level: ListeningLevel;
+  title: string;
+  questions: number;
+  minutes: number;
+}
+
+/** An exam's score by part: right of those whose answer is known; `unknown` still to tell from the video. */
+export interface ListeningExamPart {
+  part: ListeningPart;
+  right: number;
+  known: number;
+  unknown: number;
+  total: number;
+}
+
+export interface ListeningExamSummary {
+  id: number;
+  testId: number;
+  level: ListeningLevel;
+  title: string;
+  startedAt: string;
+  finishedAt: string | null;
+  parts: ListeningExamPart[];
+}
+
+/** The Listening tab's exam card: one going on, the test the next would take, when it's due, and the exams taken. */
+export interface ListeningExams {
+  going: ListeningExamSummary | null;
+  next: ListeningExamTest | null;
+  /** Days until the next exam is due: 0 when it is. */
+  dueIn: number;
+  taken: ListeningExamSummary[];
+}
+
+/** An exam's questions in order, with what you picked in it (`answered`; null: no answer in time). */
+export interface ListeningExam extends ListeningExamSummary {
+  questions: (ListeningQuestion & { answered: boolean; examPicked: number | null; answer: number | null })[];
+}
+
+/** Days until an exam is due, from when the last one finished (none yet: due now). */
+export function examDueIn(lastFinished: string | null, now: Date): number {
+  if (!lastFinished) return 0;
+  const due = new Date(lastFinished).getTime() + EXAM_EVERY_DAYS * 86_400_000;
+  return Math.max(0, Math.ceil((due - now.getTime()) / 86_400_000));
 }
 
 /** The video's id from an address (watch?v=, youtu.be/, /embed/) or the id itself. */

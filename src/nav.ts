@@ -104,5 +104,8 @@ export const newPairHref = (setId: number) => hashFor(`pair-sets/${setId}/new`);
 /** Today's listening questions; `more` asks for that many beyond the day's; `trap`, a practice round of questions with that trap. */
 export const listeningGoHref = (more?: number, trap?: TrapKind) => hashFor('listening/go', { more, trap });
 
+/** The exam: the one going on, or the start of the next (#/listening/exam); `id` an exam's results, `review` going through its answers. */
+export const listeningExamHref = (id?: number, review = false) => hashFor(id ? `listening/exams/${id}${review ? '/review' : ''}` : 'listening/exam');
+
 /** A trap kind from the address, null when it isn't one. */
 export const trapParam = (v: string | null): TrapKind | null => (isTrapKind(v) ? v : null);

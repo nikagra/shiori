@@ -190,6 +190,13 @@ only on screen.
    catches you most (#/listening/go?trap=…). Step 2 is done.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
+   The exam (30 Dec): every 14 days a whole test you haven't heard (the
+   newest of the day's level, which the day's questions leave aside), each
+   question once with 12 s (parts 1-2) or 8 s (3-4) to answer, then the
+   score by part and the answers gone through; Today says when one is
+   due. Migration `0024_listening_exams`: **run `npm run db:migrate:local`
+   after pulling**. **To check on the iPhone**: that each question after
+   the first plays by itself.
 
 ### Reading manga and books (29 Dec)
 
