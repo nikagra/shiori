@@ -201,6 +201,8 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       afterPause = true;
       continue;
     }
+    // The next part's header with 問題 not heard: "3", then "問題3では…".
+    if (afterPause && line.text === String(part + 1) && captions[i + 1]?.text.startsWith(`問題${part + 1}`)) continue;
     const cue = afterBell || afterPause;
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
     let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);

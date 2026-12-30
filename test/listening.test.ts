@@ -487,6 +487,9 @@ describe('a draft from captions', () => {
       '1:40 4',
       '1:41 お',
       '1:42 茶です。',
+      // The next part's header, 問題 not heard.
+      '2:00 4',
+      '2:01 問題4では絵などがありません。',
     ].join('\n');
     const { questions, missing } = draftQuestions(readCaptions(lines));
     expect(missing).toEqual([]);
@@ -499,6 +502,7 @@ describe('a draft from captions', () => {
     // An answer's number, said soon after, isn't a question's.
     expect(questions[0].transcript).toBe('何と言いますか?\n1. はい。\n2. いいえ。');
     expect(questions[2].transcript).toBe('今何時?\n1. 3時です。');
+    expect(questions[3]).toMatchObject({ transcript: 'お茶です。', end: 103.6 });
   });
 
   it('without bells, keeps an answer number said after a pause, counts a pause past a sound, and skips 番目 and a split 番いいもの', () => {
