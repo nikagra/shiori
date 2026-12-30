@@ -465,6 +465,87 @@ describe('a draft from captions', () => {
     expect(questions[2].transcript).toBe('お国はどちらですか?');
   });
 
+  it('takes a pause for the bell in captions without bells, and a lone 番 or number for the next question', () => {
+    const lines = [
+      '0:10 問題3',
+      '0:15 1番いいものは',
+      '0:22 4番です。では始めます。',
+      '0:25 1',
+      '0:25 番',
+      '0:32 何と言いますか?',
+      '0:34 1',
+      '0:35 はい。',
+      '0:37 2',
+      '0:38 いいえ。',
+      '0:55 番',
+      '0:57 友達に何と言いますか?',
+      '0:59 1',
+      '1:00 どうぞ。',
+      '1:20 3番。今何時?',
+      '1:22 1',
+      '1:23 3時です。',
+      '1:40 4',
+      '1:41 お',
+      '1:42 茶です。',
+      // The next part's header, 問題 not heard.
+      '2:00 4',
+      '2:01 問題4では絵などがありません。',
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(lines));
+    expect(missing).toEqual([]);
+    expect(questions.map((q) => [q.part, q.number, q.start])).toEqual([
+      [3, 1, 25],
+      [3, 2, 55],
+      [3, 3, 80],
+      [3, 4, 100],
+    ]);
+    // An answer's number, said soon after, isn't a question's.
+    expect(questions[0].transcript).toBe('何と言いますか?\n1. はい。\n2. いいえ。');
+    expect(questions[2].transcript).toBe('今何時?\n1. 3時です。');
+    expect(questions[3]).toMatchObject({ transcript: 'お茶です。', end: 103.6 });
+  });
+
+  it('without bells, keeps an answer number said after a pause, counts a pause past a sound, and skips 番目 and a split 番いいもの', () => {
+    const lines = [
+      '0:10 問題4',
+      '0:12 1',
+      '0:12 番いいものは',
+      '0:16 1番です。では始めます。',
+      '0:30 1番どこですか?',
+      '0:44 1',
+      '0:45 駅です。',
+      '0:47 2',
+      '0:48 右です。',
+      '1:00 [音楽]',
+      '1:01 2番',
+      '1:03 2番目の角ですか?',
+      '1:20 3',
+      '1:21 人で行きます。',
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(lines));
+    expect(missing).toEqual([]);
+    expect(questions.map((q) => [q.part, q.number, q.start])).toEqual([
+      [4, 1, 30],
+      [4, 2, 61],
+    ]);
+    // "1" after a 13 s pause is an answer's number, kept.
+    expect(questions[0].transcript).toBe('どこですか?\n1. 駅です。\n2. 右です。');
+    // 2番目 and "3" + 人 (a count) start no question.
+    expect(questions[1].transcript).toBe('2番目の角ですか?\n3人で行きます。');
+  });
+
+  it('takes 番いい as a question number when the captions have bells', () => {
+    const lines = ['0:10 問題1', '0:20 [ベル]', '0:21 1番いい天気ですね。', '0:40 [ベル]', '0:41 2番', '0:42 何時ですか?'].join('\n');
+    expect(draftQuestions(readCaptions(lines)).questions.map((q) => q.number)).toEqual([1, 2]);
+  });
+
+  it('takes a pause for a bell only from 6 s', () => {
+    // "はい。" is said by 0:22.4; the next line comes 5.9 s or 6.1 s after.
+    const draft = (at: string) => draftQuestions(readCaptions(['0:10 問題3', '0:15 では始めます。', '0:20 1番', '0:21 はい。', `${at} 番`, '0:40 いいえ。'].join('\n')));
+    expect(draft('0:28.3').questions.map((q) => q.number)).toEqual([1]);
+    expect(draft('0:28.5').questions.map((q) => q.number)).toEqual([1, 2]);
+  });
+
   it('reads WebVTT captions, dropping the repeated lines', () => {
     const vtt = [
       'WEBVTT',

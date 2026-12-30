@@ -190,6 +190,9 @@ only on screen.
    catches you most (#/listening/go?trap=…). Step 2 is done.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
+   N4 tests 2 and 3 (30 Dec): their captions have no bells, so the draft
+   now takes the pause before a question (or "では始めます") for one;
+   files in the project's files, with notes, words and parts 3-4 answers.
 
 ### Reading manga and books (29 Dec)
 
