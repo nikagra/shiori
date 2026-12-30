@@ -1,7 +1,8 @@
 // A first draft of a listening test from a practice video's captions
 // (scripts/listening-draft.ts). YouTube's automatic Japanese captions mark
 // each question well enough: the part (問題1), a bell ([ベル]) and its
-// number (1番). The draft has each question's times and what was said; the
+// number (1番). Some videos' captions have no bells: there the pause before
+// a question stands for one. The draft has each question's times and what was said; the
 // times and text want a check by ear, and the answers come from the video
 // (Shiori asks you once, the first time you answer).
 //
@@ -18,6 +19,8 @@ export interface CaptionLine {
 }
 
 const BELL = /\[ベル\]/;
+/** Captions without bells: this long a pause (in seconds) before a line stands for one. */
+const PAUSE = 6;
 /** A sound, not speech: [音楽], [拍手]. */
 const SOUND = /^\[[^\]]*\]$/;
 
@@ -131,13 +134,16 @@ function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
  * between the question, the talk and the question asked again), so it ends
  * once the question has been asked again. Practice examples (例, 0) are
  * left out. Sounds ([音楽]) are passed over.
- * A number counts as a question only right after a bell and next in its
- * part (or the one after, so one missed number doesn't lose the rest), so
- * answer numbers (1, 2, 3 in parts 3 and 4) aren't mistaken for one.
+ * A number counts as a question only right after a bell (or, in captions
+ * without bells, a pause) and next in its part (or the one after, so one
+ * missed number doesn't lose the rest), so answer numbers (1, 2, 3 in parts
+ * 3 and 4) aren't mistaken for one. After a pause, "番" alone is the next
+ * question with its number not heard.
  * `missing` lists the questions skipped that way ("2-3"), to find by ear.
  */
 export function draftQuestions(raw: readonly CaptionLine[]): { questions: ListeningQuestionInput[]; missing: string[] } {
   const captions = tidy(raw);
+  const bells = captions.some((l) => BELL.test(l.text));
   const questions: ListeningQuestionInput[] = [];
   const missing: string[] = [];
   let part = 0;
@@ -182,6 +188,7 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       continue;
     }
     if (SOUND.test(line.text)) continue;
+    if (!bells && i > 0 && line.at - saidBy(captions[i - 1]) >= PAUSE) afterBell = true;
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
     let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);
     let rest: string | null = m ? m[2] : null;
@@ -189,6 +196,10 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       m = [line.text, line.text];
       rest = captions[i + 1].text.replace(/^番[。、]?\s*/, '');
       i++;
+    }
+    if (!m && !bells && afterBell && part >= 1 && line.text.startsWith('番')) {
+      m = [line.text, String(last + 1)];
+      rest = line.text.replace(/^番[。、]?\s*/, '');
     }
     const n = m ? Number(m[1]) : 0;
     if (m && afterBell && part >= 1 && (n === last + 1 || n === last + 2)) {

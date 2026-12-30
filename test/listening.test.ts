@@ -465,6 +465,37 @@ describe('a draft from captions', () => {
     expect(questions[2].transcript).toBe('お国はどちらですか?');
   });
 
+  it('takes a pause for the bell in captions without bells, and a lone 番 for the next number', () => {
+    const lines = [
+      '0:10 問題3',
+      '0:15 では始めます。',
+      '0:30 1',
+      '0:30 番',
+      '0:32 何と言いますか?',
+      '0:34 1',
+      '0:35 はい。',
+      '0:37 2',
+      '0:38 いいえ。',
+      '0:55 番',
+      '0:57 友達に何と言いますか?',
+      '0:59 1',
+      '1:00 どうぞ。',
+      '1:20 3番。今何時?',
+      '1:22 1',
+      '1:23 3時です。',
+    ].join('\n');
+    const { questions, missing } = draftQuestions(readCaptions(lines));
+    expect(missing).toEqual([]);
+    expect(questions.map((q) => [q.part, q.number, q.start])).toEqual([
+      [3, 1, 30],
+      [3, 2, 55],
+      [3, 3, 80],
+    ]);
+    // An answer's number, said soon after, isn't a question's.
+    expect(questions[0].transcript).toBe('何と言いますか?\n1. はい。\n2. いいえ。');
+    expect(questions[2].transcript).toBe('今何時?\n1. 3時です。');
+  });
+
   it('reads WebVTT captions, dropping the repeated lines', () => {
     const vtt = [
       'WEBVTT',
