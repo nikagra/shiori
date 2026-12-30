@@ -668,7 +668,11 @@ practised as the exam asks it: once, then a look at what was said.
   shows the answer (Mikita, 24 Dec: it stopped before the question came
   again). Sounds ([音楽]) are passed over, and only the lines YouTube
   repeats from the cue before are dropped, so a bell rung again soon
-  still counts. A number counts only when it's the next one of its part,
+  still counts. Some videos' captions have no bells (N4 tests 2 and 3):
+  there a pause of 6 s before a line, or "では始めます", stands for one,
+  "1番いいものは" (the practice's answer) is no question, and after the
+  pause a "番" or a number alone is the next question, its other half not
+  heard. A number counts only when it's the next one of its part,
   so spoken answers (1, 2, 3) aren't taken for one (the one after next counts
   too, so one missed number doesn't lose the rest of the part; the script
   names the missing ones). In parts 3-4 each answer gets its line, and a
