@@ -145,8 +145,8 @@ p {
 }
 
 /*
- * The bar can never be wider than the screen, whatever the font: its tabs
- * shrink. On the iPhone a fixed element wider than the screen widens the page.
+ * Six tabs share the screen: a tab can shrink below its label, so the labels
+ * can't spill past the bar's edge in a wider font or on a narrower phone.
  */
 .tabbar {
   position: fixed;
@@ -157,8 +157,7 @@ p {
   justify-content: space-around;
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
-  overflow: hidden;
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   z-index: 10;
 }
 
@@ -173,7 +172,7 @@ p {
   padding: 8px 0;
   color: var(--ink-soft);
   text-decoration: none;
-  /* Six tabs on a phone: "Listening" in bold still fits its sixth, in any font (12.75px, about an iPhone tab bar's). */
+  /* Small enough that "Listening" in bold fits a sixth of a 375px phone; narrower, it's cut with an ellipsis. */
   font-size: 0.75rem;
   border-radius: 8px;
 }

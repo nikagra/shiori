@@ -217,10 +217,10 @@ the project's files, never in the repository (it's public).
 
 Mikita: on the Listening tab and in a listening session the bottom bar sat
 mid-screen and moved up as the page scrolled. It went away after he
-restarted the app and signed in to Cloudflare again,
-with no code change: likely a stuck iPhone web view, cause not found. Since
-then the bar's tabs shrink, so with six tabs it can't get wider than the
-screen. If it comes back: note what came just before (back from the
+restarted the app and signed in to Cloudflare again, with no code change:
+likely a stuck iPhone web view; the cause wasn't found. As a safeguard
+for six tabs, a tab can now shrink below its label (cut with an
+ellipsis). If it comes back: note what came just before (back from the
 background, a file picked, signed out) and whether other tabs show it.
 
 ### Fairer leeches (27 Dec)
