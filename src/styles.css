@@ -157,7 +157,7 @@ p {
   justify-content: space-around;
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
   z-index: 10;
 }
 
