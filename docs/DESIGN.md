@@ -1184,15 +1184,14 @@ can join later without a third copy.
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
   practice): the bottom bar is Today · Words · Kanji · Pairs · Listening ·
-  Reading, each
-  tab the home of its kind: Words has pages, practice and lists; Kanji
+  Reading, each tab the home of its kind: Words has pages, practice and lists; Kanji
   (`#/kanji-courses`) each course with its next batch (the first batch, in
   course order, with a kanji not introduced: `nextInCourse`), and test
   practice. The dictionary and Settings are icons at the top right. The
-  bar is sticky at the end of the page rather than fixed: on the iPhone a
-  fixed bar stayed mid-screen and scrolled away with the Listening pages
-  (Mikita, 30 Dec; e2e/tabbar.spec.ts keeps it at the bottom and every
-  label whole).
+  bar is never wider than the screen, whatever the font: its tabs may
+  shrink and cut a label short. On the iPhone a fixed element wider than the
+  screen widens the page (Chromium doesn't show it, so e2e/tabbar.spec.ts
+  checks the bar's narrowest width).
 - **Today** (`#/`) is the day: one daily review of every kind with some
   due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
   each review ends on the next kind still to come with some due:

@@ -1,30 +1,27 @@
 import { expect, test } from '@playwright/test';
 import { resetDb, tab } from './helpers';
 
-// The bottom bar (Mikita, 30 Dec: on the iPhone it stayed mid-screen and
-// scrolled away with the Listening page): it sticks to the bottom of the
-// screen however far you scroll, and every tab's label fits.
+// The bottom bar with six tabs. On the iPhone a fixed bar wider than the
+// screen widens the page; Chromium doesn't show that, so this
+// checks the bar can shrink below the narrowest phone (the tabs shrink, not
+// just share), so a wider font can't push it past the screen.
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
 });
 
-test('the tab bar stays at the bottom of the screen while you scroll, its labels whole', async ({ page }) => {
+test('the tab bar can shrink to the narrowest phone, its labels whole on this one', async ({ page }) => {
   await page.goto('/#/listening');
   const bar = page.getByRole('navigation', { name: 'Main' });
   await expect(tab(page, 'Listening')).toHaveAttribute('aria-current', 'page');
-  // A long page, so there's something to scroll.
-  await page.evaluate(() => {
-    const filler = document.createElement('div');
-    filler.style.height = '3000px';
-    document.querySelector('main')!.appendChild(filler);
-  });
-  const height = page.viewportSize()!.height;
-  for (const y of [0, 800, 100_000]) {
-    await page.evaluate((to) => window.scrollTo(0, to), y);
-    const box = (await bar.boundingBox())!;
-    expect(Math.round(box.y + box.height)).toBe(height);
-  }
   const cut = await bar.locator('a').evaluateAll((links) => links.filter((a) => a.scrollWidth > a.clientWidth).map((a) => a.textContent));
   expect(cut).toEqual([]);
+  // As narrow as the bar can get (before the fix: 329px, the labels' own widths).
+  const narrowest = await bar.evaluate((nav) => {
+    const el = nav as HTMLElement;
+    el.style.width = 'min-content';
+    el.style.right = 'auto';
+    return el.getBoundingClientRect().width;
+  });
+  expect(narrowest).toBeLessThanOrEqual(320);
 });

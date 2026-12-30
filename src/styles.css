@@ -141,15 +141,17 @@ p {
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding: 16px 16px 24px;
+  padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
 }
 
 /*
- * Sticky at the end of the page, not fixed: on the iPhone a fixed bar could
- * stay mid-screen or scroll away with the page (Mikita, 30 Dec, Listening).
+ * The bar can never be wider than the screen, whatever the font: its tabs
+ * shrink. On the iPhone a fixed element wider than the screen widens the page.
  */
 .tabbar {
-  position: sticky;
+  position: fixed;
+  left: 0;
+  right: 0;
   bottom: 0;
   display: flex;
   justify-content: space-around;

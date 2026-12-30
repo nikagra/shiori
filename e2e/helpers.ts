@@ -77,7 +77,7 @@ export async function expectNoHorizontalScroll(page: Page) {
 }
 
 /**
- * The whole page as one picture. The tab bar sticks to the bottom of the
+ * The whole page as one picture. The tab bar is fixed to the bottom of the
  * screen, which a whole-page picture would show partway down, over the
  * content, so here it sits at the end of the page, as it does when you scroll there.
  */
