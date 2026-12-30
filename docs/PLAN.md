@@ -213,6 +213,16 @@ the project's files, never in the repository (it's public).
    as its source (with v0.3 sentences per word); the grammar met while
    reading gathered by level, towards the grammar map.
 
+### The tab bar on the iPhone (30 Dec)
+
+Mikita: on the Listening tab and in a listening session the bottom bar sat
+mid-screen and moved up as the page scrolled. It went away after he
+restarted the app and signed in to Cloudflare again, with no code change:
+likely a stuck iPhone web view; the cause wasn't found. As a safeguard
+for six tabs, a tab can now shrink below its label (cut with an
+ellipsis). If it comes back: note what came just before (back from the
+background, a file picked, signed out) and whether other tabs show it.
+
 ### Fairer leeches (27 Dec)
 
 Mikita: misses never stopped adding up, so any word could end as a leech;

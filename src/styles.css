@@ -144,6 +144,10 @@ p {
   padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
 }
 
+/*
+ * Six tabs share the screen: a tab can shrink below its label, so the labels
+ * can't spill past the bar's edge in a wider font or on a narrower phone.
+ */
 .tabbar {
   position: fixed;
   left: 0;
@@ -153,23 +157,29 @@ p {
   justify-content: space-around;
   border-top: 1px solid var(--line);
   background: var(--surface);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
   z-index: 10;
 }
 
+/* The tabs share a phone's width: a label too long for its share is cut short, not spilled. */
 .tabbar__item {
   flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-align: center;
-  padding: 8px 4px;
+  padding: 8px 0;
   color: var(--ink-soft);
   text-decoration: none;
-  font-size: 0.85rem;
+  /* Small enough that "Listening" in bold fits a sixth of a 375px phone; narrower, it's cut with an ellipsis. */
+  font-size: 0.75rem;
   border-radius: 8px;
 }
 
 .tabbar__item--active {
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .stack {
