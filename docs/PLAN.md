@@ -191,6 +191,9 @@ only on screen.
    catches you most (#/listening/go?trap=…). Step 2 is done.
 3. N4 tests and a whole section timed, every two weeks or so. Later,
    maybe: dialogues written from your words and read by a voice.
+   N4 tests 2 and 3 (30 Dec): their captions have no bells, so the draft
+   now takes the pause before a question (or "では始めます") for one;
+   files in the project's files, with notes, words and parts 3-4 answers.
    The exam (30 Dec): every 14 days a whole test you haven't heard (the
    newest of the day's level, which the day's questions leave aside), each
    question once with 12 s (parts 1-2) or 8 s (3-4) to answer, then the
@@ -220,6 +223,16 @@ the project's files, never in the repository (it's public).
 2. Next: a word added from a bubble keeps its sentence and the chapter
    as its source (with v0.3 sentences per word); the grammar met while
    reading gathered by level, towards the grammar map.
+
+### The tab bar on the iPhone (30 Dec)
+
+Mikita: on the Listening tab and in a listening session the bottom bar sat
+mid-screen and moved up as the page scrolled. It went away after he
+restarted the app and signed in to Cloudflare again, with no code change:
+likely a stuck iPhone web view; the cause wasn't found. As a safeguard
+for six tabs, a tab can now shrink below its label (cut with an
+ellipsis). If it comes back: note what came just before (back from the
+background, a file picked, signed out) and whether other tabs show it.
 
 ### Fairer leeches (27 Dec)
 
