@@ -468,9 +468,10 @@ describe('a draft from captions', () => {
   it('takes a pause for the bell in captions without bells, and a lone 番 or number for the next question', () => {
     const lines = [
       '0:10 問題3',
-      '0:15 では始めます。',
-      '0:30 1',
-      '0:30 番',
+      '0:15 1番いいものは',
+      '0:22 4番です。では始めます。',
+      '0:25 1',
+      '0:25 番',
       '0:32 何と言いますか?',
       '0:34 1',
       '0:35 はい。',
@@ -490,7 +491,7 @@ describe('a draft from captions', () => {
     const { questions, missing } = draftQuestions(readCaptions(lines));
     expect(missing).toEqual([]);
     expect(questions.map((q) => [q.part, q.number, q.start])).toEqual([
-      [3, 1, 30],
+      [3, 1, 25],
       [3, 2, 55],
       [3, 3, 80],
       [3, 4, 100],

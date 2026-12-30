@@ -137,8 +137,8 @@ function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
  * A number counts as a question only right after a bell (or, in captions
  * without bells, a pause) and next in its part (or the one after, so one
  * missed number doesn't lose the rest), so answer numbers (1, 2, 3 in parts
- * 3 and 4) aren't mistaken for one. Without bells, after a pause, "番" alone
- * or the next number alone is the next question.
+ * 3 and 4) aren't mistaken for one. Without bells, after a pause or "では始めます",
+ * "番" alone or the next number alone is the next question.
  * `missing` lists the questions skipped that way ("2-3"), to find by ear.
  */
 export function draftQuestions(raw: readonly CaptionLine[]): { questions: ListeningQuestionInput[]; missing: string[] } {
@@ -189,8 +189,14 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
     }
     if (SOUND.test(line.text)) continue;
     if (!bells && i > 0 && line.at - saidBy(captions[i - 1]) >= PAUSE) afterBell = true;
+    // Without bells, "では始めます" (now we begin) leads to a part's first question.
+    if (!bells && /では始めます。?$/.test(line.text)) {
+      afterBell = true;
+      continue;
+    }
     // "3番。あそこに…", "1番", or "3" on one line and "番…" on the next.
-    let m = line.text.match(/^(\d+)\s*番[。、]?\s*(.*)$/);
+    // Not "1番いいものは…" (the best one is…), said after each practice question.
+    let m = line.text.match(/^(\d+)\s*番(?!いい)[。、]?\s*(.*)$/);
     let rest: string | null = m ? m[2] : null;
     if (!m && /^\d+$/.test(line.text) && captions[i + 1]?.text.startsWith('番')) {
       m = [line.text, line.text];
