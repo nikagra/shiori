@@ -137,8 +137,8 @@ function tidy(captions: readonly CaptionLine[]): CaptionLine[] {
  * A number counts as a question only right after a bell (or, in captions
  * without bells, a pause) and next in its part (or the one after, so one
  * missed number doesn't lose the rest), so answer numbers (1, 2, 3 in parts
- * 3 and 4) aren't mistaken for one. After a pause, "番" alone is the next
- * question with its number not heard.
+ * 3 and 4) aren't mistaken for one. Without bells, after a pause, "番" alone
+ * or the next number alone is the next question.
  * `missing` lists the questions skipped that way ("2-3"), to find by ear.
  */
 export function draftQuestions(raw: readonly CaptionLine[]): { questions: ListeningQuestionInput[]; missing: string[] } {
@@ -197,9 +197,12 @@ export function draftQuestions(raw: readonly CaptionLine[]): { questions: Listen
       rest = captions[i + 1].text.replace(/^番[。、]?\s*/, '');
       i++;
     }
-    if (!m && !bells && afterBell && part >= 1 && line.text.startsWith('番')) {
-      m = [line.text, String(last + 1)];
-      rest = line.text.replace(/^番[。、]?\s*/, '');
+    if (!m && !bells && afterBell && part >= 1) {
+      // Without bells, after a pause: "番" with its number not heard, or the number without its 番.
+      if (line.text.startsWith('番')) {
+        m = [line.text, String(last + 1)];
+        rest = line.text.replace(/^番[。、]?\s*/, '');
+      } else if (line.text === String(last + 1)) m = [line.text, line.text];
     }
     const n = m ? Number(m[1]) : 0;
     if (m && afterBell && part >= 1 && (n === last + 1 || n === last + 2)) {

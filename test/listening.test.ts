@@ -465,7 +465,7 @@ describe('a draft from captions', () => {
     expect(questions[2].transcript).toBe('お国はどちらですか?');
   });
 
-  it('takes a pause for the bell in captions without bells, and a lone 番 for the next number', () => {
+  it('takes a pause for the bell in captions without bells, and a lone 番 or number for the next question', () => {
     const lines = [
       '0:10 問題3',
       '0:15 では始めます。',
@@ -483,6 +483,9 @@ describe('a draft from captions', () => {
       '1:20 3番。今何時?',
       '1:22 1',
       '1:23 3時です。',
+      '1:40 4',
+      '1:41 お',
+      '1:42 茶です。',
     ].join('\n');
     const { questions, missing } = draftQuestions(readCaptions(lines));
     expect(missing).toEqual([]);
@@ -490,6 +493,7 @@ describe('a draft from captions', () => {
       [3, 1, 30],
       [3, 2, 55],
       [3, 3, 80],
+      [3, 4, 100],
     ]);
     // An answer's number, said soon after, isn't a question's.
     expect(questions[0].transcript).toBe('何と言いますか?\n1. はい。\n2. いいえ。');
