@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { listeningGoHref } from '../nav';
+import { listeningExamHref, listeningGoHref } from '../nav';
 import { plural } from './ui';
 import { listeningStreak, LISTENING_PER_DAY, type ListeningToday } from '../../shared/listening';
 
@@ -51,6 +51,11 @@ export function ListeningCard({ day }: { day: ListeningToday }) {
       ) : (
         <p data-testid="listening-all-done">
           Every question is answered. <a href="#/listening">Add another test</a>.
+        </p>
+      )}
+      {day.exam && (
+        <p data-testid="listening-exam-due">
+          <a href={listeningExamHref()}>{day.exam === 'going' ? 'Go on with your exam' : 'An exam is due: a whole test, timed'}</a>
         </p>
       )}
       <ListeningStreak answeredAt={day.answeredAt} />

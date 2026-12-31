@@ -346,3 +346,45 @@ test('Listening: a test added again is updated, keeping your answers; deleting i
   await page.getByRole('button', { name: 'Delete test' }).click();
   await expect(page.getByTestId('listening-empty')).toBeVisible();
 });
+
+test('Listening: the exam, a whole test in a row, each answer timed, then the score by part and the answers', async ({ page, request }, testInfo) => {
+  expect((await request.post('/api/listening/tests', { data: { tests: [TEST_FILE] } })).ok()).toBeTruthy();
+  await page.goto('/');
+  await expect(page.getByTestId('listening-exam-due')).toHaveText('An exam is due: a whole test, timed');
+  await page.goto('/#/listening');
+  const card = page.getByTestId('listening-exam-card');
+  await expect(card.getByTestId('listening-exam-start')).toHaveText('Take the exam: N5 practice test 1, 4 questions, about 3 min');
+  await shot(page, testInfo, '199-listening-exam-card');
+  await card.getByTestId('listening-exam-start').click();
+  await page.getByTestId('listening-exam-begin').click();
+
+  // The first plays on a tap; each answer picked plays the next by itself.
+  await expect(page.getByTestId('listening-exam-position')).toHaveText('1 of 4');
+  await expect(page.getByTestId('listening-exam-pick-1')).toHaveCount(0);
+  await page.getByTestId('listening-exam-play').click();
+  await expect(page.getByTestId('listening-exam-left')).toContainText('s left');
+  await shot(page, testInfo, '200-listening-exam-pick');
+  await page.getByTestId('listening-exam-pick-3').click();
+  await expect(page.getByTestId('listening-exam-position')).toHaveText('2 of 4');
+  await page.getByTestId('listening-exam-pick-2').click();
+  // Part 3: the time runs out, no answer; the next plays.
+  await expect(page.getByTestId('listening-exam-position')).toHaveText('3 of 4');
+  await expect(page.getByTestId('listening-exam-left')).toBeVisible();
+  await expect(page.getByTestId('listening-exam-position')).toHaveText('4 of 4', { timeout: 12_000 });
+  await page.getByTestId('listening-exam-pick-2').click();
+
+  // The score: part 3's answer isn't in the file, so it's to tell.
+  await expect(page.getByTestId('listening-exam-score')).toHaveText('2 of 3 right, 1 to tell');
+  await expect(page.getByTestId('listening-exam-part')).toHaveText(['問題1 Task1 of 2', '問題3 What do you say 1 to tell', '問題4 Quick reply1 of 1']);
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '201-listening-exam-score');
+  await page.getByTestId('listening-exam-review').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('Right: 3.');
+  await page.getByTestId('listening-next').click();
+  await expect(page.getByTestId('listening-result')).toHaveText('You picked 2. The answer is 1.');
+
+  // Taken: on the card with its score, the next not due for two weeks (and no test left to take).
+  await page.goto('/#/listening');
+  await expect(card.getByTestId('listening-exams-taken')).toContainText('2 of 3 right, 1 to tell');
+  await expect(card.getByTestId('listening-exam-none')).toBeVisible();
+});

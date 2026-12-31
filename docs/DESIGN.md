@@ -747,6 +747,32 @@ practised as the exam asks it: once, then a look at what was said.
   file again puts back the file's end); too early, before you pick, plays
   the rest at once.
 
+- **The exam** (`#/listening/exam`, `ListeningExamCard`, `ListeningExam`;
+  migration 0024; Mikita, 22 Dec: a whole section timed, every two weeks
+  or so). Every `EXAM_EVERY_DAYS` (14) days after the last one finished, a
+  whole test you haven't heard, as in the JLPT: each question plays once,
+  then `EXAM_ANSWER_TIME` seconds to pick (12 in parts 1-2, 8 in 3-4);
+  when the time runs out it counts as no answer and the next question
+  plays by itself (the first waits for a tap: a phone plays only after
+  one). The test is the newest of the day's level with no answer and no
+  exam (chosen 30 Dec, for Mikita to change if he likes: a test you
+  haven't heard, so the score says how ready you are), and the day's
+  questions, trap rounds too, leave it aside while they have others (they
+  go oldest first), and an exam's test while it goes on. One exam at a
+  time (a unique index); leaving keeps its place, and the question you
+  were on plays again. "End the exam here" ends it where it is, when the
+  video won't play: the questions not reached stay unheard. A pick is also
+  the question's first answer (`listening_answers`), so it counts for the
+  day, the streak and "What catches you"; no answer in time keeps none,
+  even with a pick sent after it, and going through the answers asks for
+  it then. It's due all of the study day that holds the moment 14 days
+  after the last one finished. At the end, the score by part (right of those whose
+  answer the file knows, the rest to tell), then the answers gone through
+  one by one as the day's are (`QuestionCard`), telling those the file
+  lacks. The card on the Listening tab says when the next is due (it can
+  be taken early), and lists the exams taken with their scores; Today's
+  listening card says when one is due or going on.
+
 ### Reading (`shared/reading.ts`, `shared/fileWords.ts`, `worker/reading.ts`, Reading, ReadingChapter, FileWords, AddFromFile)
 
 Mikita, 29 Dec 2026: he reads manga (Kimetsu no Yaiba) and books on paper
@@ -1284,6 +1310,10 @@ can join later without a third copy.
   `notes` JSON and `answer_told`, migration `0021_listening_notes`;
   `words` JSON, migration `0022_listening_words`), and
   your first answer to each (Listening above).
+- `listening_exams` and `listening_exam_answers` (migration
+  `0024_listening_exams`): each exam's test (one exam a test), when it
+  started and finished, and what you picked for each question (NULL: no
+  answer in time).
 - `reading_chapters`, `reading_pages` and `reading_bubbles` (migration
   `0023_reading`): each chapter's kind, work, volume, number, title, the
   page you're on (`at_page`) and `finished_at`; its pages' book page

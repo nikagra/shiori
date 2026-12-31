@@ -33,8 +33,11 @@ export function Triage() {
 
   const load = useCallback(() => {
     if (!lists) return;
+    // A list picked while the last one loads: only the newest answer counts.
+    let stale = false;
     api.triage(from).then(
       (r) => {
+        if (stale) return;
         // This list is done: fresh counts move on to all lists.
         if (r.words.length === 0 && from !== null) {
           api.lists().then(setLists, (e: Error) => setError(e.message));
@@ -46,8 +49,13 @@ export function Triage() {
         setRevealed(false);
         setMoved('');
       },
-      (e: Error) => setError(e.message),
+      (e: Error) => {
+        if (!stale) setError(e.message);
+      },
     );
+    return () => {
+      stale = true;
+    };
   }, [lists, from]);
   useEffect(load, [load]);
 

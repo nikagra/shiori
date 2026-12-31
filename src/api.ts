@@ -12,7 +12,7 @@ import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
 import type { Chapter, ChapterInput, ChapterSummary } from '../shared/reading';
-import type { ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, ListeningWordShown, TrapKind } from '../shared/listening';
+import type { ListeningExam, ListeningExams, ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, ListeningWordShown, TrapKind } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
 
 export type Direction = 'jp_en' | 'en_jp';
@@ -405,6 +405,13 @@ export const api = {
     call<ListeningToday>('GET', `/listening/today?${dayQuery()}${more ? `&more=${more}` : ''}${trap ? `&trap=${trap}` : ''}`),
   /** "What catches you": your answers by part and by trap. */
   listeningStats: () => call<ListeningStats>('GET', '/listening/stats'),
+  /** The exam card: one going on, the next, when it's due, the ones taken. */
+  listeningExams: () => call<ListeningExams>('GET', `/listening/exams?${dayQuery()}`),
+  startListeningExam: (testId: number) => call<ListeningExam>('POST', '/listening/exams', { testId }),
+  listeningExam: (id: number) => call<ListeningExam>('GET', `/listening/exams/${id}`),
+  /** What you picked for an exam's question; null when the time ran out. */
+  finishListeningExam: (id: number) => call<ListeningExam>('POST', `/listening/exams/${id}/finish`),
+  answerListeningExam: (id: number, questionId: number, picked: number | null) => call<{ finished: boolean }>('POST', `/listening/exams/${id}/answers`, { questionId, picked }),
   /** Your answer (the first one counts): the right one and what was said. */
   answerListening: (questionId: number, picked: number) => call<ListeningResult>('POST', `/listening/questions/${questionId}/answer`, { picked }),
   /** The level of the day's questions: one, null for every level, or 'auto' (the hardest with questions left). */

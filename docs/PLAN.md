@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-29)
+## Status (2026-12-30)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -37,7 +37,8 @@ here (status notes and finished steps up to 17 Dec 2026), see
   heard once; three a day on Today with a streak, the answer and what was
   said after you pick, again slower; what decides it and why not the
   others, the question's words to add to a list, the level of the day
-  (N4 first). Tests come in as a file drafted from a video's captions
+  (N4 first), and every two weeks an exam: a whole test you haven't heard,
+  each answer timed. Tests come in as a file drafted from a video's captions
   (`npm run listening:draft`).
 - **Reading**: a chapter of a manga or book read beside your own paper
   copy, page by page and bubble by bubble: furigana over kanji you don't
@@ -193,6 +194,13 @@ only on screen.
    N4 tests 2 and 3 (30 Dec): their captions have no bells, so the draft
    now takes the pause before a question (or "では始めます") for one;
    files in the project's files, with notes, words and parts 3-4 answers.
+   The exam (30 Dec): every 14 days a whole test you haven't heard (the
+   newest of the day's level, which the day's questions leave aside), each
+   question once with 12 s (parts 1-2) or 8 s (3-4) to answer, then the
+   score by part and the answers gone through; Today says when one is
+   due. Migration `0024_listening_exams`: **run `npm run db:migrate:local`
+   after pulling**. **To check on the iPhone**: that each question after
+   the first plays by itself.
 
 ### Reading manga and books (29 Dec)
 

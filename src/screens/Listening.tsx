@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { ListeningCard, useListeningToday } from '../components/ListeningToday';
 import { ListeningStatsCard } from '../components/ListeningStats';
+import { ListeningExamCard } from '../components/ListeningExamCard';
 import { AddFromFile, addedSaying } from '../components/AddFromFile';
 import { DangerButton, Notice, plural } from '../components/ui';
 import { LISTENING_LEVELS, parseListeningFile, type ListeningLevel, type ListeningTestSummary, type ListeningToday } from '../../shared/listening';
 
 // The Listening tab (#/listening; shared/listening.ts): today's questions,
-// what catches you, the practice tests by level with how you've done, and
+// the exam every two weeks, what catches you, the practice tests by level with how you've done, and
 // adding tests from a file made from a video's captions.
 
 export function Listening() {
@@ -33,6 +34,7 @@ export function Listening() {
       <p className="muted small">JLPT practice tests, a few questions a day. Each question plays once, as in the exam.</p>
       {day && day.total > 0 && <ListeningCard day={day} />}
       {day && day.levels.length > 1 && <DayLevel day={day} onChanged={changed} />}
+      {day && day.total > 0 && <ListeningExamCard version={version} />}
       <ListeningStatsCard version={version} />
       {tests.length === 0 && (
         <Notice>
