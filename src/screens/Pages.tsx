@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, type ListSummary, type PageSummary, type Stats } from '../api';
-import { Notice, plural } from '../components/ui';
+import { BackLink, Notice, plural } from '../components/ui';
 import { useOnSheetClosed } from '../components/DictSheet';
 import { navigate } from '../nav';
 import { useSettings } from '../settings';
@@ -74,6 +74,7 @@ export function Pages() {
 
   return (
     <div className="stack">
+      <BackLink href="#/study">Study</BackLink>
       <h1>Words</h1>
 
       {inProgress.length > 0 && (

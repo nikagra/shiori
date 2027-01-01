@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, resetDb, seedWords, shot, tab } from './helpers';
+import { expectNoHorizontalScroll, openStudy, resetDb, seedWords, shot } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
@@ -32,7 +32,7 @@ test('settings live in one place, at the top, and Today is only about studying',
   await expect(audio.getByLabel(/Listening practice/)).toBeChecked();
   await expect(sizes.getByRole('button', { name: '10' })).toHaveAttribute('aria-pressed', 'true');
 
-  await tab(page, 'Words').click();
+  await openStudy(page, 'Words');
   await expect(page.getByTestId('page-size')).toHaveText('10 words per page, 12 new words a day (0 today). Change them in Settings.');
   await expect(page.getByRole('group', { name: 'Words per page' })).toHaveCount(0);
   await shot(page, testInfo, '51-pages-size-from-settings');
@@ -53,13 +53,13 @@ test('new words a day: set once for every device, and Pages asks past it', async
   await expect(newWords.getByLabel('New words a day')).toHaveValue('8');
   await shot(page, testInfo, '54-settings-new-words');
 
-  await tab(page, 'Words').click();
+  await openStudy(page, 'Words');
   await expect(page.getByTestId('page-size')).toContainText('8 new words a day (0 today)');
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.locator('.page-cell')).toHaveCount(12);
 
   // 12 started today, over the 8: Pages asks before another.
-  await tab(page, 'Words').click();
+  await openStudy(page, 'Words');
   await expect(page.getByText("You've started 12 new words today, your daily 8.")).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start a new page' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Pick the words yourself' })).toHaveCount(0);

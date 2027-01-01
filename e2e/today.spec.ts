@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, graduatePage, introduced, resetDb, seedWords, shot, tab } from './helpers';
+import { expectNoHorizontalScroll, graduatePage, introduced, openStudy, resetDb, seedWords, shot, tab } from './helpers';
 
-// Today (#/), Words and Kanji (Mikita, 17 Dec 2026): a tab for each kind of
-// practice, one daily review across them on Today, what to learn next of
-// each, and the dictionary and settings at the top.
+// Today (#/) and Study (Mikita, 17 Dec 2026 and 1 Jan 2027): one daily
+// review across every kind of practice on Today, what to learn next of each,
+// Words, Kanji and Pairs under Study, and the dictionary and settings at the top.
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
@@ -39,8 +39,24 @@ test('Today: one daily review of words and kanji, and what to learn next of each
   await expect(page.getByRole('dialog', { name: 'Dictionary' }).getByRole('heading', { name: 'Dictionary' })).toBeVisible();
   await page.getByRole('button', { name: 'Close the dictionary' }).click();
 
-  // Words: pages, practice and lists in one tab.
-  await tab(page, 'Words').click();
+  // Study: a card for each kind you learn, with what's next of it and the way to its screens.
+  await tab(page, 'Study').click();
+  await expect(page).toHaveURL(/#\/study$/);
+  await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('study-card')).toHaveCount(3);
+  const words = page.getByRole('region', { name: 'Words' });
+  await expect(words.getByTestId('learn-words')).toContainText('New page from Manga · 2 waiting');
+  await expect(words.getByRole('link', { name: /Lists/ })).toHaveAttribute('href', '#/lists');
+  const kanji = page.getByRole('region', { name: 'Kanji' });
+  await expect(kanji.getByTestId('study-course')).toContainText('Sakura N4 · L1 batch 1');
+  await expect(kanji.getByRole('link', { name: /Kanji test practice/ })).toHaveAttribute('href', '#/kanji-test');
+  await expect(page.getByRole('region', { name: 'Pairs' }).getByRole('link').first()).toHaveAttribute('href', '#/pairs');
+  await expectNoHorizontalScroll(page);
+  await shot(page, testInfo, '163-study');
+
+  // Words: pages, practice and lists, under Study.
+  await openStudy(page, 'Words');
+  await expect(page.getByRole('link', { name: '‹ Study' })).toHaveAttribute('href', '#/study');
   await expect(page).toHaveURL(/#\/words$/);
   await expect(page.getByRole('heading', { name: 'Words', exact: true })).toBeVisible();
   await expect(page.getByTestId('learned-pages')).toContainText('Learned pages (1)');
@@ -50,10 +66,10 @@ test('Today: one daily review of words and kanji, and what to learn next of each
   await shot(page, testInfo, '161-words-tab');
   await page.getByRole('link', { name: /All lists/ }).click();
   await expect(page.getByRole('heading', { name: 'Lists', exact: true })).toBeVisible();
-  await expect(tab(page, 'Words')).toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
 
   // Kanji: each course with its next batch, and test practice.
-  await tab(page, 'Kanji').click();
+  await openStudy(page, 'Kanji');
   await expect(page.getByTestId('learn-batch')).toHaveText('Learn batch 1');
   await expect(page.getByTestId('kanji-course')).toContainText('2 of 200 kanji introduced');
   await expect(page.getByTestId('kanji-test-card')).toBeVisible();
@@ -94,8 +110,8 @@ test('Today with a page under way, and with nothing to review or learn', async (
   await expect(page.getByTestId('learn-words')).toContainText('No words waiting');
   await expect(page.getByTestId('learn-words')).toHaveAttribute('href', '#/dict');
 
-  // #/kanji alone is the dictionary's kanji search, so the search icon is marked, not the Kanji tab.
+  // #/kanji alone is the dictionary's kanji search, so the search icon is marked, not the Study tab.
   await page.goto('/#/kanji');
   await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
-  await expect(tab(page, 'Kanji')).not.toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Study')).not.toHaveAttribute('aria-current', 'page');
 });

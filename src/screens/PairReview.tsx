@@ -10,7 +10,7 @@ import { checkPair, PAIR_SIDE_LABELS, PAIRS_PER_GO, type PairReviewItem, type Pa
 // each, as Mikita's notepad asks them both ways. The pair shown in its
 // order, recall its meanings and show them; or its meanings shown, type the
 // pair in its order. The last part of Today's daily review, and on its own
-// from the Pairs tab. A missed pair comes back later in the session as
+// from Pairs. A missed pair comes back later in the session as
 // practice (not graded), as words and kanji do.
 
 type SessionPair = PairReviewItem & { retry?: number };

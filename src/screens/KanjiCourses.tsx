@@ -5,7 +5,7 @@ import { KanjiTestCard } from '../components/KanjiTestCard';
 import { batchHref, courseHref, lessonHref } from '../nav';
 import { batches, lessonName, MAX_COURSE_TEXT, nextInCourse, MAX_LINKS, type CourseSummary, type LessonSummary } from '../../shared/kanjiCourse';
 
-// Kanji courses (#/kanji-courses, the Kanji tab; Mikita, 8 Dec 2026): a class's or a book's
+// Kanji courses (#/kanji-courses, under Study; Mikita, 8 Dec 2026): a class's or a book's
 // kanji in lessons. Lessons are made here: a lesson's kanji are attached on
 // its page, and words are linked from a list at once (Link words to lessons)
 // or one by one (the Kanji lessons in a word's editor; a word can be in several). The words stay in their own lists.
@@ -51,7 +51,7 @@ function ListSelect({ lists, value, onChange, label }: { lists: ListSummary[]; v
 }
 
 /**
- * The Kanji tab (#/kanji-courses; Mikita, 17 Dec 2026: courses were hard to
+ * The Kanji screen (#/kanji-courses; Mikita, 17 Dec 2026: courses were hard to
  * find): each course with its next batch to learn, then test practice, then
  * a new course.
  */
@@ -62,6 +62,7 @@ export function KanjiCourses() {
 
   return (
     <div className="stack">
+      <BackLink href="#/study">Study</BackLink>
       <h1>Kanji</h1>
       {error && <Notice kind="error">{error}</Notice>}
       {!courses ? (
@@ -100,7 +101,7 @@ export function KanjiCourses() {
   );
 }
 
-/** A course on the Kanji tab: how far you are, and its next batch to learn. */
+/** A course on the Kanji screen: how far you are, and its next batch to learn. */
 function CourseCard({ course }: { course: CourseSummary }) {
   const total = kanjiCount(course);
   const introduced = course.lessons.reduce((n, l) => n + l.introduced, 0);

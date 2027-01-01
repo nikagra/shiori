@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, FIXTURE, resetDb, shot, tab } from './helpers';
+import { expectNoHorizontalScroll, FIXTURE, openStudy, resetDb, shot, tab } from './helpers';
 
 test.beforeEach(async ({ request }) => {
   await resetDb(request);
@@ -53,7 +53,7 @@ test('import a Renshuu export, then sort words by recalling them', async ({ page
   await expect(page.getByTestId('due-words')).toHaveText('1 word');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '05-home-after-check');
-  await tab(page, 'Words').click();
+  await openStudy(page, 'Words');
   await expect(page.getByTestId('words-to-check')).toContainText('43 imported, to check');
 });
 

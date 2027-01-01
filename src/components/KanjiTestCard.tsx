@@ -3,7 +3,7 @@ import { api } from '../api';
 import { hashFor } from '../nav';
 import { nearestTest, testIn, type KanjiTestPlan } from '../../shared/kanjiTest';
 
-// The way into kanji test practice (#/kanji-test): on the Kanji tab always,
+// The way into kanji test practice (#/kanji-test): on the Kanji screen always,
 // on Today while a test is coming up, with how many days are left to the nearest.
 
 export function KanjiTestCard({ onlyBeforeTest = false }: { onlyBeforeTest?: boolean }) {

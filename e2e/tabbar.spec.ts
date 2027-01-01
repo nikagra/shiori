@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { resetDb, tab } from './helpers';
 
-// The bottom bar with six tabs: every label fits on this phone, and when the
+// The bottom bar with four tabs: every label fits on this phone, and when the
 // bar is narrower than its labels (a wider font, a smaller phone) the tabs
 // shrink and cut their labels short, rather than spill past its edge.
 

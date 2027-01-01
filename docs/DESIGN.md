@@ -1215,13 +1215,18 @@ can join later without a third copy.
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
-  practice): the bottom bar is Today · Words · Kanji · Pairs · Listening ·
-  Reading, each tab the home of its kind: Words has pages, practice and
-  lists; Kanji (`#/kanji-courses`) each course with its next batch (the first batch, in
-  course order, with a kanji not introduced: `nextInCourse`), and test
-  practice. The dictionary and Settings are icons at the top right. Six tabs
-  share the bar: a tab can shrink below its label, which is then cut short
-  rather than spilled past the bar's edge (e2e/tabbar.spec.ts).
+  practice; 1 Jan: six tabs were too many, and he mostly uses Today): the
+  bottom bar is Today · Study · Listening · Reading. Study (`#/study`) is a
+  card per kind you learn, Words, Kanji and Pairs (and later Grammar), with
+  its next thing to learn (`components/LearnNext.tsx`, the same rows as
+  Today's Learn new) and a heading that opens its screens: Words has pages,
+  practice and lists; Kanji (`#/kanji-courses`) each course with its next
+  batch (the first batch, in course order, with a kanji not introduced:
+  `nextInCourse`), and test practice; Pairs its sets. Those screens start
+  with "‹ Study" and keep Study marked in the bar. The dictionary and
+  Settings are icons at the top right. A tab can shrink below its label,
+  which is then cut short rather than spilled past the bar's edge
+  (e2e/tabbar.spec.ts).
 - **Today** (`#/`) is the day: one daily review of every kind with some
   due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
   each review ends on the next kind still to come with some due:
