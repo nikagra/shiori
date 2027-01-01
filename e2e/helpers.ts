@@ -94,8 +94,16 @@ export async function typeItOnce(page: Page, kana: string) {
   await once.getByRole('button', { name: 'Check' }).click();
 }
 
-/** A tab of the bottom bar: Today, Words, Kanji, Pairs, Listening or Reading. */
-export const tab = (page: Page, name: 'Today' | 'Words' | 'Kanji' | 'Pairs' | 'Listening' | 'Reading') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+/** A tab of the bottom bar: Today, Study, Listening or Reading. */
+export const tab = (page: Page, name: 'Today' | 'Study' | 'Listening' | 'Reading') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+
+/** Words, Kanji or Pairs, through the Study tab: its card's heading opens it. */
+export async function openStudy(page: Page, kind: 'Words' | 'Kanji' | 'Pairs') {
+  await tab(page, 'Study').click();
+  await page.getByRole('region', { name: kind }).getByRole('link').first().click();
+  await expect(page.getByRole('heading', { level: 1, name: kind })).toBeVisible();
+  await expect(page.getByRole('link', { name: '‹ Study' })).toHaveAttribute('href', '#/study');
+}
 
 /** Sakura N4's word list with 明るい and 夜, both looked up (for their furigana), and 明 (L2) and 夜 (L10) introduced yesterday. */
 export async function introduced(request: APIRequestContext) {

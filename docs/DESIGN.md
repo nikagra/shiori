@@ -210,7 +210,7 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   closes it. On the dictionary's own page (`#/dict`, `#/kanji/構`) its links
   stay pages, and Add many words is always a page.
 - **The Dictionary screen** (`#/dict`; the search icon and other
-  dictionary links open it in the sheet above; the Words tab's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
+  dictionary links open it in the sheet above; the Words screen's "Add words"; a list's "Add a word" opens `#/dict?list=<id>`, which is
   also the list Add to list starts on; otherwise it's the last list you
   added to from the Dictionary on its own; old `#/add`
   links still work): look up first, add second (Mikita, 28 Oct). The query
@@ -232,7 +232,7 @@ Each list opens to its words (`#/lists/<id>`), in the order they came in (a word
   a memory hook's parts link to theirs (not while the hook has unsaved
   text). The search icon starts a
   fresh search; remembered results show at once on Back and are fetched
-  again, so "yours" badges stay right. Check is on the Words tab, and on Today
+  again, so "yours" badges stay right. Check is on the Words screen (under Study), and on Today
   while no words wait for a page.
 - **Add many words** (`#/dict/many`, `shared/bulkAdd.ts`, AddMany; from
   the Dictionary, a list's "Add many" with `?list=`, and a kanji lesson's
@@ -564,7 +564,7 @@ FSRS (kanji cards come after the test).
   lessons; a new or edited test covers the lessons picked. Coming in, the
   lessons are the test asked for (`?test=`) or the nearest; with no test,
   every lesson, as before.
-- **Ways in**: a Kanji test card on the Kanji tab, and on Today while a test is
+- **Ways in**: a Kanji test card on the Kanji screen (under Study), and on Today while a test is
   coming up, named and counting down to the nearest ("Test in 13 days");
   its link prepares for that test. The course is a setting (`kanji_test`);
   the list is the course's own.
@@ -863,7 +863,7 @@ touching misses, grades or the schedule.
   page again" in a drill or in practice opens the same view (`StudyPage`,
   shared with the page; Mikita, 3 Nov), so going back to the page can be
   testing yourself again rather than reading it.
-- **Practise** (`#/practise`, the Words tab's Practise card): tick one or more
+- **Practise** (`#/practise`, the Words screen's Practise card, and on Study): tick one or more
   learned pages; `#/practise/3,5` drills their words as the shuffled step
   does (both directions, a word's two directions apart, misses typed once
   and back after `MISS_GAP` cards), but the page is hidden until "Where is
@@ -1215,13 +1215,18 @@ can join later without a third copy.
   drill uses `RevealButtons` and keeps its own Missed / Got it, as nothing
   it answers is a grade.
 - **Tabs** (Mikita, 17 Dec: words, kanji and verb pairs are equal kinds of
-  practice): the bottom bar is Today · Words · Kanji · Pairs · Listening ·
-  Reading, each tab the home of its kind: Words has pages, practice and
-  lists; Kanji (`#/kanji-courses`) each course with its next batch (the first batch, in
-  course order, with a kanji not introduced: `nextInCourse`), and test
-  practice. The dictionary and Settings are icons at the top right. Six tabs
-  share the bar: a tab can shrink below its label, which is then cut short
-  rather than spilled past the bar's edge (e2e/tabbar.spec.ts).
+  practice; 1 Jan: six tabs were too many, and he mostly uses Today): the
+  bottom bar is Today · Study · Listening · Reading. Study (`#/study`) is a
+  card per kind you learn, Words, Kanji and Pairs (and later Grammar), with
+  its next thing to learn (`components/LearnNext.tsx`, the same rows as
+  Today's Learn new) and a heading that opens its screens: Words has pages,
+  practice and lists; Kanji (`#/kanji-courses`) each course with its next
+  batch (the first batch, in course order, with a kanji not introduced:
+  `nextInCourse`), and test practice; Pairs its sets. Those screens start
+  with "‹ Study" and keep Study marked in the bar. The dictionary and
+  Settings are icons at the top right. A tab can shrink below its label,
+  which is then cut short rather than spilled past the bar's edge
+  (e2e/tabbar.spec.ts).
 - **Today** (`#/`) is the day: one daily review of every kind with some
   due, words first, then kanji, then pairs (`#/review?then=kanji,pairs`;
   each review ends on the next kind still to come with some due:
@@ -1242,7 +1247,7 @@ can join later without a third copy.
 
 | Part | Where | Notes |
 |---|---|---|
-| UI | `src/` (React 19, Vite) | Screens: Home (Today), Triage (Check), Pages (the Words tab), PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiCourses (the Kanji tab), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
+| UI | `src/` (React 19, Vite) | Screens: Home (Today), Study (the Study tab: cards for Words, Kanji and Pairs, rows shared with Today in `components/LearnNext.tsx`), Triage (Check), Pages (Words), PagePicker, PageView, Lists (with ListWords under it), Dictionary (search and entry page), KanjiCourses (Kanji), KanjiPage, Review, Settings (with Import under it). API calls (`call()` in `src/api.ts`) give up after `REQUEST_TIMEOUT_MS` (15 s; an import gets 2 minutes, the backup download has no limit). Answers show "Saving…" after half a second; if a save is lost on the way the answer stays on screen to send again (`SaveStatus`), while one the server turns down (a 4xx) shows its error as before |
 | Shared logic | `shared/` | Pure TypeScript used by both UI and worker; unit tested |
 | API | `worker/index.ts` (Hono on Cloudflare Workers) | Under `/api/*`; the rest is the single-page app. Also the nightly cron (`scheduled`) |
 | Data access | `worker/`, a file per area: `words`, `wordDict`, `lists`, `pages`, `triage`, `review`, `cards`, `settings`, `kanji*`, `pairs`, `pairReview`; `db.ts` holds what they share | Multi-row changes run as one D1 batch, so a failed or repeated request can't leave half-done state |

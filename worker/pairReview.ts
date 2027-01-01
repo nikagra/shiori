@@ -109,7 +109,7 @@ async function today(db: D1Database, dayStart: Date, dayEnd: Date, now: Date, ne
   return { picked, introduced: list.length, fsrs: new Map(cards.map((c) => [c.cardId, c.fsrs])) };
 }
 
-/** How many pairs are due today, for Today and the Pairs tab. */
+/** How many pairs are due today, for Today and the Pairs screen. */
 export async function pairReviewCount(db: D1Database, dayStart: Date, dayEnd: Date, now: Date): Promise<PairReviewCount> {
   const { picked, introduced } = await today(db, dayStart, dayEnd, now);
   return { due: picked.length, introduced };

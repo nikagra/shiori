@@ -9,11 +9,11 @@ import { newPairHref, pairGroupHref, pairHref, pairSetHref, pairTestHref } from 
 import { nextGroup, pairGroups } from '../../shared/pairReview';
 import { KIND_INFO, MAX_PAIR_TEXT, pairText, written, type Pair, type PairSetDetail, type PairSetSummary } from '../../shared/pairs';
 
-// Pairs (#/pairs, the Pairs tab; Mikita, 17-19 Dec 2026): pairs of words
+// Pairs (#/pairs, under Study; Mikita, 17-19 Dec 2026): pairs of words
 // learned as one unit, in sets you define (a class's pairs for a test). The
 // editor is in PairEditor.tsx.
 
-/** The Pairs tab: your sets, and a new one. */
+/** Pairs: your sets, and a new one. */
 export function Pairs() {
   const [sets, setSets] = useState<PairSetSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -26,6 +26,7 @@ export function Pairs() {
 
   return (
     <div className="stack">
+      <BackLink href="#/study">Study</BackLink>
       <h1>Pairs</h1>
       <p className="muted small">
         Each pair is learned as one item, in its order: jidoushi first, then tadoushi (開く・開ける). There is no rule for which verb is which, so the pair

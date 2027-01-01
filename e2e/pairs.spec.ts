@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, resetDb, shot, tab } from './helpers';
+import { expectNoHorizontalScroll, openStudy, resetDb, shot, tab } from './helpers';
 
 // Pairs (#/pairs): Mikita's 53 jidoushi/tadoushi pairs come as the first set;
 // sets and pairs are made in the app, a pair's words found in the
@@ -12,14 +12,14 @@ test.beforeEach(async ({ request }) => {
 
 test('the starting set as a notepad: each pair in its order, one side covered', async ({ page }, testInfo) => {
   await page.goto('/#/');
-  await tab(page, 'Pairs').click();
+  await openStudy(page, 'Pairs');
   await expect(page).toHaveURL(/#\/pairs$/);
   await expect(page.getByTestId('pair-set')).toHaveText(/My pairs\s*53 pairs/);
   await shot(page, testInfo, '180-pair-sets');
 
   await page.getByTestId('pair-set').click();
   await expect(page.getByRole('heading', { name: 'My pairs' })).toBeVisible();
-  await expect(tab(page, 'Pairs')).toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
   const rows = page.getByTestId('pair-row');
   await expect(rows).toHaveCount(53);
   await expect(rows.first()).toContainText('並ぶ・並べる');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { DictSheet, isDictRoute, opensInSheet, SHEET_CLOSED, type Place } from './components/DictSheet';
 import { Home } from './screens/Home';
+import { Study } from './screens/Study';
 import { Import } from './screens/Import';
 import { AddMany } from './screens/AddMany';
 import { Triage } from './screens/Triage';
@@ -33,15 +34,15 @@ import { Reading } from './screens/Reading';
 import { ReadingChapter } from './screens/ReadingChapter';
 import { stopSpeaking } from './speech';
 
-// Hash routes: #/ (Today), #/review (#/review?then=kanji,pairs goes on to kanji, then pairs after; #/kanji-review?then=pairs the same), #/words (the Words tab; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
+// Hash routes: #/ (Today), #/study (the Study tab: words, kanji, pairs), #/review (#/review?then=kanji,pairs goes on to kanji, then pairs after; #/kanji-review?then=pairs the same), #/words (Words; #/pages the same), #/pages, #/pages/3, #/pages/new (pick the words; #/pages/new/2 from list 2), #/lists, #/lists/2 (its words; #/lists/2/leeches its leeches), #/check, #/settings,
 // #/practise (pick learned pages to practise; #/practise/3,5 practises those pages; #/practise/missed today's review misses, #/practise/lately the last month's),
 // #/settings/backup, #/settings/grading (scrolled to that section), #/settings/import,
 // #/dict?q=食べた&list=2 (the dictionary: what you searched for, the list to add to), #/dict/1358280 (an entry, with the same ?q and ?list),
 // #/dict/many?list=2&lesson=5 (add many words at once, to a list or into a kanji lesson),
-// #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (kanji courses; #/kanji-courses/1 one course,
+// #/kanji/構 (a kanji's page), #/kanji-test (kanji test practice), #/kanji-review (today's kanji, each side due), #/kanji-courses (Kanji: kanji courses; #/kanji-courses/1 one course,
 // #/listening (the Listening tab: today's questions, the tests, adding them; #/listening/go today's questions, ?more=3 that many more, ?trap=changed a practice round of that trap; #/listening/exam the exam, #/listening/exams/:id its score, /review its answers),
 // #/reading (the Reading tab: the chapters, adding them; #/reading/3?page=2 a chapter to read, on its second page),
-// #/pairs (the Pairs tab: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it; #/pair-sets/1/groups/2 its second group to learn; #/pair-sets/1/test its test practice), #/pair-review (today's pairs),
+// #/pairs (Pairs: pair sets; #/pairs/3?set=1 a pair's editor, opened from set 1), #/pair-sets/1 (a set's pairs; #/pair-sets/1/new a new pair in it; #/pair-sets/1/groups/2 its second group to learn; #/pair-sets/1/test its test practice), #/pair-review (today's pairs),
 // #/kanji-courses/1/link?list=2 linking a list's words to its lessons), #/kanji-lessons/5 (a lesson; #/kanji-lessons/5/batches/2 its second batch to learn), #/settings/import?lesson=5 (import into a lesson), #/lists/2?word=15 (a list with that word open); old #/add and #/add/2 links open the dictionary.
 
 /** The route, and `visit`, which counts address changes: a screen keyed on it starts afresh each time you go to it (the Dictionary tab clears the search). */
@@ -63,17 +64,20 @@ function useHashRoute() {
 }
 
 /**
- * The bottom bar: one tab per kind of practice, each with its learning and
- * practice (Mikita, 17 Dec 2026: words, kanji and pairs side by side; the
- * daily review of all of them on Today). Lists sit under Words; the
- * dictionary and settings are in the top bar. `sections` are the screens each
- * tab holds, so it shows as the one you are in.
+ * The bottom bar: Today, where the day's practice is; Study, the home of each
+ * kind you learn (words, kanji, pairs; later grammar), each with its own
+ * screens; and Listening and Reading (Mikita, 1 Jan 2027: six tabs were too
+ * many, and he mostly uses Today). The dictionary and settings are in the top
+ * bar. `sections` are the screens each tab holds, so it shows as the one you
+ * are in.
  */
 const TABS = [
   { href: '#/', label: 'Today', sections: ['', 'review', 'kanji-review', 'pair-review', 'check'] },
-  { href: '#/words', label: 'Words', sections: ['words', 'pages', 'practise', 'lists'] },
-  { href: '#/kanji-courses', label: 'Kanji', sections: ['kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji'] },
-  { href: '#/pairs', label: 'Pairs', sections: ['pairs', 'pair-sets'] },
+  {
+    href: '#/study',
+    label: 'Study',
+    sections: ['study', 'words', 'pages', 'practise', 'lists', 'kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji', 'pairs', 'pair-sets'],
+  },
   { href: '#/listening', label: 'Listening', sections: ['listening'] },
   { href: '#/reading', label: 'Reading', sections: ['reading'] },
 ] as const;
@@ -155,6 +159,9 @@ export function App() {
   switch (section) {
     case 'review':
       screen = <Review key={visit} then={thenParam(params.get('then'))} />;
+      break;
+    case 'study':
+      screen = <Study key={visit} />;
       break;
     case 'words':
       screen = <Pages />;
@@ -262,7 +269,7 @@ export function App() {
       screen = <Home />;
   }
 
-  // A kanji's page is the Kanji tab's; #/kanji alone is the dictionary's kanji search.
+  // A kanji's page is the Study tab's; #/kanji alone is the dictionary's kanji search.
   const top = section === 'kanji' && !id ? 'dict' : (section ?? '');
   const sheet = useDictSheet(isDictRoute([section ?? '', id ?? '']));
   const at = sheet.trail?.[sheet.trail.length - 1];

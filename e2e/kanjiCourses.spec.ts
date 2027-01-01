@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { expectNoHorizontalScroll, listId, resetDb, shot, tab } from './helpers';
+import { expectNoHorizontalScroll, listId, openStudy, resetDb, shot, tab } from './helpers';
 
 // Kanji courses (#/kanji-courses): Sakura N4 comes with its 20 lessons; new
 // courses and lessons are made in the app, kanji attached from the
@@ -20,9 +20,9 @@ async function kanjiVocab(request: APIRequestContext) {
 
 test('a new course and lesson, with kanji attached by typing them or by a reading', async ({ page, request }, testInfo) => {
   await kanjiVocab(request);
-  // Courses are the Kanji tab, each with the next batch to learn.
+  // Courses are the Kanji screen (under Study), each with the next batch to learn.
   await page.goto('/#/');
-  await tab(page, 'Kanji').click();
+  await openStudy(page, 'Kanji');
   await expect(page).toHaveURL(/#\/kanji-courses$/);
   await expect(page.getByRole('heading', { name: 'Kanji', exact: true })).toBeVisible();
   await expect(page.getByTestId('kanji-course')).toHaveCount(1);
@@ -30,7 +30,7 @@ test('a new course and lesson, with kanji attached by typing them or by a readin
   await expect(page.getByTestId('kanji-course')).toContainText('Batch 1 of 3 next');
   await expect(page.getByTestId('learn-batch')).toHaveAttribute('href', /#\/kanji-lessons\/\d+\/batches\/1$/);
   await expect(page.getByTestId('kanji-course').getByRole('link', { name: /All 20 lessons/ })).toBeVisible();
-  await expect(tab(page, 'Kanji')).toHaveAttribute('aria-current', 'page');
+  await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
 
   await page.getByText('New course').click();
 

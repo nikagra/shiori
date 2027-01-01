@@ -224,13 +224,24 @@ the project's files, never in the repository (it's public).
    as its source (with v0.3 sentences per word); the grammar met while
    reading gathered by level, towards the grammar map.
 
+### Four tabs: Today, Study, Listening, Reading (1 Jan)
+
+Mikita: the bottom bar had grown to six tabs again, while he mostly uses
+Today; Words, Kanji and Pairs can be a step further away. They now sit
+under one Study tab (`#/study`), a card each with its next thing to learn
+(the page, each course's next batch, the next pair group) and its heading
+opening its screens, which say "‹ Study" at the top and keep Study marked
+in the bar. Kanji test practice is on the Kanji card. Today's Learn new
+rows still go straight to the next thing. Grammar gets its card on Study
+once the grammar map is built, so the bar doesn't grow again. No migration.
+
 ### The tab bar on the iPhone (30 Dec)
 
 Mikita: on the Listening tab and in a listening session the bottom bar sat
 mid-screen and moved up as the page scrolled. It went away after he
 restarted the app and signed in to Cloudflare again, with no code change:
 likely a stuck iPhone web view; the cause wasn't found. As a safeguard
-for six tabs, a tab can now shrink below its label (cut with an
+for six tabs (four since 1 Jan), a tab can now shrink below its label (cut with an
 ellipsis). If it comes back: note what came just before (back from the
 background, a file picked, signed out) and whether other tabs show it.
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoHorizontalScroll, graduatePage, listId, resetDb, seedWords, shot, tab, studyDay, type PageWord } from './helpers';
+import { expectNoHorizontalScroll, graduatePage, listId, openStudy, resetDb, seedWords, shot, studyDay, tab, type PageWord } from './helpers';
 
 // A word that keeps slipping leaves review until you give it a new approach.
 
@@ -59,7 +59,7 @@ test('a leech leaves review, then gets a hook and is relearned on a new page', a
 
   await tab(page, 'Today').click();
   await expect(page.getByTestId('learn-relearn')).toHaveText(', 1 leech to relearn on a new page');
-  await tab(page, 'Words').click();
+  await openStudy(page, 'Words');
   await expect(page.getByTestId('relearn-first')).toHaveText('1 leech to relearn from Manga goes first on this page.');
   await page.getByRole('button', { name: 'Start a new page' }).click();
   await expect(page.locator('.page-cell[data-position="0"] .page-cell__word')).toHaveAttribute('data-written', leech.kanji ?? leech.kana);
