@@ -2,7 +2,7 @@ import { alikeFinder, readingSwaps, type SameReading } from './confusables';
 import type { KanjiEntry } from './kanjiEntry';
 import { normalizeKana } from './kana';
 import { kanjiCharacters, readingParts, type Ruby } from './furigana';
-import { shuffle, type Random } from './pageSession';
+import { retryAt, shuffle, type Random } from './pageSession';
 import { inReview } from './study';
 
 // Kanji test practice (Mikita, 2–3 Dec 2026): the N4 kanji test asks about
@@ -265,9 +265,73 @@ export function testQuestions(words: readonly TestWord[], kanji: readonly TestKa
   return out;
 }
 
-/** Shuffled, or the ones missed most (for their rights) first. */
+// ---------------------------------------------------------------- spacing
+
+/**
+ * Other questions at least between two about the same word (Mikita, 1 Jan
+ * 2027: writing a word, then its look-alikes right after, asks nothing the
+ * second time). Fewer when there aren't enough other words.
+ */
+export const SAME_WORD_GAP = 4;
+
+/**
+ * The order one word's questions are asked in. Each gives the next ones
+ * away a little (an answer shows the whole word), so the hardest comes
+ * first while nothing has shown it: writing the word from its kana, then
+ * picking it among look-alikes, then reading it (its kanji showing).
+ */
+const KIND_ORDER: Record<QuestionKind, number> = { writing: 0, lookalike: 1, reading: 2, meaning: 3 };
+
+/** What a question is about: its word, or a meaning question's kanji. */
+const topicOf = (q: Question) => ('word' in q ? `word:${q.word.id}` : `kanji:${q.kanji[0]}`);
+const sharesKanji = (a: Question, b: Question | undefined) => b !== undefined && a.kanji.some((c) => b.kanji.includes(c));
+
+/**
+ * The questions shuffled so that those about one word are spread out: at
+ * least SAME_WORD_GAP others between them (or as many as there are other
+ * words), asked writing, look-alikes, reading. Words with more questions
+ * left go first, so none is left bunched at the end; among those, one
+ * not sharing a kanji with the question before it, picked at random.
+ */
+export function spreadQuestions(questions: readonly Question[], random: Random): Question[] {
+  const topics = new Map<string, Question[]>();
+  for (const q of shuffle([...questions], random)) topics.set(topicOf(q), [...(topics.get(topicOf(q)) ?? []), q]);
+  const left = [...topics.values()].map((qs) => qs.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]));
+  const lastAt = new Map<Question[], number>();
+  const out: Question[] = [];
+  while (out.length < questions.length) {
+    const live = left.filter((qs) => qs.length > 0);
+    const gap = Math.min(SAME_WORD_GAP, live.length - 1);
+    const rested = (qs: Question[]) => out.length - (lastAt.get(qs) ?? -Infinity) > gap;
+    // With none rested (too few words), the one waiting longest.
+    const ready = live.some(rested) ? live.filter(rested) : [live.reduce((a, b) => ((lastAt.get(a) ?? -1) <= (lastAt.get(b) ?? -1) ? a : b))];
+    const most = Math.max(...ready.map((qs) => qs.length));
+    const first = ready.filter((qs) => qs.length === most);
+    const previous = out[out.length - 1];
+    const apart = first.filter((qs) => !sharesKanji(qs[0], previous));
+    const choose = apart.length ? apart : first;
+    const pick = choose[Math.floor(random() * choose.length)];
+    out.push(pick.shift()!);
+    lastAt.set(pick, out.length - 1);
+  }
+  return out;
+}
+
+/**
+ * Where a question missed at `index` comes back (retryAt), moved later
+ * while a question about the same word is next to it there.
+ */
+export function retryPlace(queue: readonly Question[], index: number, missed: Question): number {
+  const topic = topicOf(missed);
+  let at = retryAt(index, queue.length);
+  const near = (i: number) => (queue[i - 1] && i - 1 > index && topicOf(queue[i - 1]) === topic) || (queue[i] && topicOf(queue[i]) === topic);
+  while (at < queue.length && near(at)) at++;
+  return at;
+}
+
+/** Spread out (spreadQuestions), or the ones missed most (for their rights) first. */
 export function orderQuestions(questions: Question[], order: 'shuffled' | 'weakest', stats: QuestionStats, random: Random): Question[] {
-  const mixed = shuffle(questions, random);
+  const mixed = spreadQuestions(questions, random);
   if (order === 'shuffled') return mixed;
   const weakness = (q: Question) => {
     const s = stats[q.key];
@@ -288,7 +352,7 @@ export const GO_SIZES: readonly (number | null)[] = [20, 40, null];
 export function pickGo(questions: Question[], order: 'shuffled' | 'weakest', stats: QuestionStats, size: number | null, random: Random): Question[] {
   if (size === null || size >= questions.length) return orderQuestions(questions, order, stats, random);
   const most = orderQuestions(questions, 'weakest', stats, random).slice(0, size);
-  return order === 'weakest' ? most : shuffle(most, random);
+  return order === 'weakest' ? most : spreadQuestions(most, random);
 }
 
 /** "Test in 13 days", "Test tomorrow", "Test today", or null without a date or once it's past (`now` in local time). */

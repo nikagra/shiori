@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KANJI_LESSONS } from '../shared/kanjiLessons';
-import { orderQuestions, pickGo, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, wordsForLessons, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
+import { orderQuestions, pickGo, retryPlace, SAME_WORD_GAP, spreadQuestions, readingTraps, similarKanji, testIn, kanjiToWrite, testQuestions, wordsForLessons, writingPrompt, type Question, type QuestionKind, type TestKanji, type TestWord } from '../shared/kanjiTest';
 
 const fixed = () => 0.5;
 const lessonOf = (literal: string) => KANJI_LESSONS.find((l) => l.kanji.includes(literal))?.lesson ?? null;
@@ -143,5 +143,53 @@ describe('the words of the lessons picked', () => {
     expect(wordsForLessons(words, new Set([10])).map((w) => w.id)).toEqual([1, 3, 4, 5]);
     expect(wordsForLessons(words, new Set([2, 10])).map((w) => w.id)).toEqual([1, 2, 3, 4, 5]);
     expect(wordsForLessons(words, new Set()).map((w) => w.id)).toEqual([1, 4]);
+  });
+});
+
+describe('spacing a word’s questions (Mikita, 1 Jan 2027)', () => {
+  const word = (id: number, written: string): TestWord => ({ id, kanji: written, kana: 'か', coreMeaning: 'w', furigana: null });
+  const ask = (w: TestWord, kinds: QuestionKind[]): Question[] =>
+    kinds.map((kind) => (kind === 'lookalike' ? { key: `${kind}:${w.id}`, kind, word: w, kanji: [...w.kanji], target: w.kanji[0], choices: [w.kanji] } : { key: `${kind}:${w.id}`, kind: kind as 'reading' | 'writing', word: w, kanji: [...w.kanji] }));
+  const topic = (q: Question) => ('word' in q ? q.word.id : q.kanji[0]);
+  /** The fewest other questions between two about the same word. */
+  const closest = (qs: Question[]) => {
+    let min = Infinity;
+    qs.forEach((q, i) => qs.slice(0, i).forEach((p, j) => topic(p) === topic(q) && (min = Math.min(min, i - j - 1))));
+    return min;
+  };
+  const randoms = [() => 0.5, () => 0, () => 0.99, (() => { let s = 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; })()];
+
+  it('puts SAME_WORD_GAP others between two questions about one word when there are words enough', () => {
+    const words = [word(1, '朝'), word(2, '朝日'), word(3, '昼'), word(4, '昼間'), word(5, '夜'), word(6, '夜中')];
+    const qs = words.flatMap((w) => ask(w, ['reading', 'writing', 'lookalike']));
+    for (const random of randoms) {
+      const spread = spreadQuestions(qs, random);
+      expect(spread.map((q) => q.key).sort()).toEqual(qs.map((q) => q.key).sort());
+      expect(closest(spread)).toBeGreaterThanOrEqual(SAME_WORD_GAP);
+    }
+  });
+
+  it('spaces them as far as a small batch allows', () => {
+    const qs = [...ask(word(1, '朝'), ['reading', 'writing', 'lookalike']), ...ask(word(2, '昼'), ['reading', 'writing']), { key: 'meaning:夜', kind: 'meaning' as const, kanji: ['夜'] }];
+    for (const random of randoms) expect(closest(spreadQuestions(qs, random))).toBeGreaterThanOrEqual(1);
+  });
+
+  it('asks a word written first, then among look-alikes, then read', () => {
+    const qs = [word(1, '朝'), word(2, '昼'), word(3, '夜')].flatMap((w) => ask(w, ['reading', 'lookalike', 'writing']));
+    for (const random of randoms) {
+      const spread = spreadQuestions(qs, random);
+      for (const id of [1, 2, 3]) expect(spread.filter((q) => topic(q) === id).map((q) => q.kind)).toEqual(['writing', 'lookalike', 'reading']);
+    }
+  });
+
+  it('brings a miss back away from the same word’s other questions', () => {
+    const a = word(1, '朝');
+    const b = word(2, '昼');
+    const [aw, ar] = ask(a, ['writing', 'reading']);
+    const others = [2, 3, 4, 5, 6].map((id) => ask(word(id + 10, '夜'), ['writing'])[0]);
+    // Missed at 0; retryAt would put it right before a's reading at 6.
+    const queue = [aw, ...others, ar, ...ask(b, ['writing'])];
+    expect(retryPlace(queue, 0, aw)).toBe(8);
+    expect(retryPlace([aw, ...others, ...ask(b, ['writing'])], 0, aw)).toBe(6);
   });
 });

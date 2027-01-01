@@ -541,8 +541,17 @@ FSRS (kanji cards come after the test).
   since a word's other kanji are often on the test too (Mikita, 3 Dec). A
   missed look-alike adds the kanji you picked ("Your pick").
 - **A go**: the kinds you pick, shuffled or **weakest first** (most misses
-  over rights). A miss comes back after five others until it's right
-  (`retryAt`, as in review); only the first answer counts, kept per
+  over rights). Shuffled keeps one word's questions apart
+  (`spreadQuestions`; Mikita, 1 Jan 2027: writing a word, then its
+  look-alikes right after, asks nothing the second time): at least
+  `SAME_WORD_GAP` (4) others between them, or as many as there are other
+  words, asked writing, then look-alikes, then reading, since each answer
+  shows the whole word and the hardest goes first while nothing has shown
+  it; next to each other, questions sharing a kanji are avoided too. The
+  batch check and a go through the missed ones are ordered the same way.
+  A miss comes back after five others until it's right
+  (`retryAt`, as in review; `retryPlace` moves it later while it would sit
+  next to the same word's other question); only the first answer counts, kept per
   question in `kanji_practice` on the server. The end lists the missed
   kanji (each opens its page) with **Practise the missed ones**.
 - **Questions per go** (20, 40 or all; per device, default 20; Mikita,
