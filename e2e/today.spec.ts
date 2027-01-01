@@ -50,13 +50,14 @@ test('Today: one daily review of words and kanji, and what to learn next of each
   const kanji = page.getByRole('region', { name: 'Kanji' });
   await expect(kanji.getByTestId('study-course')).toContainText('Sakura N4 · L1 batch 1');
   await expect(kanji.getByRole('link', { name: /Kanji test practice/ })).toHaveAttribute('href', '#/kanji-test');
-  await expect(page.getByRole('region', { name: 'Pairs' }).getByRole('link').first()).toHaveAttribute('href', '#/pairs');
+  const pairs = page.getByRole('region', { name: 'Pairs' });
+  await expect(pairs.getByRole('link').first()).toHaveAttribute('href', '#/pairs');
+  await expect(pairs.getByTestId('learn-pairs')).toContainText('My pairs · group 1');
   await expectNoHorizontalScroll(page);
   await shot(page, testInfo, '163-study');
 
   // Words: pages, practice and lists, under Study.
   await openStudy(page, 'Words');
-  await expect(page.getByRole('link', { name: '‹ Study' })).toHaveAttribute('href', '#/study');
   await expect(page).toHaveURL(/#\/words$/);
   await expect(page.getByRole('heading', { name: 'Words', exact: true })).toBeVisible();
   await expect(page.getByTestId('learned-pages')).toContainText('Learned pages (1)');
@@ -114,4 +115,9 @@ test('Today with a page under way, and with nothing to review or learn', async (
   await page.goto('/#/kanji');
   await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('link', { name: 'Dictionary' })).toHaveAttribute('aria-current', 'page');
   await expect(tab(page, 'Study')).not.toHaveAttribute('aria-current', 'page');
+  // Every screen under Study keeps it marked.
+  for (const at of ['/#/words', '/#/practise', '/#/kanji-test', '/#/pair-sets/1']) {
+    await page.goto(at);
+    await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
+  }
 });

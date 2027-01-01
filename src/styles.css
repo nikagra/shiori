@@ -172,7 +172,7 @@ p {
   padding: 8px 0;
   color: var(--ink-soft);
   text-decoration: none;
-  /* "Listening" in bold fits a quarter of a 320px phone; narrower, it's cut with an ellipsis. */
+  /* 0.875rem (about 15px): "Listening" in bold fits a quarter of a 320px phone; narrower, it's cut with an ellipsis. */
   font-size: 0.875rem;
   border-radius: 8px;
 }

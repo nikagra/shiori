@@ -94,7 +94,7 @@ export function nextBatch(kanji: readonly { introduced: boolean }[]): number | n
 }
 
 /**
- * What to learn next in a course (the Kanji tab and Today, Mikita 17 Dec):
+ * What to learn next in a course (the Kanji screen, Study and Today, Mikita 17 Dec):
  * the next batch of the first lesson, in course order, that has one.
  */
 export function nextInCourse(course: Pick<CourseSummary, 'lessons'>): { lesson: LessonSummary; batch: number; kanji: string[] } | null {

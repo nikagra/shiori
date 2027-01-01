@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api, type ListSummary, type PageSummary, type Stats } from '../api';
 import { BackLink, Notice, plural } from '../components/ui';
+import { STAGE_LABEL } from '../components/LearnNext';
 import { useOnSheetClosed } from '../components/DictSheet';
 import { navigate } from '../nav';
 import { useSettings } from '../settings';
 import { newWordsReached } from '../../shared/study';
 
-export const STAGE_LABEL = { ordered: 'Step 1 of 2', shuffled: 'Step 2 of 2', graduated: 'Learned' } as const;
 /** Above this many reviews, a new page would pile on more than a short session can hold. */
 const BUSY_REVIEWS = 60;
 
@@ -48,8 +48,14 @@ export function Pages() {
     }
   }
 
-  if (error) return <Notice kind="error">{error}</Notice>;
-  if (!pages || !stats || !lists) return <p className="muted">Loading…</p>;
+  const back = <BackLink href="#/study">Study</BackLink>;
+  if (error || !pages || !stats || !lists)
+    return (
+      <div className="stack">
+        {back}
+        {error ? <Notice kind="error">{error}</Notice> : <p className="muted">Loading…</p>}
+      </div>
+    );
 
   const waiting = lists.filter((l) => !l.archived && l.counts.inbox > 0);
   const next = lists.find((l) => l.next);
@@ -74,7 +80,7 @@ export function Pages() {
 
   return (
     <div className="stack">
-      <BackLink href="#/study">Study</BackLink>
+      {back}
       <h1>Words</h1>
 
       {inProgress.length > 0 && (

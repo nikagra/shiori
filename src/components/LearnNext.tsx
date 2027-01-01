@@ -5,11 +5,13 @@ import { batchHref, pairGroupHref } from '../nav';
 import { nextGroup, pairGroups } from '../../shared/pairReview';
 import { pairText, type PairSetDetail } from '../../shared/pairs';
 import { lessonName, nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
-import { STAGE_LABEL } from '../screens/Pages';
 
 // What there is to learn next of each kind of practice: Today's "Learn new"
 // and the Study tab's cards show the same rows. On Study the card's heading
 // already names the kind, so a row there leaves it out (`kind` null).
+
+/** A page's step, as its badge says it. */
+export const STAGE_LABEL = { ordered: 'Step 1 of 2', shuffled: 'Step 2 of 2', graduated: 'Learned' } as const;
 
 /** What the rows need, loaded together; `load` loads it all again (after the dictionary sheet closes). */
 export function useLearnNext() {
@@ -28,13 +30,14 @@ export function useLearnNext() {
     // The rows are ways in: one that can't load is left out.
     api.pages().then(setPages, () => undefined);
     api.lists().then(setLists, () => undefined);
-    api.kanjiCourses().then(setCourses, () => setCourses([]));
+    api.kanjiCourses().then(setCourses, () => undefined);
     // The first set with a group to learn; a set that can't load is passed over.
     api.pairSets().then(
       async (sets) => {
-        setPairSets(sets.length);
         const details = await Promise.all(sets.map((s) => api.pairSet(s.id).catch(() => null)));
         setPairSet(details.find((d) => d && nextGroup(d.pairs)) ?? null);
+        // Counted once the sets are read, so "no pairs to learn" doesn't show while they load, or when none could.
+        setPairSets(details.some((d) => d) || sets.length === 0 ? sets.length : null);
       },
       () => undefined,
     );

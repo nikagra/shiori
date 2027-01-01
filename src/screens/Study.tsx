@@ -15,12 +15,14 @@ export function Study() {
   useOnSheetClosed(load);
   useEffect(load, []);
 
-  if (error) return <Notice kind="error">Could not load: {error}</Notice>;
+  const leeches = stats?.leeches.reduce((n, l) => n + l.count, 0) ?? 0;
   return (
     <div className="stack">
       <h1>Study</h1>
+      {/* Only the Words card needs these counts: the other cards are still the way to their screens. */}
+      {error && <Notice kind="error">Could not load: {error}</Notice>}
 
-      <StudyCard title="Words" href="#/words" count={stats && plural(stats.learned, 'word') + ' in review'}>
+      <StudyCard title="Words" href="#/words" count={stats && plural(stats.learned - leeches, 'word') + ' in review'}>
         {stats && pages && <WordsRow stats={stats} pages={pages} lists={lists} kind={null} />}
         <LearnRow kind={null} href="#/practise">
           Practise learned pages
