@@ -41,6 +41,7 @@ export const BACKUP_TABLES = [
   'reading_chapters',
   'reading_pages',
   'reading_bubbles',
+  'grammar_states',
 ] as const;
 export type BackupTable = (typeof BACKUP_TABLES)[number];
 
@@ -86,10 +87,11 @@ export const TABLE_SINCE: Record<BackupTable, string> = {
   reading_chapters: '0023_reading',
   reading_pages: '0023_reading',
   reading_bubbles: '0023_reading',
+  grammar_states: '0025_grammar',
 };
 
 /** The latest migration the backup's rows fit. A test keeps it in step with migrations/. */
-export const BACKUP_SCHEMA = '0024_listening_exams';
+export const BACKUP_SCHEMA = '0025_grammar';
 
 /**
  * The end of migrations/0003_lists.sql, word for word (a test checks): makes

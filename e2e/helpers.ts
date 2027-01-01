@@ -97,8 +97,8 @@ export async function typeItOnce(page: Page, kana: string) {
 /** A tab of the bottom bar: Today, Study, Listening or Reading. */
 export const tab = (page: Page, name: 'Today' | 'Study' | 'Listening' | 'Reading') => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
 
-/** Words, Kanji or Pairs, through the Study tab: its card's heading opens it. */
-export async function openStudy(page: Page, kind: 'Words' | 'Kanji' | 'Pairs') {
+/** Words, Kanji, Pairs or Grammar, through the Study tab: its card's heading opens it. */
+export async function openStudy(page: Page, kind: 'Words' | 'Kanji' | 'Pairs' | 'Grammar') {
   await tab(page, 'Study').click();
   await page.getByRole('region', { name: kind }).getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1, name: kind })).toBeVisible();

@@ -3,12 +3,14 @@ import { Notice, plural } from '../components/ui';
 import { useOnSheetClosed } from '../components/DictSheet';
 import { CourseRow, LearnRow, PairsRow, useLearnNext, WordsRow } from '../components/LearnNext';
 import { nextInCourse } from '../../shared/kanjiCourse';
+import { grammarHref, useGrammarStates } from '../components/Grammar';
+import { GRAMMAR_FAMILIES, GRAMMAR_POINTS, stateCounts } from '../../shared/grammar';
 
 // The Study tab (#/study; Mikita, 1 Jan 2027: the bar had grown to six tabs
 // while he mostly uses Today): one card per kind of practice you learn, each
 // with its next thing to learn and the way to its own screens. Words, Kanji
-// and Pairs keep their screens; the card's heading opens them. Grammar joins
-// here once it is built, so the bar doesn't grow again.
+// and Pairs keep their screens; the card's heading opens them. Grammar is
+// here too (1 Jan 2027), so the bar doesn't grow again.
 
 export function Study() {
   const { stats, pages, lists, courses, pairSets, pairSet, error, load } = useLearnNext();
@@ -33,7 +35,9 @@ export function Study() {
       </StudyCard>
 
       <StudyCard title="Kanji" href="#/kanji-courses" count={courses && plural(courses.length, 'course')}>
-        {courses?.map((c) => <CourseRow key={c.id} course={c} kind={null} testId="study-course" />)}
+        {courses?.map((c) => (
+          <CourseRow key={c.id} course={c} kind={null} testId="study-course" />
+        ))}
         {courses && !courses.some((c) => nextInCourse(c)) && (
           <LearnRow kind={null} href="#/kanji-courses">
             {courses.length ? 'Every kanji introduced. Add a lesson or a course' : 'Start a course'}
@@ -55,7 +59,23 @@ export function Study() {
           )
         )}
       </StudyCard>
+
+      <GrammarCard />
     </div>
+  );
+}
+
+/** The grammar map: how many points you know, and the way in. */
+function GrammarCard() {
+  const { states } = useGrammarStates();
+  const counts = states && stateCounts(GRAMMAR_POINTS, states);
+  const meaning = GRAMMAR_FAMILIES.filter((f) => f.layer === 'meaning').length;
+  return (
+    <StudyCard title="Grammar" href={grammarHref()} count={counts && `${counts.known} of ${counts.total} known`}>
+      <LearnRow kind={null} href={grammarHref()} testId="study-grammar">
+        {`The forms of verbs, adjectives and nouns, particles, and ${meaning} families by what you want to say`}
+      </LearnRow>
+    </StudyCard>
   );
 }
 

@@ -10,6 +10,7 @@
 // pictures of pages.
 
 import { checkWords, type FileWord, type FileWordShown } from './fileWords.ts';
+import { grammarPoint, pointForPattern, type GrammarPoint } from './grammar.ts';
 
 /** Manga or a book: the list a chapter's words go to unless you choose another. */
 export const READING_KINDS = { manga: 'Manga', book: 'Books' } as const;
@@ -26,6 +27,9 @@ export type GrammarLevel = (typeof GRAMMAR_LEVELS)[number];
 export const NOW_LEVELS: readonly GrammarLevel[] = ['N5', 'N4'];
 export const forLater = (level: GrammarLevel | null) => level !== null && !NOW_LEVELS.includes(level);
 
+/** A note's point on the grammar map: the one it names, or the one its pattern is. */
+export const notePoint = (g: GrammarNote): GrammarPoint | null => (g.point ? grammarPoint(g.point) : pointForPattern(g.pattern));
+
 export interface GrammarNote {
   /** The pattern as a learner looks it up: ～ことにした, AというよりB. */
   pattern: string;
@@ -33,6 +37,12 @@ export interface GrammarNote {
   level: GrammarLevel | null;
   /** What it does here, in English. */
   note: string;
+  /**
+   * Its point on the grammar map (shared/grammar.ts), for a pattern the map
+   * doesn't find by itself (言われた: v-pass). Without it, the note's pattern
+   * is looked up (～から: kara).
+   */
+  point?: string;
 }
 
 /** A speech bubble or caption, in reading order. */
@@ -160,7 +170,8 @@ function checkBubble(raw: unknown, where: string, problems: string[]): BubbleInp
         if (!pattern || pattern.length > MAX_PATTERN) problems.push(`${at} pattern must be 1–${MAX_PATTERN} characters`);
         else if (level !== null && !GRAMMAR_LEVELS.includes(level)) problems.push(`${at} level must be one of ${GRAMMAR_LEVELS.join(', ')}, or null`);
         else if (!note || note.length > MAX_GRAMMAR_NOTE) problems.push(`${at} note must be 1–${MAX_GRAMMAR_NOTE} characters`);
-        else grammar.push({ pattern, level, note });
+        else if (g?.point !== undefined && g.point !== null && (typeof g.point !== 'string' || !grammarPoint(g.point))) problems.push(`${at} point must be a point on the grammar map, such as te-kara`);
+        else grammar.push(typeof g?.point === 'string' ? { pattern, level, note, point: g.point } : { pattern, level, note });
       });
   }
   return { text: t, translation, words, grammar };

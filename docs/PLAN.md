@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2026-12-30)
+## Status (2027-01-01)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -44,6 +44,12 @@ here (status notes and finished steps up to 17 Dec 2026), see
   copy, page by page and bubble by bubble: furigana over kanji you don't
   know, the words to add to Manga or Books, grammar with its JLPT level (N3
   and up for later), and a translation you open once you've tried.
+  Its grammar notes open their point on the grammar map.
+- **Grammar**: a map of N5 and N4 grammar under Study: building blocks
+  (verb, adjective and noun forms, plain and polite, particles) and 18
+  families by what you want to say, 138 points, each with how it attaches
+  to each kind of word, examples, what not to mix it up with and your state
+  (Not yet, At school, I know it). The dictionary's search finds points.
   Chapters come in as a file prepared from photos of the pages.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
@@ -232,8 +238,37 @@ under one Study tab (`#/study`), a card each with its next thing to learn
 (the page, each course's next batch, the next pair group) and its heading
 opening its screens, which say "‹ Study" at the top and keep Study marked
 in the bar. Kanji test practice is on the Kanji card. Today's Learn new
-rows still go straight to the next thing. Grammar gets its card on Study
-once the grammar map is built, so the bar doesn't grow again. No migration.
+rows still go straight to the next thing. Grammar has its card on Study
+(below), so the bar doesn't grow again. No migration.
+
+### Grammar map (1 Jan)
+
+Mikita, 1 Jan: past grammar learning was fragmented (one way to give a
+reason, the next a year later, the first forgotten and never set against
+the second). Plan and sketch, agreed the same day
+([plan](https://claude.ai/artifact/Lydhce9wF7ytnwxHRBq6mF)): families by
+meaning (his pick over a tree by form), and under them building blocks,
+the forms that mean little alone (Mikita: nouns and adjectives too, not
+only verbs).
+
+1. The map (1 Jan): `#/grammar` under Study, a family side by side
+   (`#/grammar/reasons`), a point or block (`#/grammar/node`) with its
+   forms per kind of word linking to their blocks, a block's "Used in",
+   examples, "Don't mix up", and your state. Reading's grammar notes open
+   their point in the sheet (by pattern, or the `point` a chapter file
+   names: 言われた → `v-pass`); the dictionary's search lists matching
+   points. Content drafted by Claude and checked by a second agent.
+   Migration `0025_grammar`: **run `npm run db:migrate:local` after
+   pulling**.
+2. Next: "Met in" (the sentences from your chapters, later listening, where
+   a point came up) and a school set: the points of the next topic test
+   with its date, counted down on Today (asked: which Marugoto book and
+   lesson).
+3. Then: practice. A family learned as a unit, blocks first (type the form
+   of a word you know), then sentences with a gap to pick the family's
+   right point and to type the form; FSRS cards in the daily review, with a
+   way to leave them out. Old and new points of a family are mixed, so a
+   point learned later brings back its neighbours.
 
 ### The tab bar on the iPhone (30 Dec)
 
@@ -310,11 +345,6 @@ added later starts fresh.
   tagged with their `source` (the manga and panel), and the panel's
   sentence is saved with each word. Roughly $0.05 per panel. This is
   the first paid service, so it needs its own decision.
-
-### Later
-
-- **Grammar map**: one structure that ties grammar points together. It needs
-  its own design pass before any code.
 
 ## Open questions
 
