@@ -268,68 +268,162 @@ export function testQuestions(words: readonly TestWord[], kanji: readonly TestKa
 // ---------------------------------------------------------------- spacing
 
 /**
- * Other questions at least between two about the same word (Mikita, 1 Jan
+ * Other questions wanted between two about the same word (Mikita, 1 Jan
  * 2027: writing a word, then its look-alikes right after, asks nothing the
- * second time). Fewer when there aren't enough other words.
+ * second time). Fewer only when the words can't be spread that far
+ * (spreadGap).
  */
 export const SAME_WORD_GAP = 4;
 
 /**
- * The order one word's questions are asked in. Each gives the next ones
- * away a little (an answer shows the whole word), so the hardest comes
- * first while nothing has shown it: writing the word from its kana, then
- * picking it among look-alikes, then reading it (its kanji showing).
+ * The order one word's questions are asked in. Each gives the others away
+ * a little: the writing and look-alike prompts show the word's kana, the
+ * reading prompt its kanji, and every answer the whole word. So the
+ * hardest comes first while nothing has shown it: writing the word from
+ * its kana, then picking it among look-alikes, then reading it.
  */
 const KIND_ORDER: Record<QuestionKind, number> = { writing: 0, lookalike: 1, reading: 2, meaning: 3 };
 
 /** What a question is about: its word, or a meaning question's kanji. */
-const topicOf = (q: Question) => ('word' in q ? `word:${q.word.id}` : `kanji:${q.kanji[0]}`);
+export const questionTopic = (q: Question) => ('word' in q ? `word:${q.word.id}` : `kanji:${q.kanji[0]}`);
 const sharesKanji = (a: Question, b: Question | undefined) => b !== undefined && a.kanji.some((c) => b.kanji.includes(c));
 
 /**
+ * The widest gap, up to SAME_WORD_GAP, that questions in these counts per
+ * word can all keep: the words with the most questions need (most - 1)
+ * gaps of it, plus one slot each.
+ */
+export function spreadGap(counts: readonly number[]): number {
+  const total = counts.reduce((a, b) => a + b, 0);
+  const most = Math.max(0, ...counts);
+  const withMost = counts.filter((c) => c === most).length;
+  let gap = Math.min(SAME_WORD_GAP, counts.length - 1);
+  while (gap > 0 && (most - 1) * (gap + 1) + withMost > total) gap--;
+  return Math.max(0, gap);
+}
+
+/** Questions left per word, where each was last asked, and the last question asked. */
+interface SpreadState {
+  left: number[];
+  lastAt: number[];
+  at: number;
+  previous: Question | undefined;
+}
+
+/**
+ * Puts one word's questions in order, keeping them `gap` apart. A pick is
+ * a rested word (none of its questions in the last `gap`); the plain pick
+ * is the one with the most questions left (so none is left bunched at the
+ * end), then one not sharing a kanji with the question before, then the
+ * one waiting longest.
+ */
+class Spreader {
+  constructor(
+    private readonly topics: Question[][],
+    private readonly gap: number,
+  ) {}
+
+  next(s: SpreadState, i: number): Question {
+    return this.topics[i][this.topics[i].length - s.left[i]];
+  }
+
+  rested(s: SpreadState, i: number): boolean {
+    return s.left[i] > 0 && s.at - s.lastAt[i] > this.gap;
+  }
+
+  apart(s: SpreadState, i: number): boolean {
+    return !sharesKanji(this.next(s, i), s.previous);
+  }
+
+  picked(s: SpreadState, i: number): SpreadState {
+    const next = { left: s.left.slice(), lastAt: s.lastAt.slice(), at: s.at + 1, previous: this.next(s, i) };
+    next.left[i]--;
+    next.lastAt[i] = s.at;
+    return next;
+  }
+
+  plainPick(s: SpreadState): number | null {
+    let best: number | null = null;
+    for (let i = 0; i < s.left.length; i++) {
+      if (!this.rested(s, i)) continue;
+      if (best === null) best = i;
+      else if (s.left[i] !== s.left[best]) best = s.left[i] > s.left[best] ? i : best;
+      else if (this.apart(s, i) !== this.apart(s, best)) best = this.apart(s, i) ? i : best;
+      else if (s.lastAt[i] < s.lastAt[best]) best = i;
+    }
+    return best;
+  }
+
+  /**
+   * Neighbours sharing a kanji if plain picks go on from here; Infinity
+   * when they can't keep every gap, or once there are `limit` of them.
+   */
+  cost(s: SpreadState, limit = Infinity): number {
+    let t = s;
+    let cost = 0;
+    for (let n = t.left.reduce((a, b) => a + b, 0); n > 0; n--) {
+      const i = this.plainPick(t);
+      if (i === null) return Infinity;
+      if (!this.apart(t, i) && ++cost >= limit) return Infinity;
+      t = this.picked(t, i);
+    }
+    return cost;
+  }
+}
+
+/** Words tried at each step, beside the plain pick. */
+const SPREAD_TRIES = 4;
+
+/**
  * The questions shuffled so that those about one word are spread out: at
- * least SAME_WORD_GAP others between them (or as many as there are other
- * words), asked writing, look-alikes, reading. Words with more questions
- * left go first, so none is left bunched at the end; among those, one
- * not sharing a kanji with the question before it, picked at random.
+ * least spreadGap others between them (SAME_WORD_GAP when there are words
+ * enough), each word asked writing, look-alikes, reading. Of a few random
+ * words and the plain pick, the one that keeps every gap with the fewest
+ * neighbours sharing a kanji from there on, since an answer shows all of a
+ * word's kanji with their readings. A word's gap comes first: two words
+ * sharing a kanji sit together when only that keeps the gaps.
  */
 export function spreadQuestions(questions: readonly Question[], random: Random): Question[] {
-  const topics = new Map<string, Question[]>();
-  for (const q of shuffle([...questions], random)) topics.set(topicOf(q), [...(topics.get(topicOf(q)) ?? []), q]);
-  const left = [...topics.values()].map((qs) => qs.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]));
-  const lastAt = new Map<Question[], number>();
+  const byTopic = new Map<string, Question[]>();
+  for (const q of shuffle([...questions], random)) byTopic.set(questionTopic(q), [...(byTopic.get(questionTopic(q)) ?? []), q]);
+  const topics = [...byTopic.values()].map((qs) => qs.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind]));
+  const spreader = new Spreader(topics, spreadGap(topics.map((qs) => qs.length)));
+  let state: SpreadState = { left: topics.map((qs) => qs.length), lastAt: topics.map(() => -Infinity), at: 0, previous: undefined };
   const out: Question[] = [];
   while (out.length < questions.length) {
-    const live = left.filter((qs) => qs.length > 0);
-    const gap = Math.min(SAME_WORD_GAP, live.length - 1);
-    const rested = (qs: Question[]) => out.length - (lastAt.get(qs) ?? -Infinity) > gap;
-    // With none rested (too few words), the one waiting longest.
-    const ready = live.some(rested) ? live.filter(rested) : [live.reduce((a, b) => ((lastAt.get(a) ?? -1) <= (lastAt.get(b) ?? -1) ? a : b))];
-    const most = Math.max(...ready.map((qs) => qs.length));
-    const first = ready.filter((qs) => qs.length === most);
-    const previous = out[out.length - 1];
-    const apart = first.filter((qs) => !sharesKanji(qs[0], previous));
-    const choose = apart.length ? apart : first;
-    const pick = choose[Math.floor(random() * choose.length)];
-    out.push(pick.shift()!);
-    lastAt.set(pick, out.length - 1);
+    const ready = shuffle(topics.map((_, i) => i).filter((i) => spreader.rested(state, i)), random);
+    const plain = spreader.plainPick(state);
+    const tries = [...ready.filter((i) => spreader.apart(state, i)).slice(0, SPREAD_TRIES), ...(plain === null ? [] : [plain])];
+    let pick = plain ?? state.left.findIndex((n) => n > 0);
+    let best = Infinity;
+    for (const i of tries) {
+      const here = spreader.apart(state, i) ? 0 : 1;
+      const cost = here + spreader.cost(spreader.picked(state, i), best - here);
+      if (cost < best) [pick, best] = [i, cost];
+      if (cost === 0) break;
+    }
+    out.push(spreader.next(state, pick));
+    state = spreader.picked(state, pick);
   }
   return out;
 }
 
 /**
- * Where a question missed at `index` comes back (retryAt), moved later
- * while a question about the same word is next to it there.
+ * Where a question missed at `index` comes back: retryAt, or later while a
+ * question about the same word is next to it there; if no later spot fits,
+ * the latest earlier one that does (as the page drill does).
  */
 export function retryPlace(queue: readonly Question[], index: number, missed: Question): number {
-  const topic = topicOf(missed);
-  let at = retryAt(index, queue.length);
-  const near = (i: number) => (queue[i - 1] && i - 1 > index && topicOf(queue[i - 1]) === topic) || (queue[i] && topicOf(queue[i]) === topic);
-  while (at < queue.length && near(at)) at++;
-  return at;
+  const topic = questionTopic(missed);
+  const same = (i: number) => i > index && i < queue.length && questionTopic(queue[i]) === topic;
+  const fits = (at: number) => !same(at - 1) && !same(at);
+  const start = retryAt(index, queue.length);
+  for (let at = start; at <= queue.length; at++) if (fits(at)) return at;
+  for (let at = start - 1; at > index + 1; at--) if (fits(at)) return at;
+  return start;
 }
 
-/** Spread out (spreadQuestions), or the ones missed most (for their rights) first. */
+/** Spread out (spreadQuestions), or the ones missed most (for their rights) first, ties in the spread order. */
 export function orderQuestions(questions: Question[], order: 'shuffled' | 'weakest', stats: QuestionStats, random: Random): Question[] {
   const mixed = spreadQuestions(questions, random);
   if (order === 'shuffled') return mixed;

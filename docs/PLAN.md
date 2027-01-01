@@ -275,13 +275,16 @@ only verbs).
 
 Mikita: the batch check asked one word from several angles one right after
 another (writing, then its look-alikes), so the second answered itself. Now
-a word's questions are kept at least four others apart where the batch has
-words enough (a batch of three kanji has about five), asked writing, then
-look-alikes, then reading; the same in test practice and in a go through
-the missed ones, and a miss no longer comes back next to its word's other
-question. Kanji review already asks writing and the rest on different days.
-If a small batch still feels too close, the next step would be leaving
-one angle of a word for the next day.
+a word's questions are kept at least four others apart to the end of a go
+where the batch has words enough (a batch of three kanji has about five),
+asked writing, then look-alikes, then reading; two words sharing a kanji
+don't sit together where that costs no word its gap. The same in shuffled
+test practice and in a go through the missed ones, and a miss comes back
+away from its word's other questions. Kanji review already asks writing
+and the rest on different days. Still open: weakest first isn't spread
+(a word missed in all three kinds comes back to back), and if a small
+batch still feels too close, one angle of a word could wait for the next
+day.
 
 ### The tab bar on the iPhone (30 Dec)
 

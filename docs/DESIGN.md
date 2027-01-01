@@ -544,14 +544,20 @@ FSRS (kanji cards come after the test).
   over rights). Shuffled keeps one word's questions apart
   (`spreadQuestions`; Mikita, 1 Jan 2027: writing a word, then its
   look-alikes right after, asks nothing the second time): at least
-  `SAME_WORD_GAP` (4) others between them, or as many as there are other
-  words, asked writing, then look-alikes, then reading, since each answer
-  shows the whole word and the hardest goes first while nothing has shown
-  it; next to each other, questions sharing a kanji are avoided too. The
-  batch check and a go through the missed ones are ordered the same way.
+  `SAME_WORD_GAP` (4) others between them to the end of the go, fewer only
+  when the words can't be spread that far (`spreadGap`). A word is asked
+  writing, then look-alikes, then reading: the writing and look-alike
+  prompts show its kana, the reading prompt its kanji and every answer the
+  whole word, so the hardest goes first while nothing has shown it. Since
+  an answer shows all of a word's kanji with their readings, two words
+  sharing a kanji are kept from sitting together too, where that costs no
+  word its gap. The batch check and a go through the missed ones are
+  ordered the same way; weakest first sorts the spread order by misses, so
+  a word missed in all three kinds can still come back to back.
   A miss comes back after five others until it's right
   (`retryAt`, as in review; `retryPlace` moves it later while it would sit
-  next to the same word's other question); only the first answer counts, kept per
+  next to the same word's other question, or, at the end of the go, to the
+  latest spot before that fits); only the first answer counts, kept per
   question in `kanji_practice` on the server. The end lists the missed
   kanji (each opens its page) with **Practise the missed ones**.
 - **Questions per go** (20, 40 or all; per device, default 20; Mikita,
