@@ -1,33 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { hashFor } from '../nav';
 import { RubyText } from './ui';
-import { GRAMMAR_STATE_LABELS, searchGrammar, type GrammarExample, type GrammarPoint, type GrammarState, type GrammarStates } from '../../shared/grammar';
+import {
+  GRAMMAR_STATE_LABELS,
+  GRAMMAR_STATE_MARKS,
+  searchGrammar,
+  type GrammarExample,
+  type GrammarPoint,
+  type GrammarState,
+  type GrammarStates,
+} from '../../shared/grammar';
 
 // Pieces of the grammar map (shared/grammar.ts) shared by its screens, the
 // Study card, the dictionary's search and Reading's grammar notes.
 
 export const grammarHref = (id?: string) => hashFor(id ? `grammar/${id}` : 'grammar');
 
-/** Your state for every point, and a way to set one; null while loading. */
+/**
+ * Your state for every point, a way to set one, and to load them again (the
+ * sheet may have changed one); null while loading. Only the answer to the
+ * last change counts, so two quick taps can't leave the first one showing.
+ */
 export function useGrammarStates() {
   const [states, setStates] = useState<GrammarStates | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    api.grammarStates().then(
-      (s) => live && setStates(s),
-      (e: Error) => live && setError(e.message),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  const set = (id: string, state: GrammarState | null) => {
+  const last = useRef(0);
+  const settle = (p: Promise<GrammarStates>) => {
+    const n = ++last.current;
     setError(null);
-    return api.setGrammarState(id, state).then(setStates, (e: Error) => setError(e.message));
+    return p.then(
+      (s) => n === last.current && setStates(s),
+      (e: Error) => n === last.current && setError(e.message),
+    );
   };
-  return { states, error, set };
+  const load = useCallback(() => void settle(api.grammarStates()), []);
+  useEffect(() => {
+    load();
+    // A change that comes back after the screen has gone is dropped.
+    return () => void ++last.current;
+  }, [load]);
+  const set = (id: string, state: GrammarState | null) => {
+    // The switch shows the new state at once.
+    setStates((s) => (s ? { ...Object.fromEntries(Object.entries(s).filter(([k]) => k !== id)), ...(state ? { [id]: state } : {}) } : s));
+    return settle(api.setGrammarState(id, state));
+  };
+  return { states, error, set, load };
 }
 
 /** The level as the other screens show it: N5, N4. */
@@ -38,7 +56,7 @@ export function StateMark({ state }: { state: GrammarState | undefined }) {
   if (!state) return null;
   return (
     <span className={`badge grammar-state grammar-state--${state}`} data-testid="grammar-state-mark">
-      {state === 'known' ? 'Known' : 'At school'}
+      {GRAMMAR_STATE_MARKS[state]}
     </span>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Examples, grammarHref, LevelBadge, PointRow, StateSwitch, useGrammarStates } from '../components/Grammar';
 import { BackLink, Notice } from '../components/ui';
+import { usePlace, useInSheet } from '../components/DictSheet';
 import {
   comparedBy,
   familyPoints,
@@ -126,9 +127,11 @@ export function GrammarPage({ id }: { id: string }) {
 function FamilyView({ family }: { family: GrammarFamily }) {
   const { states, error } = useGrammarStates();
   const { own, linked } = familyPoints(family.id);
+  const place = usePlace();
   return (
     <div className="stack">
-      <BackLink href={grammarHref()}>Grammar</BackLink>
+      {/* In the sheet, the map would leave the page you're reading: Back goes back in the sheet instead. */}
+      {useInSheet() ? <BackLink onClick={place.back}>Back</BackLink> : <BackLink href={grammarHref()}>Grammar</BackLink>}
       <h1>{family.title}</h1>
       <p className="muted">{family.intro}</p>
       {error && <Notice kind="error">Could not load your progress: {error}</Notice>}

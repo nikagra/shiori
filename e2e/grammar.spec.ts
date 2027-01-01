@@ -116,6 +116,12 @@ test('Grammar: the dictionary finds a point, and a reading note opens it over th
   await sheet.getByTestId('grammar-block-link').first().click();
   await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('Verb groups');
   expect(page.url()).toBe(at);
+  // Up to its family, still in the sheet; there Back goes back in the sheet, not to the map.
+  await sheet.getByRole('link', { name: '‹ Verb forms' }).click();
+  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('Verb forms');
+  await sheet.getByRole('button', { name: '‹ Back' }).click();
+  await expect(sheet.getByRole('heading', { level: 1 })).toHaveText('Verb groups');
+  expect(page.url()).toBe(at);
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
   await expect(page.getByTestId('reading-bubble')).toBeVisible();

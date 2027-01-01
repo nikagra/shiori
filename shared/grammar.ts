@@ -12,6 +12,7 @@
 // database (migration 0025_grammar).
 
 import { GRAMMAR_FAMILIES, GRAMMAR_POINTS } from './grammarMap.ts';
+import { normalizeKana } from './kana.ts';
 
 export type GrammarLayer = 'blocks' | 'meaning';
 
@@ -42,7 +43,7 @@ export interface GrammarExample {
 }
 
 export interface GrammarPoint {
-  /** Its address: #/grammar/te-kara. */
+  /** Its address: #/grammar/te-kara. Your state and reading notes keep it, so it is never renamed. */
   id: string;
   family: string;
   /** As a learner looks it up: ～てから. */
@@ -70,6 +71,8 @@ export const GRAMMAR_STATE_LABELS: [GrammarState | null, string][] = [
   ['school', 'At school'],
   ['known', 'I know it'],
 ];
+/** The same states as a list of points marks them. */
+export const GRAMMAR_STATE_MARKS: Record<GrammarState, string> = { school: 'At school', known: 'Known' };
 export const isGrammarState = (v: unknown): v is GrammarState => (GRAMMAR_STATES as readonly unknown[]).includes(v);
 
 export type GrammarStates = Record<string, GrammarState>;
@@ -104,61 +107,88 @@ export function comparedBy(id: string): GrammarPoint[] {
   return GRAMMAR_POINTS.filter((p) => !own.has(p.id) && p.compare?.some((c) => c.id === id));
 }
 
-/** A pattern as it's looked up: no ～, spaces or notes in brackets, and a ~ or 〜 the same as ～. */
-export function normalPattern(s: string): string {
-  return s
-    .replace(/[(（][^)）]*[)）]/g, '')
-    .replace(/[～〜~・\s]/g, '')
-    .toLowerCase();
+/**
+ * A pattern as a reading note names it: no ～, spaces or middle dots,
+ * full-width and katakana as their plain forms. A note in brackets stays, so
+ * ～て (because) and ～て (and then) are two points and で (because) isn't
+ * the particle で.
+ */
+function noteKey(s: string): string {
+  return normalizeKana(
+    s
+      .replace(/（/g, '(')
+      .replace(/）/g, ')')
+      .replace(/[～〜~・\s]/g, ''),
+  ).toLowerCase();
 }
 
-// A bare pattern both layers share (と, で) is the meaning family's point: a reading note's ～と is "when", not the particle.
+/** A pattern as it's searched for: as a note names it, without the notes in brackets. */
+export const normalPattern = (s: string) => noteKey(s.replace(/[(（][^)）]*[)）]/g, ''));
+
+// A bare pattern both layers share (と, て) is the meaning family's point: a reading note's ～と is "when", not the particle.
 const BY_PATTERN = new Map<string, GrammarPoint>();
 const layerOf = (p: GrammarPoint) => FAMILIES.get(p.family)?.layer;
 for (const p of [...GRAMMAR_POINTS.filter((p) => layerOf(p) === 'meaning'), ...GRAMMAR_POINTS.filter((p) => layerOf(p) === 'blocks')])
   for (const k of [p.pattern, ...(p.keys ?? [])]) {
-    const n = normalPattern(k);
+    const n = noteKey(k);
     if (n && !BY_PATTERN.has(n)) BY_PATTERN.set(n, p);
   }
 
 /** The point a reading note's pattern is (～から, ～ために), or null for one the map doesn't have. */
-export const pointForPattern = (pattern: string) => BY_PATTERN.get(normalPattern(pattern)) ?? null;
+export const pointForPattern = (pattern: string) => BY_PATTERN.get(noteKey(pattern)) ?? null;
+
+const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
 
 /**
- * Points for a search: a Japanese pattern (ために, てから), or English words
- * in a point's meaning or gist (because, in order to). Patterns that match
- * exactly come first, then ones that start with it, then the rest.
+ * Points for a search: a Japanese pattern (ために, てから, or in romaji:
+ * tameni), or English words in a point's meaning, gist, name or keys
+ * (because, passive). The closest matches come first.
  */
 export function searchGrammar(q: string, limit = 5): GrammarPoint[] {
   const query = q.trim();
   if (!query) return [];
-  const japanese = /[\u3040-\u30ff\u3400-\u9fff]/.test(query);
+  if (JAPANESE.test(query.normalize('NFKC'))) return byPattern(query, limit);
+  const english = byWords(query, limit);
+  // No English found: maybe it's romaji (kara, tameni).
+  return english.length || !/^[a-z\s'-]+$/i.test(query) ? english : byPattern(query, limit);
+}
+
+/** Exact patterns first, then ones that start with it, then ones that hold it. */
+function byPattern(query: string, limit: number): GrammarPoint[] {
+  const n = normalPattern(query);
+  if (!JAPANESE.test(n)) return [];
   const scored: [number, GrammarPoint][] = [];
-  if (japanese) {
-    const n = normalPattern(query);
-    if (!n) return [];
-    for (const p of GRAMMAR_POINTS) {
-      const keys = [p.pattern, ...(p.keys ?? [])].map(normalPattern);
-      const score = keys.includes(n) ? 0 : keys.some((k) => k.startsWith(n)) ? 1 : keys.some((k) => k.includes(n)) ? 2 : -1;
-      if (score >= 0) scored.push([score, p]);
-    }
-  } else {
-    const words = query
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => w.length > 1);
-    if (!words.length) return [];
-    for (const p of GRAMMAR_POINTS) {
-      const text = `${p.meaning} ${p.gist}`.toLowerCase();
-      if (words.every((w) => new RegExp(`\\b${w.replace(/[^a-z0-9'-]/g, '')}`).test(text)))
-        scored.push([p.meaning.toLowerCase().includes(query.toLowerCase()) ? 0 : 1, p]);
-    }
+  for (const p of GRAMMAR_POINTS) {
+    const keys = [p.pattern, ...(p.keys ?? [])].map(normalPattern);
+    const score = keys.includes(n) ? 0 : keys.some((k) => k.startsWith(n)) ? 1 : keys.some((k) => k.includes(n)) ? 2 : -1;
+    if (score >= 0) scored.push([score, p]);
   }
-  return scored
+  return best(scored, limit);
+}
+
+/** Every word found: in its own name first (passive: the passive form), then its meaning, then a gist. */
+function byWords(query: string, limit: number): GrammarPoint[] {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-z0-9'-]/g, ''))
+    .filter((w) => w.length > 1);
+  if (!words.length) return [];
+  const has = (text: string) => words.every((w) => new RegExp(`\\b${w}`).test(text));
+  const scored: [number, GrammarPoint][] = [];
+  for (const p of GRAMMAR_POINTS) {
+    const named = `${p.pattern} ${(p.keys ?? []).join(' ')}`.toLowerCase();
+    if (!has(`${p.meaning} ${p.gist} ${named}`.toLowerCase())) continue;
+    scored.push([has(named) ? 0 : has(p.meaning.toLowerCase()) ? 1 : 2, p]);
+  }
+  return best(scored, limit);
+}
+
+const best = (scored: [number, GrammarPoint][], limit: number) =>
+  scored
     .sort((a, b) => a[0] - b[0])
     .slice(0, limit)
     .map(([, p]) => p);
-}
 
 /** How many of these points you know, and how many you met at school. */
 export function stateCounts(points: GrammarPoint[], states: GrammarStates) {

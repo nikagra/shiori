@@ -26,6 +26,9 @@ const PlaceContext = createContext<Place>(PagePlace);
 
 export const usePlace = () => useContext(PlaceContext);
 
+/** True for a screen shown in the sheet rather than on its page. */
+export const useInSheet = () => useContext(PlaceContext) !== PagePlace;
+
 /**
  * The dictionary's own addresses, in one place: its search and entries
  * (#/dict, #/dict/1358280) and kanji pages (#/kanji/構), not Add many words

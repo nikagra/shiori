@@ -33,6 +33,13 @@ describe('the grammar map', () => {
     }
   });
 
+  it('builds a point on blocks, and uses every block of forms', () => {
+    // A form of a verb, an adjective or a noun is a block some point is built on (but the two no N4 pattern builds on).
+    const ends = ['v-caus-pass', 'v-imp'];
+    for (const p of GRAMMAR_POINTS.filter((p) => ['verbs', 'i-adj', 'na-adj'].includes(p.family) && !ends.includes(p.id)))
+      expect(usedIn(p.id).length, p.id).toBeGreaterThan(0);
+  });
+
   it('gives every point a form, an example, and no family goes empty', () => {
     for (const p of GRAMMAR_POINTS) {
       expect(p.forms.length, p.id).toBeGreaterThan(0);
@@ -87,6 +94,18 @@ describe('finding a point', () => {
     // と alone is "when" (If and when), not the particle.
     expect(pointForPattern('～と')?.id).toBe('to-cond');
     expect(pointForPattern('である')).toBeNull();
+    // A note in brackets tells two points apart; a bare particle is the particle.
+    expect(pointForPattern('で (because)')?.id).toBe('te-reason');
+    expect(pointForPattern('で')?.id).toBe('na-de');
+    expect(pointForPattern('でも')?.id).toBe('demo');
+    expect(pointForPattern('に')?.id).toBe('p-ni');
+    expect(pointForPattern('が')?.id).toBe('p-wa-ga');
+    expect(pointForPattern('の')?.id).toBe('p-no');
+    expect(pointForPattern('の (nominaliser)')?.id).toBe('no-nominal');
+    expect(pointForPattern('そうです (hearsay)')?.id).toBe('sou-hear');
+    expect(pointForPattern('ＶてからＸ')).toBeNull();
+    // A point a note names that the map no longer has falls back to its pattern.
+    expect(notePoint({ pattern: '～から', level: 'N5', note: 'because', point: 'gone' })?.id).toBe('kara');
   });
 
   it('searches by pattern or by English', () => {
@@ -96,6 +115,12 @@ describe('finding a point', () => {
     expect(searchGrammar('in order to')[0].id).toBe('tameni');
     expect(searchGrammar('')).toEqual([]);
     expect(searchGrammar('zzz')).toEqual([]);
+    // By name and keys, in romaji, and nothing for punctuation alone.
+    expect(searchGrammar('passive')[0].id).toBe('v-pass');
+    expect(searchGrammar('causative')[0].id).toBe('v-caus');
+    expect(searchGrammar('kara')[0].id).toBe('kara');
+    expect(searchGrammar('??')).toEqual([]);
+    expect(searchGrammar('ノデ')[0].id).toBe('node');
   });
 });
 

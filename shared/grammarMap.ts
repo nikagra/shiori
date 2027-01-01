@@ -599,11 +599,12 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
   {
     id: 'i-plain',
     family: 'i-adj',
-    pattern: 'くない, かった, くなかった',
+    pattern: 'い, くない, かった, くなかった',
     level: 'N5',
-    meaning: 'an い-adjective’s negative and past',
-    gist: 'The い changes; add です to be polite. いい changes as よい.',
+    meaning: 'an い-adjective’s plain forms: is, isn’t, was, wasn’t',
+    gist: 'As it is for “is”; the い changes for the rest. Add です to be polite. いい changes as よい.',
     forms: [
+      { with: 'Is', how: 'as it is', eg: '高い, いい' },
       {
         with: 'Negative',
         how: 'い → くない',
@@ -681,10 +682,10 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
     family: 'na-adj',
     pattern: 'だ, じゃない, だった, じゃなかった',
     level: 'N5',
-    meaning: 'a な-adjective’s plain forms: is, isn’t, was, wasn’t',
-    gist: 'The same as a noun’s. じゃ is では in writing; です, じゃありません, でした are polite.',
+    meaning: 'a な-adjective’s or a noun’s plain forms: is, isn’t, was, wasn’t',
+    gist: 'The same for nouns: 学生だ, 学生じゃなかった. じゃ is では in writing; です, じゃありません, でした are polite.',
     forms: [
-      { with: 'Is', how: '+ だ', eg: '静かだ' },
+      { with: 'Is', how: '+ だ', eg: '静かだ, 学生だ' },
       { with: 'Isn’t', how: '+ じゃない (ではない)', eg: '静かじゃない' },
       {
         with: 'Was / wasn’t',
@@ -703,9 +704,10 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
         ja: 'あの町[まち]は静[しず]かじゃなかった。',
         en: 'That town wasn’t quiet.',
       },
+      { ja: '兄[あに]は去年[きょねん]まで学生[がくせい]だった。', en: 'My brother was a student until last year.' },
     ],
     also: ['nouns'],
-    keys: ['じゃない', 'ではない', 'だった', 'じゃなかった'],
+    keys: ['じゃない', 'ではない', 'だった', 'じゃなかった', 'だ', 'です', 'Noun + だ'],
   },
   {
     id: 'na-noun',
@@ -787,31 +789,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
     keys: ['なので', 'なのに', 'なんです'],
   },
 
-  // ── Noun forms ─────────────────────────────────────────────
-  {
-    id: 'n-plain',
-    family: 'nouns',
-    pattern: 'Noun + だ',
-    level: 'N5',
-    meaning: 'is, isn’t, was, wasn’t a …',
-    gist: 'だ, じゃない, だった, じゃなかった; polite です, じゃありません, でした.',
-    forms: [
-      {
-        with: N,
-        how: '+ だ, じゃない, だった, じゃなかった',
-        eg: '学生だ, 学生じゃなかった',
-        block: 'na-plain',
-      },
-      { with: 'Polite', how: 'です, じゃありません, でした', block: 'polite' },
-    ],
-    examples: [
-      {
-        ja: '兄[あに]は去年[きょねん]まで学生[がくせい]だった。',
-        en: 'My brother was a student until last year.',
-      },
-    ],
-    keys: ['だ', 'です'],
-  },
+  // ── Noun forms (だ and its forms are the な-adjective's: na-plain) ──
   {
     id: 'aru-iru',
     family: 'nouns',
@@ -1314,7 +1292,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
         eg: '行く時, 行った時',
         block: 'v-dict',
       },
-      { with: I, how: '+ 時', eg: '寒い時' },
+      { with: I, how: '+ 時', eg: '寒い時', block: 'i-plain' },
       { with: NA, how: '+ な + 時', eg: '暇な時', block: 'na-noun' },
       { with: N, how: '+ の + 時', eg: '子供の時', block: 'p-no' },
     ],
@@ -1367,7 +1345,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
         eg: '行くから, 行きますから',
         block: 'polite',
       },
-      { with: I, how: '+ から', eg: '暑いから' },
+      { with: I, how: '+ から', eg: '暑いから', block: 'i-plain' },
       {
         with: `${NA}, ${N}`,
         how: '+ だ + から',
@@ -1403,7 +1381,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
         eg: '行くので, 行ったので',
         block: 'v-dict',
       },
-      { with: I, how: '+ ので', eg: '痛いので' },
+      { with: I, how: '+ ので', eg: '痛いので', block: 'i-plain' },
       { with: NA, how: '+ な + ので', eg: '静かなので', block: 'na-link' },
       { with: N, how: '+ な + ので', eg: '雨なので', block: 'na-link' },
     ],
@@ -1508,6 +1486,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     also: ['listing'],
+    compare: [{ id: 'kara', note: 'から gives the one reason; し stacks several.' }],
   },
   {
     id: 'n-desu',
@@ -1537,6 +1516,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['んです', 'のです', 'んだ', 'のだ'],
+    compare: [{ id: 'kara', note: 'から states a reason; んです gives the background, softly.' }],
   },
 
   // ── Purpose ────────────────────────────────────────────────
@@ -1700,7 +1680,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
         eg: '押すと, 行かないと',
         block: 'v-dict',
       },
-      { with: I, how: '+ と', eg: '寒いと' },
+      { with: I, how: '+ と', eg: '寒いと', block: 'i-plain' },
       {
         with: `${NA}, ${N}`,
         how: '+ だ + と',
@@ -1735,6 +1715,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['ば', 'えば', 'ければ'],
+    compare: [{ id: 'tara', note: 'たら takes a request or a plan after it; ば mostly a result.' }],
   },
   {
     id: 'nara',
@@ -1759,6 +1740,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['なら'],
+    compare: [{ id: 'tara', note: 'なら takes up what was said and advises; たら is once it has happened.' }],
   },
   {
     id: 'baai',
@@ -1783,6 +1765,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['場合', 'ばあい'],
+    compare: [{ id: 'tara', note: '場合は is for rules and notices; たら for everyday talk.' }],
   },
   {
     id: 'temo',
@@ -1808,7 +1791,8 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     also: ['contrast'],
-    keys: ['ても', 'でも', 'くても'],
+    keys: ['ても', 'くても'],
+    compare: [{ id: 'noni', note: 'ても: whatever happens (even if); のに: it happened, and that’s a shame (although).' }],
   },
 
   // ── Must, may, mustn't ─────────────────────────────────────
@@ -1896,6 +1880,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['なければいけない', 'なければなりません', 'なきゃ', 'なくてはいけない', 'なくてはならない', 'なくちゃ'],
+    compare: [{ id: 'tewa-ikenai', note: 'なければならない: must do; てはいけない: must not do.' }],
   },
   {
     id: 'nakute-mo-ii',
@@ -2081,6 +2066,7 @@ export const GRAMMAR_POINTS: GrammarPoint[] = [
       },
     ],
     keys: ['欲しい', 'ほしい', 'てほしい'],
+    compare: [{ id: 'tai', note: 'たい for actions, 欲しい for things.' }],
   },
   {
     id: 'tagaru',

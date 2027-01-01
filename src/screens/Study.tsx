@@ -67,7 +67,9 @@ export function Study() {
 
 /** The grammar map: how many points you know, and the way in. */
 function GrammarCard() {
-  const { states } = useGrammarStates();
+  const { states, error, load } = useGrammarStates();
+  // A point's state may change in the sheet (from a reading note opened elsewhere).
+  useOnSheetClosed(load);
   const counts = states && stateCounts(GRAMMAR_POINTS, states);
   const meaning = GRAMMAR_FAMILIES.filter((f) => f.layer === 'meaning').length;
   return (
@@ -75,6 +77,7 @@ function GrammarCard() {
       <LearnRow kind={null} href={grammarHref()} testId="study-grammar">
         {`The forms of verbs, adjectives and nouns, particles, and ${meaning} families by what you want to say`}
       </LearnRow>
+      {error && <Notice kind="error">Could not load your grammar progress: {error}</Notice>}
     </StudyCard>
   );
 }

@@ -28,7 +28,7 @@ export const NOW_LEVELS: readonly GrammarLevel[] = ['N5', 'N4'];
 export const forLater = (level: GrammarLevel | null) => level !== null && !NOW_LEVELS.includes(level);
 
 /** A note's point on the grammar map: the one it names, or the one its pattern is. */
-export const notePoint = (g: GrammarNote): GrammarPoint | null => (g.point ? grammarPoint(g.point) : pointForPattern(g.pattern));
+export const notePoint = (g: GrammarNote): GrammarPoint | null => (g.point ? grammarPoint(g.point) : null) ?? pointForPattern(g.pattern);
 
 export interface GrammarNote {
   /** The pattern as a learner looks it up: ～ことにした, AというよりB. */

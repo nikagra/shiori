@@ -44,13 +44,14 @@ here (status notes and finished steps up to 17 Dec 2026), see
   copy, page by page and bubble by bubble: furigana over kanji you don't
   know, the words to add to Manga or Books, grammar with its JLPT level (N3
   and up for later), and a translation you open once you've tried.
-  Its grammar notes open their point on the grammar map.
+  Chapters come in as a file prepared from photos of the pages. Their
+  grammar notes open their point on the grammar map.
 - **Grammar**: a map of N5 and N4 grammar under Study: building blocks
   (verb, adjective and noun forms, plain and polite, particles) and 18
-  families by what you want to say, 138 points, each with how it attaches
-  to each kind of word, examples, what not to mix it up with and your state
-  (Not yet, At school, I know it). The dictionary's search finds points.
-  Chapters come in as a file prepared from photos of the pages.
+  families by what you want to say, 137 points, each with how it attaches
+  to each kind of word, examples, and your state (Not yet, At school, I
+  know it); where two are easy to mix up, how to tell them apart. The
+  dictionary's search finds points.
 - **Real use**: Mikita studies in Shiori and had the N4 kanji summary
   test back on 17 Dec: 43/71
   ([analysis](https://claude.ai/artifact/CMtgeRWA1nRNZiG6p2jqhS)).

@@ -823,7 +823,7 @@ same job.
 - **Two layers.** Building blocks (`layer: 'blocks'`): verb forms (groups,
   dictionary, ます and stem, て, た, ない, ないで and なくて, ば, volitional,
   potential, passive, causative, causative-passive, command), い- and
-  な-adjective forms, noun forms (with ある and いる, こそあど), plain and
+  な-adjective forms, noun forms (だ and its forms are the な-adjective's; ある and いる, こそあど), plain and
   polite (and plain form + noun), particles. Then families by what you want
   to say (`layer: 'meaning'`): time, reasons, purpose, if and when, must and
   may, asking, wanting, change, state, giving, seeming, comparing, advice,
@@ -843,11 +843,17 @@ same job.
   `grammar_states`. Families and the Study card count what you know (and,
   in the bar, what you met at school).
 - **Finding a point**: the map's own search and the dictionary's (a Grammar
-  card above the words) take a pattern (ために, てから) or English words
-  (because). A reading note is linked by the `point` its chapter file names,
-  else by its pattern (`pointForPattern`; a bare と or で is the meaning
-  family's, not the particle). It opens in the dictionary's sheet over the
-  page you're reading, and links inside the sheet stay in it.
+  card above the words) take a pattern (ために, てから, in katakana or
+  romaji: kara) or English words in a point's name, keys, meaning or gist
+  (because, passive). A reading note is linked by the `point` its chapter
+  file names (kept if the map loses it: then by pattern), else by its
+  pattern (`pointForPattern`). A note in brackets is part of the pattern
+  there, so で (because) and で are two points; a bare pattern both layers
+  share (と, て) is the meaning family's. It opens in the dictionary's
+  sheet over the page you're reading; its links stay in the sheet, and a
+  family's Back goes back in it (the map itself would leave the page).
+- **Ids are kept**: your state and chapter files keep a point's id, so an
+  id is never renamed.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 

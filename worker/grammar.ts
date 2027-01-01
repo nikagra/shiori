@@ -1,4 +1,4 @@
-import { grammarPoint, isGrammarState, type GrammarState, type GrammarStates } from '../shared/grammar';
+import { grammarPoint, GRAMMAR_STATES, isGrammarState, type GrammarState, type GrammarStates } from '../shared/grammar';
 import { AppError, iso } from './db';
 
 // Your state for each point of the grammar map (shared/grammar.ts; migration
@@ -20,6 +20,6 @@ export async function setGrammarState(db: D1Database, id: string, state: unknown
       )
       .bind(id, state, iso(now))
       .run();
-  else throw new AppError(400, 'state must be school, known or null');
+  else throw new AppError(400, `state must be ${GRAMMAR_STATES.join(', ')} or null`);
   return grammarStates(db);
 }
