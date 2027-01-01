@@ -43,7 +43,9 @@ test('Today: one daily review of words and kanji, and what to learn next of each
   await tab(page, 'Study').click();
   await expect(page).toHaveURL(/#\/study$/);
   await expect(tab(page, 'Study')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('study-card')).toHaveCount(3);
+  await expect(page.getByTestId('study-card')).toHaveCount(4);
+  // Words, Kanji, Pairs and the grammar map.
+  await expect(page.getByRole('region', { name: 'Grammar' }).getByTestId('study-grammar')).toHaveAttribute('href', '#/grammar');
   const words = page.getByRole('region', { name: 'Words' });
   await expect(words.getByTestId('learn-words')).toContainText('New page from Manga · 2 waiting');
   await expect(words.getByRole('link', { name: /Lists/ })).toHaveAttribute('href', '#/lists');

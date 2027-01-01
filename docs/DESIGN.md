@@ -11,8 +11,8 @@ N4). It covers two things:
 1. **Vocabulary**: words learned on small, fixed pages, where a word's position
    and its neighbours act as memory anchors. Spaced retrieval then keeps them
    alive. Words come from manga, books, school and Renshuu.
-2. **Grammar map** (not built yet): one coherent structure for grammar points
-   that were learned in isolation.
+2. **Grammar map**: one coherent structure for grammar points that were
+   learned in isolation (Grammar map below).
 
 ## Principles
 
@@ -790,7 +790,8 @@ chapter's companion.
   a `translation` in English, its `words` (dictionary form, reading and a
   short meaning here, `checkWords` as listening's) and its `grammar`
   (pattern, JLPT level or null for a point the lists don't have, a note in
-  English). A file for the same work, volume and chapter again replaces its
+  English, and its `point` on the grammar map where the pattern alone
+  doesn't find it). A file for the same work, volume and chapter again replaces its
   pages and keeps the page you're on, and its being read. No book
   text is in the repository (it's public), and no pictures of pages are kept.
 - **Preparing a file**: photos of the pages from the phone; Claude reads
@@ -812,6 +813,47 @@ chapter's companion.
   tried. Previous and Next; the address follows the page and Shiori keeps
   it (`at_page`), so the tab goes on from it. "Chapter done" on the last
   page marks the chapter read.
+
+### Grammar map (`shared/grammar.ts`, `shared/grammarMap.ts`, `worker/grammar.ts`, Grammar)
+
+Mikita, 1 Jan 2027: grammar learned in pieces, a year apart, never set
+against each other. The map puts each point beside the ones that do the
+same job.
+
+- **Two layers.** Building blocks (`layer: 'blocks'`): verb forms (groups,
+  dictionary, ます and stem, て, た, ない, ないで and なくて, ば, volitional,
+  potential, passive, causative, causative-passive, command), い- and
+  な-adjective forms, noun forms (だ and its forms are the な-adjective's; ある and いる, こそあど), plain and
+  polite (and plain form + noun), particles. Then families by what you want
+  to say (`layer: 'meaning'`): time, reasons, purpose, if and when, must and
+  may, asking, wanting, change, state, giving, seeming, comparing, advice,
+  verb add-ons, but, listing, clauses, honorific and humble. Mikita chose
+  meaning over a tree by form; the form is on every point.
+- **A point** (`GrammarPoint`): pattern, level (N5 or N4, from the common
+  lists, which differ), meaning, a `gist` (the line its family shows beside
+  the others), `forms` (what it attaches to, how, an example, and the
+  `block` it is built on), examples with readings in brackets (shown with
+  furigana over kanji you don't know), `compare` (what not to mix it up
+  with, shown on both points), `also` (other families that list it) and
+  `keys` (other spellings, as reading notes write them). A block lists the
+  points built on it ("Used in"). The content is data in the code, drafted
+  by Claude and checked by a second agent; a test keeps every link and
+  reading whole.
+- **Your state**: Not yet (no row), At school or I know it, in
+  `grammar_states`. Families and the Study card count what you know (and,
+  in the bar, what you met at school).
+- **Finding a point**: the map's own search and the dictionary's (a Grammar
+  card above the words) take a pattern (ために, てから, in katakana or
+  romaji: kara) or English words in a point's name, keys, meaning or gist
+  (because, passive). A reading note is linked by the `point` its chapter
+  file names (kept if the map loses it: then by pattern), else by its
+  pattern (`pointForPattern`). A note in brackets is part of the pattern
+  there, so で (because) and で are two points; a bare pattern both layers
+  share (と, て) is the meaning family's. It opens in the dictionary's
+  sheet over the page you're reading; its links stay in the sheet, and a
+  family's Back goes back in it (the map itself would leave the page).
+- **Ids are kept**: your state and chapter files keep a point's id, so an
+  id is never renamed.
 
 ### Pages (`shared/pageSession.ts`, PageView, PageGrid)
 
@@ -1324,6 +1366,8 @@ can join later without a third copy.
   page you're on (`at_page`) and `finished_at`; its pages' book page
   numbers; each bubble's text, translation, and `words` and `grammar` JSON
   (Reading above).
+- `grammar_states` (migration `0025_grammar`): your state for a point of
+  the grammar map by its id (`school` or `known`; no row is not yet).
 
 ## Development and testing
 

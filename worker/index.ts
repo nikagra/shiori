@@ -22,6 +22,7 @@ import * as tests from './kanjiTests';
 import * as pairs from './pairs';
 import * as listening from './listening';
 import * as reading from './reading';
+import { grammarStates, setGrammarState } from './grammar';
 import { isTrapKind, LISTENING_PER_DAY, TRAP_KINDS } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
 import { batchData } from './kanjiBatch';
@@ -475,6 +476,14 @@ app.put('/pairs/:id', async (c) => c.json(await pairs.updatePair(c.env.DB, intPa
 app.delete('/pairs/:id', async (c) => {
   await pairs.deletePair(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
+});
+
+// The grammar map (worker/grammar.ts): your state for each point; the map itself is in the code.
+app.get('/grammar/states', async (c) => c.json(await grammarStates(c.env.DB)));
+// Body { state }: 'school', 'known', or null for not yet.
+app.put('/grammar/states/:id', async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { state?: unknown } | null;
+  return c.json(await setGrammarState(c.env.DB, c.req.param('id'), body?.state === undefined ? undefined : body.state, new Date()));
 });
 
 // Reading manga and books (worker/reading.ts): the chapters, adding them from a file, one to read, the page you're on, and a chapter done.

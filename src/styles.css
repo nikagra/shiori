@@ -2280,3 +2280,73 @@ body.sheet-open {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+
+/* The grammar map (src/screens/Grammar.tsx): family cards in a grid with a
+   bar of known (and at school) points; a point's forms as rows, what it
+   attaches to on the left. */
+.grammar-families {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+.grammar-family {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.grammar-family__patterns {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.grammar-bar {
+  display: flex;
+  height: 6px;
+  margin-top: auto;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+.grammar-bar i {
+  background: var(--good);
+}
+.grammar-bar i.grammar-bar__school {
+  background: var(--hard);
+}
+.grammar-pattern {
+  font-weight: 600;
+}
+.grammar-state--known {
+  background: var(--ok-soft);
+}
+.grammar-state--school {
+  background: var(--warn-soft);
+}
+.grammar-forms {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.grammar-forms__row {
+  display: grid;
+  grid-template-columns: minmax(5.5em, auto) 1fr;
+  gap: 10px;
+}
+.grammar-forms dt {
+  font-weight: 600;
+}
+.grammar-forms dd {
+  margin: 0;
+}
+.grammar-example {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.9;
+}
+.grammar-switch {
+  align-self: flex-start;
+}

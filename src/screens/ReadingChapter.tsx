@@ -4,7 +4,8 @@ import { useOnSheetClosed } from '../components/DictSheet';
 import { useNamedList, WordChips } from '../components/FileWords';
 import { BackLink, Notice, RubyText } from '../components/ui';
 import { hashFor, navigate, replaceHash } from '../nav';
-import { chapterName, forLater, READING_KINDS, type BubbleShown, type Chapter, type GrammarNote } from '../../shared/reading';
+import { chapterName, forLater, notePoint, READING_KINDS, type BubbleShown, type Chapter, type GrammarNote } from '../../shared/reading';
+import { grammarHref } from '../components/Grammar';
 
 // A chapter to read (#/reading/3?page=2; shared/reading.ts), beside your own
 // copy: a page at a time, its bubbles in reading order, each with furigana
@@ -36,7 +37,11 @@ export function ReadingChapter({ id, page: asked }: { id: number; page: number |
   // A word added in the sheet shows as yours once it closes.
   useOnSheetClosed(load);
 
-  const list = useNamedList(chapter ? READING_KINDS[chapter.kind] : '', !!chapter?.pageList.some((p) => p.bubbles.some((b) => b.words.some((w) => !w.mine))), version);
+  const list = useNamedList(
+    chapter ? READING_KINDS[chapter.kind] : '',
+    !!chapter?.pageList.some((p) => p.bubbles.some((b) => b.words.some((w) => !w.mine))),
+    version,
+  );
 
   // Page saves go out one at a time, in order, so a slow one can't land after a later one (or after "Chapter done").
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -101,7 +106,12 @@ export function ReadingChapter({ id, page: asked }: { id: number; page: number |
           <button
             type="button"
             className="button button--primary"
-            onClick={() => save(page, true).then(() => navigate('#/reading'), () => undefined)}
+            onClick={() =>
+              save(page, true).then(
+                () => navigate('#/reading'),
+                () => undefined,
+              )
+            }
             data-testid="reading-finish"
           >
             Chapter done
@@ -149,16 +159,31 @@ function Bubble({ bubble, list }: { bubble: BubbleShown; list: number | null }) 
 function GrammarList({ notes }: { notes: GrammarNote[] }) {
   return (
     <ul className="plain-list stack stack--tight reading-grammar">
-      {notes.map((g, i) => (
-        <li key={i} data-testid="reading-grammar">
-          <span lang="ja" className="reading-grammar__pattern">
-            {g.pattern}
-          </span>
-          {g.level && <> <span className="badge">{g.level}</span></>}
-          <br />
-          <span className="small">{g.note}</span>
-        </li>
-      ))}
+      {notes.map((g, i) => {
+        // A point on the grammar map opens in the sheet, over the page you're reading.
+        const point = notePoint(g);
+        return (
+          <li key={i} data-testid="reading-grammar">
+            {point ? (
+              <a lang="ja" className="reading-grammar__pattern" href={grammarHref(point.id)} data-testid="reading-grammar-link">
+                {g.pattern}
+              </a>
+            ) : (
+              <span lang="ja" className="reading-grammar__pattern">
+                {g.pattern}
+              </span>
+            )}
+            {g.level && (
+              <>
+                {' '}
+                <span className="badge">{g.level}</span>
+              </>
+            )}
+            <br />
+            <span className="small">{g.note}</span>
+          </li>
+        );
+      })}
     </ul>
   );
 }

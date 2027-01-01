@@ -26,6 +26,9 @@ const PlaceContext = createContext<Place>(PagePlace);
 
 export const usePlace = () => useContext(PlaceContext);
 
+/** True for a screen shown in the sheet rather than on its page. */
+export const useInSheet = () => useContext(PlaceContext) !== PagePlace;
+
 /**
  * The dictionary's own addresses, in one place: its search and entries
  * (#/dict, #/dict/1358280) and kanji pages (#/kanji/構), not Add many words
@@ -33,11 +36,17 @@ export const usePlace = () => useContext(PlaceContext);
  */
 export const isDictRoute = (parts: readonly string[]) => (parts[0] === 'dict' && parts[1] !== 'many') || parts[0] === 'kanji';
 
-/** Links the sheet opens: the dictionary's addresses, but not #/kanji alone (a search for kanji, a page). */
+/** A grammar point or family (#/grammar/node): Reading's grammar notes open it in the sheet, too. */
+export const isGrammarRoute = (parts: readonly string[]) => parts[0] === 'grammar' && !!parts[1];
+
+/** The screens the sheet shows: the dictionary's and the grammar map's points. */
+export const isSheetRoute = (parts: readonly string[]) => isDictRoute(parts) || isGrammarRoute(parts);
+
+/** Links the sheet opens: the dictionary's addresses and grammar points, but not #/kanji alone (a search for kanji, a page). */
 export function opensInSheet(href: string): boolean {
   if (!href.startsWith('#/')) return false;
   const { parts } = readHash(href);
-  return isDictRoute(parts) && !(parts[0] === 'kanji' && !parts[1]);
+  return isSheetRoute(parts) && !(parts[0] === 'kanji' && !parts[1]);
 }
 
 /** Tells the screen under the sheet that it closed, so a screen showing what the sheet can change (a list's words) loads again. */

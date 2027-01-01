@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { DictSheet, isDictRoute, opensInSheet, SHEET_CLOSED, type Place } from './components/DictSheet';
+import { DictSheet, isDictRoute, isGrammarRoute, isSheetRoute, opensInSheet, SHEET_CLOSED, type Place } from './components/DictSheet';
+import { GrammarMap, GrammarPage } from './screens/Grammar';
 import { Home } from './screens/Home';
 import { Study } from './screens/Study';
 import { Import } from './screens/Import';
@@ -76,7 +77,7 @@ const TABS = [
   {
     href: '#/study',
     label: 'Study',
-    sections: ['study', 'words', 'pages', 'practise', 'lists', 'kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji', 'pairs', 'pair-sets'],
+    sections: ['study', 'words', 'pages', 'practise', 'lists', 'kanji-courses', 'kanji-lessons', 'kanji-test', 'kanji', 'pairs', 'pair-sets', 'grammar'],
   },
   { href: '#/listening', label: 'Listening', sections: ['listening'] },
   { href: '#/reading', label: 'Reading', sections: ['reading'] },
@@ -103,6 +104,7 @@ const SettingsIcon = () => (
  * (#/kanji/構; #/kanji alone is the search for kanji). `key` starts a screen afresh.
  */
 function dictScreen(section: string, id: string | undefined, params: URLSearchParams, key: number, list = listParam(params)) {
+  if (isGrammarRoute([section, id ?? ''])) return <GrammarPage key={`${key}/${id}`} id={id!} />;
   const q = params.get('q') ?? '';
   if (section === 'kanji') return id ? <KanjiPage key={`${key}/${id}`} literal={id} /> : <Dictionary key={key} q="#kanji" list={null} />;
   return id ? <DictEntryPage key={`${key}/${id}`} seq={Number(id)} ctx={{ q, list, from: fromParam(params) }} /> : <Dictionary key={key} q={q} list={list} />;
@@ -241,6 +243,9 @@ export function App() {
           <Listening key={visit} />
         );
       break;
+    case 'grammar':
+      screen = id ? <GrammarPage key={id} id={id} /> : <GrammarMap key={visit} />;
+      break;
     case 'reading':
       screen = idParam(id) ? <ReadingChapter key={visit} id={Number(id)} page={idParam(params.get('page'))} /> : <Reading key={visit} />;
       break;
@@ -271,7 +276,8 @@ export function App() {
 
   // A kanji's page is the Study tab's; #/kanji alone is the dictionary's kanji search.
   const top = section === 'kanji' && !id ? 'dict' : (section ?? '');
-  const sheet = useDictSheet(isDictRoute([section ?? '', id ?? '']));
+  // On the grammar map's own screens, as on the dictionary's, its links move the page, not a sheet.
+  const sheet = useDictSheet(isSheetRoute([section ?? '', id ?? '']) || section === 'grammar');
   const at = sheet.trail?.[sheet.trail.length - 1];
   const where = at ? readHash(at) : null;
   return (

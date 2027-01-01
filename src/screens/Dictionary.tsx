@@ -9,6 +9,7 @@ import { KanjiStrip, rememberKanji } from '../components/KanjiStrip';
 import { BackLink, Notice, plural, SpeakButton, Written } from '../components/ui';
 import { addManyHref, dictHref, entryHref, hashFor, wordHref, type DictContext } from '../nav';
 import { usePlace } from '../components/DictSheet';
+import { GrammarMatches } from '../components/Grammar';
 import { headPair, kanjiQuery, rubyFor, usuallyKana, type DictEntry } from '../../shared/dictionary';
 import { STATE_LABELS } from '../../shared/wordSearch';
 
@@ -52,7 +53,10 @@ export function Dictionary({ q, list }: { q: string; list: number | null }) {
           !kanji.kanji && search.searched && <p className="muted">Type kanji or a reading to look up with #kanji, as in “構 #kanji” or “kou #kanji”.</p>
         )
       ) : (
-        <DictResults results={search.results} href={(e) => entryHref(e.seq, ctx)} mineLabel={(m) => (m.listName ? `in ${m.listName}` : 'yours')} />
+        <>
+          {search.searched && <GrammarMatches q={search.searched} />}
+          <DictResults results={search.results} href={(e) => entryHref(e.seq, ctx)} mineLabel={(m) => (m.listName ? `in ${m.listName}` : 'yours')} />
+        </>
       )}
     </div>
   );
