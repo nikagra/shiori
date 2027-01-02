@@ -3,8 +3,7 @@ import { api } from '../api';
 import { KanjiQuestion, type TestKanjiPlace } from './KanjiQuestion';
 import { Notice, plural, Progress } from './ui';
 import { kanjiHref } from '../nav';
-import { retryAt } from '../../shared/pageSession';
-import { KIND_LABELS, type Question } from '../../shared/kanjiTest';
+import { KIND_LABELS, retryPlace, type Question } from '../../shared/kanjiTest';
 
 // A go through kanji questions, shared by test practice and a batch's check:
 // a miss comes back after a few others until it's right, and only the first
@@ -124,7 +123,7 @@ export function KanjiGo({
         onAnswer={(right) => {
           if (!retry && record) api.kanjiAnswer(q.key, right).catch(() => setFailed(true));
           const next = queue.slice();
-          if (!right) next.splice(retryAt(index, queue.length), 0, { q, retry: true });
+          if (!right) next.splice(retryPlace(queue.map((x) => x.q), index, q), 0, { q, retry: true });
           update({ queue: next, index: index + 1, missed: !retry && !right ? [...missed, q] : missed });
         }}
       />

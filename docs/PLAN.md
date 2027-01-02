@@ -271,6 +271,21 @@ only verbs).
    way to leave them out. Old and new points of a family are mixed, so a
    point learned later brings back its neighbours.
 
+### A word's kanji questions apart (1 Jan)
+
+Mikita: the batch check asked one word from several angles one right after
+another (writing, then its look-alikes), so the second answered itself. Now
+a word's questions are kept at least four others apart to the end of a go
+where the batch has words enough (a batch of three kanji has about five),
+asked writing, then look-alikes, then reading; two words sharing a kanji
+don't sit together where that costs no word its gap. The same in shuffled
+test practice and in a go through the missed ones, and a miss comes back
+away from its word's other questions. Kanji review already asks writing
+and the rest on different days. Still open: weakest first isn't spread
+(a word missed in all three kinds comes back to back), and if a small
+batch still feels too close, one angle of a word could wait for the next
+day.
+
 ### The tab bar on the iPhone (30 Dec)
 
 Mikita: on the Listening tab and in a listening session the bottom bar sat

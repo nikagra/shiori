@@ -1,8 +1,8 @@
 import { toHiragana } from 'wanakana';
 import { kanjiCharacters } from './furigana';
 import { kunReading, type KanjiEntry } from './kanjiEntry';
-import { testQuestions, type Question, type QuestionKind, type TestKanji, type TestWord } from './kanjiTest';
-import { shuffle, type Random } from './pageSession';
+import { spreadQuestions, testQuestions, type Question, type QuestionKind, type TestKanji, type TestWord } from './kanjiTest';
+import type { Random } from './pageSession';
 
 // Kanji courses (Mikita, 8 Dec 2026): a course is a class's or a book's kanji
 // (Sakura N4, N3 Somatome), in lessons. A lesson holds its kanji in order and
@@ -238,7 +238,7 @@ export const CHECK_WORDS_PER_KANJI = 2;
 /**
  * The check after a batch's introduction: for each kanji up to two of its
  * words, each asked to read, to write and among look-alikes; and the meaning
- * of each kanji no word asks about. Shuffled.
+ * of each kanji no word asks about. Spread out (spreadQuestions).
  */
 export function checkQuestions(words: readonly TestWord[], kanji: readonly TestKanji[], random: Random): Question[] {
   const picked: TestWord[] = [];
@@ -251,5 +251,5 @@ export function checkQuestions(words: readonly TestWord[], kanji: readonly TestK
   const questions = testQuestions(picked, kanji, new Set<QuestionKind>(['reading', 'writing', 'lookalike']), random);
   const covered = new Set(picked.flatMap((w) => [...w.kanji]));
   const meanings = testQuestions([], kanji.filter((k) => !covered.has(k.literal)), new Set<QuestionKind>(['meaning']), random);
-  return shuffle([...questions, ...meanings], random);
+  return spreadQuestions([...questions, ...meanings], random);
 }
