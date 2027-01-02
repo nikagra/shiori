@@ -1,4 +1,4 @@
-import { DEFAULT_NEWS, type NewsState } from '../shared/news';
+import { DEFAULT_NEWS, type NewsChange, type NewsState } from '../shared/news';
 import { AppError, iso } from './db';
 
 // Easy news (shared/news.ts): only when you last read a story, the last
@@ -17,14 +17,14 @@ async function save(db: D1Database, state: NewsState, now: Date): Promise<NewsSt
   return state;
 }
 
-export type NewsChange = { read: true } | { notNow: true } | { weeklyReminder: boolean };
-
-/** A story read, a "Not now" on Today's line, or the reminder on or off. */
-export async function changeNews(db: D1Database, change: unknown, now: Date): Promise<NewsState> {
-  const c = (change ?? {}) as Record<string, unknown>;
+/** A story read, a "Not now" on Today's line, or the reminder on or off (a NewsChange, checked here). */
+export async function changeNews(db: D1Database, body: unknown, now: Date): Promise<NewsState> {
+  const c = (body ?? {}) as Record<string, unknown>;
+  const change: NewsChange | null =
+    c.read === true ? { read: true } : c.notNow === true ? { notNow: true } : typeof c.weeklyReminder === 'boolean' ? { weeklyReminder: c.weeklyReminder } : null;
+  if (!change) throw new AppError(400, 'send read, notNow or weeklyReminder');
   const state = await getNews(db);
-  if (c.read === true) return save(db, { ...state, lastReadAt: iso(now) }, now);
-  if (c.notNow === true) return save(db, { ...state, notNowAt: iso(now) }, now);
-  if (typeof c.weeklyReminder === 'boolean') return save(db, { ...state, weeklyReminder: c.weeklyReminder }, now);
-  throw new AppError(400, 'send read, notNow or weeklyReminder');
+  if ('read' in change) return save(db, { ...state, lastReadAt: iso(now) }, now);
+  if ('notNow' in change) return save(db, { ...state, notNowAt: iso(now) }, now);
+  return save(db, { ...state, weeklyReminder: change.weeklyReminder }, now);
 }

@@ -2,7 +2,8 @@
 // week or whenever he likes, never a daily task. NHK's site has no public
 // feed and forbids copying its text, so Shiori keeps no story: it links to
 // the site, takes the words you want into a News list, and, unless turned
-// off, says once on Today after a week without a story.
+// off, shows a line on Today until you answer it, whenever a week has passed
+// without a story or a "Not now" (and from the start, before either).
 
 /** NHK やさしいことばニュース (NEWS WEB EASY), part of NHK ONE. */
 export const NHK_EASY_URL = 'https://news.web.nhk/news/easy/';
@@ -10,7 +11,7 @@ export const NHK_EASY_URL = 'https://news.web.nhk/news/easy/';
 /** The list words from a story go to, made the first time. */
 export const NEWS_LIST = 'News';
 
-/** Days without a story before Today says so once. */
+/** Days without a story (or a "Not now") before Today's line comes back. */
 export const NUDGE_DAYS = 7;
 
 export interface NewsState {
@@ -21,6 +22,9 @@ export interface NewsState {
   /** Today says so after NUDGE_DAYS without a story. */
   weeklyReminder: boolean;
 }
+
+/** What POST /news takes: a story read, a "Not now" on Today's line, or the reminder on or off. */
+export type NewsChange = { read: true } | { notNow: true } | { weeklyReminder: boolean };
 
 export const DEFAULT_NEWS: NewsState = { lastReadAt: null, notNowAt: null, weeklyReminder: true };
 

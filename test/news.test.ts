@@ -35,6 +35,6 @@ describe('easy news', () => {
     });
     expect(await getNews(db)).toMatchObject({ weeklyReminder: false, lastReadAt: now.toISOString() });
     await expect(changeNews(db, { weeklyReminder: 'yes' }, now)).rejects.toThrow('send read, notNow or weeklyReminder');
-    await expect(changeNews(db, null, now)).rejects.toThrow();
+    await expect(changeNews(db, null, now)).rejects.toMatchObject({ status: 400 });
   });
 });

@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { addManyHref } from '../nav';
 import { Notice } from './ui';
 import { namedList } from './FileWords';
-import { daysAgo, NEWS_LIST, NHK_EASY_URL, NUDGE_DAYS, nudgeDue, type NewsState } from '../../shared/news';
+import { daysAgo, NEWS_LIST, NHK_EASY_URL, NUDGE_DAYS, nudgeDue, type NewsChange, type NewsState } from '../../shared/news';
 
-// Easy news (shared/news.ts): a card on the Reading tab, and one line on
-// Today after a week without a story. Nothing here is ever due.
-
-type Change = Parameters<typeof api.changeNews>[0];
+// Easy news (shared/news.ts): a card on the Reading tab, and a line on Today
+// when a week has passed without a story or a "Not now". Nothing here is
+// ever due.
 
 function useNews() {
   const [news, setNews] = useState<NewsState | null>(null);
@@ -16,17 +15,22 @@ function useNews() {
   useEffect(() => {
     api.news().then(setNews, (e: Error) => setError(e.message));
   }, []);
-  const change = (c: Change) => {
-    // The box shows its new state at once; a failure puts the saved one back.
+  /** Only the latest change's answer counts, so quick taps can't land out of order. */
+  const latest = useRef(0);
+  const change = (c: NewsChange) => {
+    const mine = ++latest.current;
+    // The box shows its new state at once; after a failure the saved state is loaded again.
     if ('weeklyReminder' in c) setNews((n) => n && { ...n, weeklyReminder: c.weeklyReminder });
     return api.changeNews(c).then(
       (n) => {
+        if (mine !== latest.current) return;
         setNews(n);
         setError(null);
       },
       (e: Error) => {
-        setError(e.message);
-        api.news().then(setNews, () => undefined);
+        if (mine !== latest.current) return;
+        setError(`Not saved: ${e.message}`);
+        api.news().then((n) => mine === latest.current && setNews(n), () => undefined);
       },
     );
   };
@@ -47,7 +51,7 @@ export function NewsCard() {
   async function addWords() {
     setToWords(null);
     try {
-      // Without the list (archived), Add many words offers your last one.
+      // Without the list (archived), Add many words offers your last one; its heading says which.
       location.hash = addManyHref({ list: await namedList(NEWS_LIST) });
     } catch (e) {
       setToWords((e as Error).message);
@@ -92,10 +96,11 @@ export function NewsCard() {
   );
 }
 
-/** On Today, after NUDGE_DAYS without a story: one line, gone with a story or "Not now". */
+/** On Today, after NUDGE_DAYS without a story or a "Not now": one line, until you answer it. */
 export function NewsNudge() {
   const { news, error, change } = useNews();
-  if (error || !news || !nudgeDue(news, new Date())) return null;
+  // A failed load leaves Today quiet; a failed answer keeps the line, saying so.
+  if (!news || !nudgeDue(news, new Date())) return null;
   return (
     <p className="small" data-testid="news-nudge">
       A news story this week? <OpenNhk /> ·{' '}
@@ -106,6 +111,12 @@ export function NewsNudge() {
       <button type="button" className="link-button" onClick={() => change({ notNow: true })} data-testid="news-not-now">
         Not now
       </button>
+      {error && (
+        <span className="error" data-testid="news-nudge-error">
+          {' '}
+          {error}
+        </span>
+      )}
     </p>
   );
 }

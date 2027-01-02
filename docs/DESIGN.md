@@ -829,6 +829,20 @@ chapter's companion.
   it (`at_page`), so the tab goes on from it. "Chapter done" on the last
   page marks the chapter read.
 
+### Easy news (`shared/news.ts`, `worker/news.ts`, News)
+
+Mikita, 2 Jan 2027: NHK's easy news now and then (about once a week, or no
+time limit at all), never a daily task, since the load is big enough.
+NHK's site (NHKやさしいことばニュース, part of NHK ONE) has no public feed and
+forbids copying its text, so Shiori keeps no story and fetches nothing: an
+"Easy news" card on the Reading tab opens the site, "I read one" saves the
+date (no streak or goal), and "Add words from a story" opens Add many
+words for a News list, made the first time (archived, Add many words
+offers your last list). Today shows one line, "A news story this week?",
+from the start and whenever 7 days pass without a story or a "Not now";
+it stays until you answer it, and a box on the card turns it off. The
+state is the `news` settings row.
+
 ### Grammar map (`shared/grammar.ts`, `shared/grammarMap.ts`, `worker/grammar.ts`, Grammar)
 
 Mikita, 1 Jan 2027: grammar learned in pieces, a year apart, never set
@@ -1289,7 +1303,8 @@ can join later without a third copy.
   each review ends on the next kind still to come with some due:
   `DailyNext` in `components/dailyReview.tsx`), with Only words / Only
   kanji / Only pairs when more than one kind is due; today's listening once a test is added; Learn new, a row per kind with the next thing to learn; then the
-  test coming up, leeches and a stopped backup.
+  test coming up, leeches and a stopped backup, and a line for easy news
+  when a week has passed without a story (Easy news, below).
 - **Back** is always a `BackLink` at the top left, "‹ where it goes" (a
   page: "‹ Words"; a kanji's page: "‹ Back", a step back in history).
 - **Deletes** are a `DangerButton` (quiet red text, never full width, never
@@ -1336,7 +1351,9 @@ can join later without a third copy.
   answer and duration. This is enough to refit FSRS parameters later.
 - `settings`: key-value pairs for settings that describe the learner
   (`furigana`, `study` for new words a day, `kanji_test`, and
-  `listening_level` for the level of the day's listening).
+  `listening_level` for the level of the day's listening, and `news` for
+  when you last read an easy news story, the last "Not now" and whether
+  Today reminds you).
 - `kanji_hints`: one row per furigana peek, per kanji.
 - `kanji`: kanji you've made your own: `literal`, your memory `hook` (Kanji
   above), `later` for a test kanji put off (Kanji test practice), and
