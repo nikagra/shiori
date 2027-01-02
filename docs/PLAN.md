@@ -5,7 +5,7 @@ back up. For how the app works, see [DESIGN.md](DESIGN.md); for how it got
 here (status notes and finished steps up to 17 Dec 2026), see
 [HISTORY.md](HISTORY.md).
 
-## Status (2027-01-01)
+## Status (2027-01-02)
 
 - **Running** at `https://shiori.nikagra.workers.dev`, behind Cloudflare
   Access. `.github/workflows/ci.yml` checks every PR and deploys `main` after
@@ -46,6 +46,10 @@ here (status notes and finished steps up to 17 Dec 2026), see
   and up for later), and a translation you open once you've tried.
   Chapters come in as a file prepared from photos of the pages. Their
   grammar notes open their point on the grammar map.
+- **Easy news**: NHK's easy Japanese news (NEWS WEB EASY) now and then,
+  never a daily task: a card on Reading opens the site, takes a story's
+  words to a News list, and notes a story read; Today shows a line, until
+  answered, when a week has passed without a story.
 - **Grammar**: a map of N5 and N4 grammar under Study: building blocks
   (verb, adjective and noun forms, plain and polite, particles) and 18
   families by what you want to say, 137 points, each with how it attaches
@@ -230,6 +234,23 @@ the project's files, never in the repository (it's public).
 2. Next: a word added from a bubble keeps its sentence and the chapter
    as its source (with v0.3 sentences per word); the grammar met while
    reading gathered by level, towards the grammar map.
+
+### Easy news from NHK (2 Jan)
+
+Mikita, 2 Jan: NHK News Web Easy was recommended to him, but a regular
+reading habit is hard to keep, and the overall load is already big: about
+one story a week, or no time limit at all, and only stories he cares about
+(politics, technology, space). The site is now NHKやさしいことばニュース under
+NHK ONE, has no public feed (its list answers 401 without a session token)
+and forbids copying its text, and Mikita found no topic sections on it. So Shiori
+keeps no story, in the repository or the database: an "Easy news" card on
+Reading opens the site, "I read one" notes the date only (no streak, no
+goal), "Add words from a story" opens Add many words for a News list, and
+Today shows one line, until answered, from the start and after 7 days
+without a story or a "Not now" (his pick; a box on the card turns it
+off). With the News list archived, Add many words offers your last list. Kept in the settings table, so no
+migration. Later, only if stories are too hard alone: a few prepared like
+Reading's chapters, in the project's files only.
 
 ### Four tabs: Today, Study, Listening, Reading (1 Jan)
 

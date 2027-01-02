@@ -3,11 +3,13 @@ import { api } from '../api';
 import { AddFromFile, addedSaying } from '../components/AddFromFile';
 import { DangerButton, Notice, plural } from '../components/ui';
 import { hashFor } from '../nav';
+import { NewsCard } from '../components/News';
 import { chapterName, parseReadingFile, type ChapterSummary } from '../../shared/reading';
 
 // The Reading tab (#/reading; shared/reading.ts): the chapters you're reading
-// beside your own copy, by work, the one under way on top, and adding
-// chapters from a file prepared from photos of their pages.
+// beside your own copy, by work, the one under way on top, easy news from
+// NHK (components/News.tsx), and adding chapters from a file prepared from
+// photos of their pages.
 
 export const chapterHref = (id: number) => hashFor(`reading/${id}`);
 
@@ -46,6 +48,7 @@ export function Reading() {
           </a>
         </section>
       )}
+      <NewsCard />
       {chapters.length === 0 && (
         <Notice>
           <p data-testid="reading-empty">No chapters yet. Add a file prepared from photos of a chapter’s pages below.</p>
