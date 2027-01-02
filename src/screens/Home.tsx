@@ -9,6 +9,7 @@ import { reviewCountText, reviewHref, useKanjiReviewCount, usePairReviewCount, t
 import { nextInCourse, type CourseSummary } from '../../shared/kanjiCourse';
 import { CourseRow, PairsRow, useLearnNext, WordsRow } from '../components/LearnNext';
 import { ListeningCard, useListeningToday } from '../components/ListeningToday';
+import { NewsNudge } from '../components/News';
 
 // Today (#/; Mikita, 17 Dec 2026: Home and Review in one): the day's review
 // of every kind of practice behind one button, then what there is to learn
@@ -95,6 +96,8 @@ export function Home() {
           </p>
         </Notice>
       )}
+
+      <NewsNudge />
 
       <p className="muted small">
         {plural(stats.learned - leeches, 'word')} in spaced review{kanji ? `, ${plural(kanji.introduced, 'kanji', 'kanji')} introduced` : ''}

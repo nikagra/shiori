@@ -22,6 +22,7 @@ import * as tests from './kanjiTests';
 import * as pairs from './pairs';
 import * as listening from './listening';
 import * as reading from './reading';
+import { changeNews, getNews } from './news';
 import { grammarStates, setGrammarState } from './grammar';
 import { isTrapKind, LISTENING_PER_DAY, TRAP_KINDS } from '../shared/listening';
 import { makePairsDue, missedInPractice, pairReviewCount, pairReviewQueue, recordPractice, setPairsIntroduced, submitPairReview } from './pairReview';
@@ -498,6 +499,10 @@ app.delete('/reading/chapters/:id', async (c) => {
   await reading.deleteChapter(c.env.DB, intParam(c.req.param('id'), 'id'));
   return c.json({ ok: true });
 });
+
+// Easy news (worker/news.ts): when you last read a story, and Today's weekly line.
+app.get('/news', async (c) => c.json(await getNews(c.env.DB)));
+app.post('/news', async (c) => c.json(await changeNews(c.env.DB, await c.req.json().catch(() => null), new Date())));
 
 // JLPT-style listening (worker/listening.ts): the tests, adding them from a file, today's questions, answering one, and what catches you.
 app.get('/listening/tests', async (c) => c.json(await listening.listTests(c.env.DB)));

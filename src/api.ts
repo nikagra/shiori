@@ -12,6 +12,7 @@ import type { KanjiReviewInfo, KanjiReviewQueue } from '../shared/kanjiReview';
 import type { PairReviewCount, PairReviewQueue } from '../shared/pairReview';
 import type { PairPracticeResult } from '../shared/pairTest';
 import type { Chapter, ChapterInput, ChapterSummary } from '../shared/reading';
+import type { NewsState } from '../shared/news';
 import type { GrammarState, GrammarStates } from '../shared/grammar';
 import type { ListeningExam, ListeningExams, ListeningLevel, ListeningResult, ListeningStats, ListeningTestInput, ListeningTestSummary, ListeningToday, ListeningWordShown, TrapKind } from '../shared/listening';
 import type { GradeIntervals, StudyPrefs } from '../shared/study';
@@ -397,6 +398,9 @@ export const api = {
   readingChapter: (id: number) => call<Chapter>('GET', `/reading/chapters/${id}`),
   setReadingPage: (id: number, page: number, done = false) => call<ChapterSummary>('PUT', `/reading/chapters/${id}/page`, done ? { page, done } : { page }),
   deleteReadingChapter: (id: number) => call<{ ok: true }>('DELETE', `/reading/chapters/${id}`),
+  news: () => call<NewsState>('GET', '/news'),
+  /** A story read, a "Not now" on Today's line, or the weekly reminder on or off. */
+  changeNews: (change: { read: true } | { notNow: true } | { weeklyReminder: boolean }) => call<NewsState>('POST', '/news', change),
   grammarStates: () => call<GrammarStates>('GET', '/grammar/states'),
   setGrammarState: (id: string, state: GrammarState | null) => call<GrammarStates>('PUT', `/grammar/states/${encodeURIComponent(id)}`, { state }),
   listeningTests: () => call<ListeningTestSummary[]>('GET', '/listening/tests'),
